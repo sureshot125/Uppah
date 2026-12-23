@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snow Race lab</title>
+    <style>
+        body { margin: 0; padding: 24px; background: #0f1a33; color: #e8edff; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+        h1 { font-size: 20px; margin: 0 0 4px; }
+        p { margin: 0 0 20px; color: #a9b8e6; max-width: 70ch; }
+        h2 { font-size: 15px; margin: 24px 0 8px; color: #ffd84a; }
+        pre { margin: 0; overflow-x: auto; background: #16244a; padding: 12px 14px; }
+        a { color: #8fd8ff; }
+    </style>
+</head>
+<body>
+    <h1>Snow Race lab</h1>
+    <p>Bots racing on the game's own rules. They find exploits and dead choices. They can't say whether a cue is clear or fun. <a href="index.html">Back to the race</a></p>
+    <div id="out">Running...</div>
+    <script src="rules.js"></script>
+    <script src="sim.js"></script>
+    <script>
+        const out = document.getElementById('out');
+        out.textContent = '';
+        (async () => {
+            for (const key of Object.keys(SnowSim.TITLES)) {
+                const h = document.createElement('h2'), p = document.createElement('pre');
+                h.textContent = SnowSim.TITLES[key];
+                p.textContent = '...';
+                out.append(h, p);
+                await new Promise(r => setTimeout(r));
+                p.textContent = SnowSim.SECTIONS[key]();
+            }
+        })();
+    </script>
+</body>
+</html>

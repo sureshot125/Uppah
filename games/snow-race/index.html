@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Great Snow Race</title>
+    <meta name="claude:search" content="A one-touch pixel-art sledding race. Three belly-sliders race down a snowy hill: hold anywhere to tuck low and go fast, let go at a snowy lip to fly. Duck striped bars, jump soft drifts, stay low over blue ice, and watch the sun set on the way down. A small arcade racing game in the spirit of Tiny Wings and Excitebike.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #141a44; --cream: #fff6e0; --gold: #ffe100; --red: #e8332f; --blue: #2f6fe0;
+            --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+            --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); overscroll-behavior: none;
+            font: 12px/1.6 'Press Start 2P', ui-monospace, monospace; -webkit-font-smoothing: none; }
+        [hidden] { display: none !important; }
+        #stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+        #view { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+        button { font: inherit; color: var(--ink); background: var(--cream); border: 4px solid var(--ink); padding: 10px 14px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        button:hover:not(:disabled) { background: #fff; }
+        button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
+        button:active:not(:disabled) { transform: translateY(2px); }
+        button:disabled { opacity: 0.45; cursor: default; }
+
+        #title, #end, #paused { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; text-align: center;
+            padding: calc(14px + var(--sat)) calc(16px + var(--sar)) calc(14px + var(--sab)) calc(16px + var(--sal)); }
+        h1, #place { margin: 0; font-weight: 400; color: var(--gold); letter-spacing: 1px;
+            text-shadow: -3px 0 var(--ink), 3px 0 var(--ink), 0 -3px var(--ink), 0 3px var(--ink), -3px -3px var(--ink), 3px -3px var(--ink), -3px 3px var(--ink), 3px 3px var(--ink), 0 7px var(--ink); }
+        h1 { font-size: clamp(20px, calc((100vw - 250px) / 20), 44px); line-height: 1.25; }
+        .how { margin: 12px 0 0; font-size: clamp(10px, 1.7vw, 15px); color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink); }
+        .go { margin-top: auto; font-size: clamp(12px, 2vw, 18px); padding: 10px 16px; background: var(--red); color: #fff; border: 4px solid var(--ink); animation: beat 1s steps(2) infinite; }
+        @keyframes beat { 50% { transform: translateY(-4px); } }
+
+        #end { justify-content: space-between; }
+        #end .head { display: grid; gap: 10px; justify-items: center; }
+        #place { font-size: clamp(30px, 8vh, 64px); line-height: 1.1; }
+        #end[data-place="2"] #place { color: #e4ecff; }
+        #end[data-place="3"] #place { color: #ffb26b; }
+        #end p { margin: 0; font-size: 11px; color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink); white-space: pre-wrap; }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+        .big { pointer-events: auto; min-width: 150px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 8px; font-size: 11px; }
+        .big svg { width: 34px; height: 30px; display: block; }
+        #again { background: var(--gold); }
+        #next { background: #7fd7ff; }
+        #paused { justify-content: center; pointer-events: auto; cursor: pointer; font-size: 18px; background: rgba(20, 26, 68, 0.45); }
+
+        .corner { position: fixed; top: calc(8px + var(--sat)); right: calc(8px + var(--sar)); display: flex; gap: 8px; }
+        .corner button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; opacity: 0.82; }
+        .corner svg { width: 26px; height: 22px; display: block; }
+        #mute[aria-pressed="false"] .off, #mute[aria-pressed="true"] .on { display: none; }
+        .turn { display: none; }
+        @media (orientation: portrait) and (max-width: 660px) { .turn { display: block; margin: 14px 0 0; padding: 8px 12px; background: var(--ink); color: var(--gold); font-size: 11px; } }
+        .corner button:hover, .corner button:focus-visible { opacity: 1; }
+
+        #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); overflow-y: auto; background: var(--ink); border-left: 4px solid var(--cream);
+            padding: calc(14px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) 16px; font-size: 10px; }
+        #panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+        #panel h2 { margin: 0; font-size: 14px; font-weight: 400; color: var(--gold); }
+        fieldset { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+        legend { padding: 0; margin-bottom: 6px; color: #fff; }
+        fieldset button { padding: 9px 10px; border-color: #3a4690; background: #2a3478; color: var(--cream); font-size: 10px; min-height: 40px; }
+        fieldset button:hover:not(:disabled) { background: #3a4690; }
+        fieldset button[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+        fieldset p { flex-basis: 100%; margin: 2px 0 0; color: #b9c4f2; font: 12px/1.45 system-ui, sans-serif; }
+        .acts { display: flex; flex-wrap: wrap; gap: 8px; border-top: 4px solid #2a3478; padding-top: 14px; }
+        .acts button { font-size: 10px; min-height: 40px; }
+        #panel a { color: #8fd8ff; display: inline-block; margin-top: 14px; }
+        @media (max-width: 660px) { #title, #end { padding-top: calc(68px + var(--sat)); } }
+        @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
+        @media (prefers-reduced-motion: reduce) { .go { animation: none; } }
+    </style>
+</head>
+<body>
+    <div id="stage"><canvas id="view" aria-label="A snowy hill with three belly-sliding racers"></canvas></div>
+
+    <div id="title">
+        <h1>THE GREAT SNOW RACE</h1>
+        <p class="how">HOLD TO TUCK. LET GO TO FLY.</p>
+        <p class="turn">TURN YOUR PHONE SIDEWAYS</p>
+        <div class="go">TAP TO RACE</div>
+    </div>
+
+    <div id="end" hidden>
+        <div class="head">
+            <div id="place" role="status"></div>
+            <p id="hillname"></p>
+            <p id="times"></p>
+        </div>
+        <div class="row">
+            <button class="big" id="again" type="button"><svg viewBox="0 0 17 15" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M4 1h7v2H4zM2 3h2v2H2zM1 5h2v5H1zM2 10h2v2H2zM4 12h7v2H4zM11 10h2v2h-2zM12 7h2v3h-2zM11 3h2v2h-2zM13 0h2v7h-2zM9 5h6v2H9z"/></svg>AGAIN</button>
+            <button class="big" id="next" type="button"><svg viewBox="0 0 17 15" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M1 1h2v13H1zM3 3h2v9H3zM5 5h2v5H5zM7 6h1v3H7zM9 1h2v13H9zM11 3h2v9h-2zM13 5h2v5h-2zM15 6h1v3h-1z"/></svg><span id="nexthill">NEXT HILL</span></button>
+        </div>
+    </div>
+    <div id="paused" hidden>TAP TO KEEP SLIDING</div>
+
+    <div class="corner">
+        <button id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 4h2v3H0zM2 3h2v5H2zM4 1h2v9H4z"/><path class="on" d="M8 4h1v3H8zM10 2h1v7h-1zM12 0h1v11h-1z"/><path class="off" fill="#e8332f" d="M8 3h1v1H8zM9 4h1v1H9zM10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1zM12 3h1v1h-1zM11 4h1v1h-1zM9 6h1v1H9zM8 7h1v1H8z"/></svg></button>
+        <button id="gear" type="button" aria-label="Try different rules, cameras and light"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 1h13v1H0zM0 5h13v1H0zM0 9h13v1H0z"/><path fill="#e8332f" d="M8 0h3v3H8zM2 4h3v3H2zM6 8h3v3H6z"/></svg></button>
+    </div>
+    <aside id="panel" aria-label="Try it" hidden>
+        <header><h2>TRY IT</h2><button id="close" type="button">CLOSE</button></header>
+        <div id="choices"></div>
+        <div class="acts">
+            <button id="replay" type="button">REPLAY LAST RUN</button>
+            <button id="restart" type="button">RESTART</button>
+            <button id="other" type="button">OTHER HILL</button>
+        </div>
+        <a href="lab.html" id="lablink">Balance lab</a>
+    </aside>
+
+    <script src="art.js"></script>
+    <script src="rules.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

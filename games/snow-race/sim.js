@@ -2,10 +2,10 @@
 // The self-play loop for The Great Snow Race. It runs the game's own rules.js.
 //
 //   node games/snow-race/sim.js            in a terminal
-//   games/snow-race/lab.html               the same report in a browser, plus film strips
+//   games/snow-race/lab.html               the same report in a browser
 //
 // play -> score -> look -> change -> play again. This file plays and scores; the film strips in
-// lab.html are for looking. Four kinds of player:
+// index.html?film (film.js) are for looking. Four kinds of player:
 //   habits    hold all day, never touch, tap away: a rule is broken if one of these wins
 //   people    know the rule, but press early, late or not at all
 //   planner   searches ahead for a very good run: near the ceiling, though a bot that learns can beat it
@@ -62,6 +62,20 @@
         const gap = (f, h, s) => q(from.map(r => go(r, f, s).y - go(r, h, s).y), 0.5);
         const flight = f => q(from.map(r => { const g = Object.assign({}, r); let t = 0; do { stepRider(g, f(t), c, T); t += DT; } while (g.air && t < 4); return t; }), 0.5);
         return { n: from.length, works: from.filter(r => { let up = 0; const g = Object.assign({}, r); for (let i = 0; i < 18; i++) { stepRider(g, tap(i * DT), c, T); up = Math.max(up, g.y - groundY(c, g.route, g.x)); } return up > 0.3; }).length / from.length, at10: gap(yes, no, 0.1), at25: gap(yes, no, 0.25), tapAir: flight(tap), holdAir: flight(yes) };
+    }
+    // Every quarter of a metre of snow, ice and bridge, slow to fast, a tap and a hold: any spot where
+    // a press leaves you on the ground is a broken promise. Returns those spots.
+    function dead(hill, tune) {
+        const T = T0(tune), c = makeCourse(hill, T), bad = []; let n = 0;
+        for (const route of ['low', 'high']) for (let x = 0.5; x < c.length + 10; x += 0.25) {
+            if (route === 'high' && !S.onDeck(c, x)) continue;
+            for (const v of [5, 8, 11]) for (const secs of [0.1, 9]) {
+                const r = Object.assign(makeRider('dead', c, T, x), { v, route, y: groundY(c, route, x), events: null }); let up = 0, t = 0;
+                do { stepRider(r, t < secs, c, T); t += DT; up = Math.max(up, r.y - groundY(c, route, r.x)); } while (r.air && t < 4);
+                n++; if (up < 0.3 || t < 0.2) bad.push([route, x, v, secs, +up.toFixed(2), +t.toFixed(2)]);
+            }
+        }
+        return { n, bad };
     }
     // Tapping without looking, at every rhythm from a flutter to a slow rock: the quickest one.
     const BEATS = [6, 10, 15, 22, 32, 45, 60];
@@ -276,14 +290,28 @@
                 ok(hill.name + ': same seed and inputs give the same race', a.riders.every((r, i) => r.done === b.riders[i].done));
                 const again = new Race({ hill, seed: 42 }), play = S.replayer(a.edges);
                 while (!again.over && again.tick < MAX) again.step(play(again.tick));
-                ok(hill.name + ': a recorded input list replays exactly', a.player.done === again.player.done, a.edges.length + ' edges');
+                ok(hill.name + ': a recorded input list replays exactly', a.riders.every((r, i) => r.done === again.riders[i].done), a.edges.length + ' edges');
+                const fin = a.order(); ok(hill.name + ': the first one home comes first', fin.every((e, i) => !i || e.r.done >= fin[i - 1].r.done && e.place >= fin[i - 1].place), fin.map(e => e.place + ' ' + e.id).join(', '));
+                let slowest = 99, waved = 0, leap = 0, heap = 0;    // whole races against someone who never touches: rivals wait, but keep moving
+                for (let seed = 1; seed < 7; seed++) {
+                    const race = new Race({ hill, seed, near: seed % 2 ? 'gigi' : 'papa' }), was = race.riders.map(() => null);
+                    while (!race.over && race.tick < MAX) {
+                        race.step(false);
+                        race.riders.forEach((r, i) => { const v = r.air ? r.vx : r.v; if (!r.done) slowest = Math.min(slowest, v); if (was[i] && !r.air && !was[i].air && !r.done) leap = Math.max(leap, v - was[i].v); was[i] = { v, air: r.air }; });
+                        const [p, , q2] = race.riders; waved += p.wave || q2.wave; heap += p.wave && q2.wave && Math.abs(p.x - q2.x) < 1.2;
+                    }
+                }
+                ok(hill.name + ': rivals wait for a slow player, without stopping or leaping off again', waved > 60 && slowest > 2.5 && leap < 0.5, 'slowest ' + f1(slowest) + ' m/s, quickest change ' + f2(leap) + ' m/s in a tick, both in one spot ' + pct(heap / waved) + ' of the wait');
                 for (const [n, ctl] of [['holding throughout', hold], ['never touching', coast], ['tapping every other tick', taps(1, 1)]]) {
                     const s = solo(hill, {}, ctl); ok(`${hill.name}: ${n} still finishes`, s.t < 90, f1(s.t) + ' s');
                 }
                 let lo = 99, hi = 0, bad = false; const c = makeCourse(hill, T0());
                 for (const ctl of [hold, coast, person('sharp', hill, {}, 1), planner(hill).ctl]) solo(hill, {}, ctl, { trace: r => { const v = r.air ? r.vx : r.v; lo = Math.min(lo, v); hi = Math.max(hi, v); if (!isFinite(r.x + r.y + v) || r.y < groundY(c, 'low', r.x) - 0.05) bad = true; } });
                 ok(hill.name + ': nobody stops, runs away or sinks through the snow', !bad && lo > 1.5 && hi < 22, f1(lo) + ' to ' + f1(hi) + ' m/s');
-                const see = press(hill); ok(hill.name + ': a quick tap lifts you, wherever you are on the snow', see.works === 1, pct(see.works) + ' of ' + see.n + ' moments');
+                const d = dead(hill); ok(hill.name + ': a press lifts you from every spot, snow, ice or bridge, tap or hold', !d.bad.length, d.n + ' presses, ' + d.bad.length + ' that do nothing' + (d.bad.length ? ', first at ' + d.bad[0].join(' ') : ''));
+                const flat = (from, press2) => { const T = T0(), r = Object.assign(makeRider('two', c, T, 1), { events: null }); let t = 0, down = 0; do { stepRider(r, t < 3 || press2(t, down), c, T); t++; if (!r.air) down = down || t; } while (t < 90 && (!down || t < down + 9)); return { hops: r.uppahs, down }; };
+                const land = flat(1, () => false).down;
+                ok(hill.name + ': a press just before landing hops again, one just after take-off does not', flat(1, t => t >= land - 5 && t < land - 2).hops === 2 && flat(1, t => t === 6).hops === 1);
                 const h1 = solo(hill, {}, hold).r.uppahs; ok(hill.name + ': a finger left down hops about once a rise', h1 > c.crests.length * 0.6 && h1 <= c.crests.length + c.rises.high.length + 4, h1 + ' hops, ' + c.crests.length + ' rises');
                 for (const b of c.bars) {
                     let clear = 0, n = 0;
@@ -296,7 +324,7 @@
                 }
                 for (const f of c.forks) {
                     let hiT = 0, loT = 0;
-                    for (const [dir, set] of [[0.9, 1], [0, 0]]) solo(hill, {}, (r, T, cc) => S.wants(r, cc, T, { low: k => k.fork && !set }), { trace: r => { if (Math.abs(r.x - f.foot - 5) < 0.2) { if (r.route === 'high' || r.air && r.y > groundY(c, 'high', r.x)) hiT = set ? 1 : hiT; else loT = set ? loT : 1; } } });
+                    for (const set of [1, 0]) solo(hill, {}, (r, T, cc) => S.wants(r, cc, T, { low: k => k.fork && !set }), { trace: r => { if (Math.abs(r.x - f.foot - 5) < 0.2) { if (r.route === 'high' || r.air && r.y > groundY(c, 'high', r.x)) hiT = set ? 1 : hiT; else loT = set ? loT : 1; } } });
                     ok(`${hill.name}: the bridge at ${Math.round(f.x0)} m can be reached, and so can the brook`, hiT && loT, 'bridge ' + hiT + ', brook ' + loT);
                     // throw riders up from the brook all along the bridge, softly and hard
                     let through = 0, tries = 0; const T = T0(), room = x => S.onDeck(c, x) ? S.groundY(c, 'high', x) - groundY(c, 'low', x) : 0;
@@ -312,7 +340,7 @@
         },
     };
     const TITLES = { checks: 'Must hold', score: 'Scorecard', players: 'Who is quick?', timing: 'What does a press do, and when?', learn: 'Can it be learned without being told?', family: 'Who wins a family race?' };
-    const api = { SECTIONS, TITLES, BANDS, PEOPLE, KNOBS, PLACES, solo, card, search, planner, learner, person, pressAt, press, style, mash, hold, coast, taps, table };
+    const api = { SECTIONS, TITLES, BANDS, PEOPLE, KNOBS, PLACES, solo, card, search, planner, learner, person, pressAt, press, dead, style, mash, hold, coast, taps, table };
     if (isNode) {
         module.exports = api;
         if (require.main === module) for (const k of Object.keys(TITLES)) console.log(`\n== ${TITLES[k]}\n${SECTIONS[k]()}`);

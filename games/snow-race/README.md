@@ -7,12 +7,14 @@ Open `index.html`. There is no build step. It isn't on the home page yet.
 ## How to play
 
 - **Tap** anywhere (or Space, Up, W or Enter): Uppah! Up you go, from anywhere on the snow.
-- **Keep holding** to stay in the air longer. **Let go** to drop. A finger left down hops again on every rise, only smaller.
+- **Keep holding** to stay in the air longer. **Let go** to drop. A finger left down hops again on nearly every rise, only smaller.
 - Hop on the way up a rise, sail over the top and land on the far side: that gives you speed.
 - Hang on to clear the striped bars. At the orange flags, hop to reach the bridge or slide down to the icy brook.
 - Never touching the screen still gets you to the finish.
 
-After the line everyone slides on in the order they finished until you pick AGAIN or the next hill. P or Escape pauses, M mutes. The gear opens **Try it**: camera, light, waiting rivals, the coaching hand, half speed, letting the AI drive, and *Replay last run*, which reruns your exact inputs.
+You are the one with the gold ring and the yellow arrow.
+
+After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter) or the next hill. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. AGAIN is a rematch with the same rivals. P or Escape pauses, M mutes. The gear opens **Try it**: camera, light, waiting rivals, the coaching hand, half speed, letting the AI drive, and *Replay last run*, which reruns your exact inputs.
 
 ## Files
 
@@ -21,7 +23,7 @@ After the line everyone slides on in the order they finished until you pick AGAI
 - `rig.js`: moves the riders. Each mockup drawing is taken apart once into body, head, scarf and pom-pom, gets two jointed arms, and is posed every frame by springs.
 - `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node.
 - `film.js`: film strips for looking at motion. Open `index.html?film` and run `SnowFilm.strip(0, 46)` in the console.
-- `make_art.py`: cuts the riders and cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Standard library only. It takes several minutes. Snow, trees, mountains and sky are painted in code.
+- `make_art.py`: cuts the riders and cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
 
 ## The self-play loop
 
@@ -29,7 +31,7 @@ After the line everyone slides on in the order they finished until you pick AGAI
 2. **Score.** `card` in `sim.js` turns "does this play well?" into 28 numbers, each with a range it should fall in. The first one is *does a press do anything you can see?*
 3. **Change.** `search` tries new tuning numbers and keeps what scores better.
 4. **Look.** Film strips, because a number can't find a silly face.
-5. **Check.** `checks` in the lab has to pass: same seed gives the same race, a tap lifts you everywhere, both ways through each fork can be reached, never touching still finishes.
+5. **Check.** `checks` in the lab has to pass: same seed gives the same race, a press lifts you from every quarter metre of snow, ice and bridge, both ways through each fork can be reached, never touching still finishes.
 
 ## Tuning
 
@@ -38,11 +40,11 @@ After the line everyone slides on in the order they finished until you pick AGAI
 | Hill length | 203 m and 213 m: about 23 and 26 s ridden well, 33 s never touching |
 | Height after a press | 0.5 m at a tenth of a second, 1.0 m at a quarter |
 | Time in the air | about 0.6 s for a tap, 0.9 s for a hold |
-| Best moment to press | about a third of the way up a rise. Anywhere on the way up helps |
-| Early or late press that still counts | 0.12 s |
+| Best moment to press | about a third of the way up a rise. Anywhere on the way up helps if you let go in time |
+| A press just before landing that still counts | 0.12 s |
 | Hitting a bar | keep 80% of your speed |
 | Finger left down | a hop 60% as strong, 30% of the way up each rise |
-| Rivals wait | when more than 7 m ahead, until you hop past them |
+| Rivals wait | when more than 7 m ahead (the far one, 11 m), until you nearly catch up, but not in the last 60 m. You have to hop to get past |
 
 ## Not built
 

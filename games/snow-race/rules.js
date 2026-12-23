@@ -30,7 +30,7 @@
         drop: 20,               // and with the finger up
         pull: 0.45,             // how much of the hill's pull you keep while you are in the air
         again: 0.6, againAt: 0.3, // a finger still down this far up the next rise gets a smaller hop, this share of a real one
-        early: 0.12, late: 0.12, // a press this long before landing, or after sliding off a lip, still counts
+        early: 0.12,            // a press this long before landing still counts
         mu: 0.036, muIce: 0.006, // sliding friction
         k: 0.012, kAir: 0.0188, // speed-squared drag on snow and in the air
         start: 7, vMin: 5,      // push-off speed; below vMin they paddle with their mittens
@@ -42,9 +42,9 @@
         flop: 0.8, flopAir: 0.8, flopKeep: 0.85, // this square, after this long in the air, is a belly flop and keeps this share
         bar: 0.45, barAt: 0.25, // the striped bars are knee high, this far down the far side: a tap comes down on one, a hold sails over
         brush: 0.8, puff: 0.6,  // speed kept after hitting one; seconds of snowy face
-        // rivals well ahead sit up and wave until you have gone by; sitting up is slow
-        wait: true, waitLead: 7, waitEnd: -2, waitStop: 60, waitDrag: 3, waitMin: 3.4,
-        waitIdle: 3,            // but passing takes an uppah: this long without one and they slide along just in front
+        // rivals well ahead sit up and wave until you have caught up; sitting up is slow
+        wait: true, waitLead: 7, waitGap: 4, waitEnd: 0, waitStop: 60, waitDrag: 3, waitMin: 3.4,     // waitGap: the far one stops sooner, so two never wait in a heap
+        waitIdle: 3, waitNear: 3.4, waitRamp: 15, // but passing takes an uppah: this long without one and they speed up, this many m/s each second, to slide along just in front
     };
 
     // ── hills ────────────────────────────────────────────────────────────────────────────────
@@ -163,7 +163,7 @@
     // ── one rider ────────────────────────────────────────────────────────────────────────────
     function makeRider(id, c, T, x0) {
         return { id, x: x0 || 0, y: groundY(c, 'low', x0 || 0), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
-            held: false, tick: 0, asked: -99, hopAt: 0, flapAt: 0, pace: 0, hopped: false, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
+            held: false, tick: 0, asked: -99, hopAt: 0, hopX: 0, flapAt: 0, pace: 0, low: T.vMin, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
             flops: 0, brushes: 0, uppahs: 0, swooshes: 0, done: 0, events: [] };
     }
     const say = (r, e) => { if (r.events) r.events.push(e); };
@@ -175,7 +175,7 @@
         r.held = held; r.tick++;
         r.puffT = Math.max(0, r.puffT - DT);
         r.landT += DT;
-        if (!r.done && (r.tick - 1 - r.asked) * DT <= T.early && (!r.air || !r.hopped && r.airT <= T.late)) uppah(r, c, T, 1);
+        if (!r.air && (r.tick - 1 - r.asked) * DT <= T.early) uppah(r, c, T, 1);                       // after the finish line too
         else if (held && !r.air && !r.done && T.again && climbing(r, c, T)) uppah(r, c, T, T.again);
         else if (fresh && r.air) { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }        // nothing to push off from: he only flaps
 
@@ -190,26 +190,21 @@
         } else {
             const s = slopeAt(c, r.route, r.x), cos = 1 / Math.sqrt(1 + s * s);
             r.ice = onIce(c, r.route, r.x);
-            // only a real lip, taken fast, throws you off without an uppah
-            const vx = r.v * cos, vy = r.v * s * cos - T.drop * DT, nx = r.x + vx * DT;
-            if (!r.done && r.y + vy * DT > groundY(c, r.route, nx) + 0.004) {
-                r.air = true; r.airT = DT; r.hopped = r.over = false; r.flapAt = 0; r.vx = vx; r.vy = vy; r.x = nx; r.y += vy * DT;
-                say(r, { type: 'lift' });
-            } else {
-                r.v += (-T.g * s * cos - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
-                if (r.done) r.v = Math.max(0, r.v - 5 * DT);
-                if (r.wave) r.v -= T.waitDrag * DT;
-                r.slow = !r.done && !r.wave && r.v < T.vMin + 0.3;
-                if (!r.done) r.v = Math.max(r.wave ? Math.max(T.waitMin, r.pace) : T.vMin, r.v);
-                r.x += r.v * cos * DT;
-                if (r.route === 'high' && !onDeck(c, r.x)) r.route = 'low';
-                r.y = groundY(c, r.route, r.x);
-            }
+            // the snow holds on to you: nothing but an uppah takes you off it
+            r.v += (-T.g * s * cos - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
+            if (r.done) r.v = Math.max(0, r.v - 5 * DT);
+            if (r.wave) r.v -= T.waitDrag * DT;
+            r.slow = !r.done && !r.wave && r.v < T.vMin + 0.3;
+            r.low = Math.min(r.wave ? Math.max(T.waitMin, r.pace) : T.vMin, r.low + T.waitRamp * DT); // after a wait he gets going again, he doesn't leap
+            if (!r.done) r.v = Math.max(r.low, r.v);
+            r.x += r.v * cos * DT;
+            if (r.route === 'high' && !onDeck(c, r.x)) r.route = 'low';
+            r.y = groundY(c, r.route, r.x);
         }
 
         for (const b of c.bars) if (x0 < b.x && r.x >= b.x && r.y < b.hi) {
             r.brushes++; r.puffT = T.puff; r.streak = 0;
-            if (r.air) r.vx *= T.brush; else r.v = Math.max(T.vMin, r.v * T.brush);
+            if (r.air) r.vx *= T.brush; else r.v = Math.max(Math.min(r.low, T.vMin), r.v * T.brush);
             say(r, { type: 'brush' });
         }
         if (!r.done && r.x >= c.length) {                   // cross the line part-way through a tick
@@ -222,7 +217,7 @@
         let s = 0;
         if (!r.air) { s = slopeAt(c, r.route, r.x); const cos = 1 / Math.sqrt(1 + s * s); r.vx = r.v * cos; r.vy = r.v * s * cos; }
         r.vy = Math.max(r.vy, -1) + T.uppah * size;         // the same hop on the way down a slope as on the flat
-        r.air = r.hopped = true; r.airT = 0; r.asked = -99; r.hopAt = r.tick; r.flapAt = 0; r.uppahs++; r.over = size === 1 && s > T.climb;
+        r.air = true; r.airT = 0; r.asked = -99; r.hopAt = r.tick; r.hopX = r.x; r.flapAt = 0; r.uppahs++; r.over = size === 1 && s > T.climb;
         say(r, { type: 'uppah', up: clamp(s / 0.3, 0, 1), size });
     }
     // Is he just passing the spot, on this rise, where a finger left down hops him again?
@@ -242,24 +237,23 @@
         r.y = Math.max(d - 1.2, Math.min(r.y, y0 - 6 * DT)); // eased, for a hat that comes in a little high
     }
 
-    // coming down: the deck catches you only from above
+    // coming down: the deck catches you only from above, and never on your way up past it
     function touch(r, x0, y0, held, c, T) {
         let land = null;
         if (onDeck(c, r.x)) {
             const d = sample(c.high, c.n, r.x), was = onDeck(c, x0) ? sample(c.high, c.n, x0) : d;
-            if (r.y <= d && y0 >= was - 0.35) land = 'high';
+            if (r.y <= d && y0 >= was - 0.35 && r.vy <= r.vx * slopeAt(c, 'high', r.x)) land = 'high';
         }
         if (!land && r.y <= sample(c.low, c.n, r.x)) land = 'low';
         if (!land) return;
         const s = slopeAt(c, land, r.x), cos = 1 / Math.sqrt(1 + s * s);
         const along = (r.vx + r.vy * s) * cos, hit = Math.max(0, (r.vx * s - r.vy) * cos), flown = r.airT;
-        r.v = Math.max(T.vMin, flown < 0.75 && along < r.vx ? lerp(along, r.vx, T.soft) : along);
-        r.up = r.hopped && r.route !== 'high';              // he hopped up here from below
-        r.air = r.hopped = false; r.route = land; r.y = groundY(c, land, r.x); r.landT = 0;
+        r.v = Math.max(Math.min(r.low, T.vMin), flown < 0.75 && along < r.vx ? lerp(along, r.vx, T.soft) : along);
+        r.air = false; r.route = land; r.y = groundY(c, land, r.x); r.landT = 0;
         // how square you meet the snow: 0 is right along the slope, 1 is flat on your belly
         const square = hit / Math.max(1, Math.hypot(r.vx, r.vy));
         let how = 'land';
-        if (land === 'high' && r.up) { how = 'swoosh'; r.streak++; r.best = Math.max(r.best, r.streak); }  // onto the bridge: always worth a cheer, never a flop
+        if (land === 'high' && c.forks.some(f => r.hopX <= f.deck + 0.5 && r.x >= f.deck && r.x <= f.end)) { how = 'swoosh'; r.streak++; r.best = Math.max(r.best, r.streak); }  // over the gap and onto the bridge: always worth a cheer, never a flop
         else if (square > T.flop && flown > T.flopAir && land !== 'high') { how = 'flop'; r.v = Math.max(T.vMin, along * T.flopKeep); r.flops++; r.puffT = T.puff; r.streak = 0; }
         else if (flown > T.settle && square < T.clean && s < -0.1 && r.over && !(r.flapAt && (r.tick - r.flapAt) * DT > T.early)) { how = 'swoosh'; r.v += T.swoosh; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); }
         else if (flown > T.settle) r.streak = 0;
@@ -370,8 +364,8 @@
                 if (i === 1) return;
                 const lead = r.x - p.x;
                 // no waiting over the last stretch: a race to the line is a race
-                r.wave = T.wait && !r.done && r.x < c.length - T.waitStop && lead > (r.wave ? T.waitEnd : T.waitLead);
-                r.pace = lead < BODY * 1.2 && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
+                r.wave = T.wait && !r.done && r.x < c.length - T.waitStop && lead > (r.wave ? T.waitEnd + (i ? 0 : T.waitGap / 2) : T.waitLead + (i ? 0 : T.waitGap));
+                r.pace = lead < T.waitNear + (i ? 0 : T.waitGap) && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
             });
             this.riders.forEach((r, i) => stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, T), c, T));
             this.tick++;

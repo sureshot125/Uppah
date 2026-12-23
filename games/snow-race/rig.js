@@ -57,7 +57,7 @@
             tail: [[0, 12], [50, 14], [78, 34], [94, 48], [106, 50], [106, 77], [98, 79], [78, 66], [56, 47], [0, 52]],
             gone: [[100, 92], [114, 92], [138, 102], [150, 97], [164, 98], [192, 102], [200, 94], [237, 84], [237, 128], [140, 128], [124, 118], [100, 107]],
             legs: 38, neck: [130, 88], hat: [112, 32], ball: [112, 19], root: [108, 64], tip: [8, 32], shoulder: [-18, -15], shoulderF: [50, -12], arm: [24, 20, 0, 3.4, 3.2, 3], twig: true,
-            own: { light: { near: -18, bend: 4, far: -10 }, uppah: { near: -24, bend: 30, far: 44, bendF: 20, reach: 26 }, soar: { far: -4 }, land: { reach: 14 }, flop: { near: -205, bend: 0, far: -176, bendF: 0, reach: 0, hy: -12 }, cheer: { far: -4, bendF: 46, reach: 22 }, wave: { near: -10, bend: 6 } },
+            own: { light: { near: -18, bend: 4, far: -10 }, uppah: { near: -24, bend: 30, far: 44, bendF: 20, reach: 26 }, soar: { far: -4 }, land: { reach: 14 }, flop: { near: -205, bend: 0, far: -176, bendF: 0, reach: 0, hy: -12 }, cheer: { far: -4, bendF: 46, reach: 6 }, wave: { near: -10, bend: 6, reach: 4 } },
             face: [[166.5, 68, 5.5, 7.5, 'dot'], [187.5, 63, 4, 4.5, 'peek']],
         },
         gigi: {
@@ -113,7 +113,7 @@
     const FEEL = { tilt: [5, 0.9], pitch: [4.6, 0.7], chest: [4.6, 0.62], legs: [3.6, 0.45], kick: [9, 1], head: [5, 0.6], hx: [5.4, 0.7], hy: [5.4, 0.62], near: [4.6, 0.7], bend: [5, 0.8], far: [4.6, 0.7], bendF: [5, 0.8], reach: [5, 0.8], sink: [6, 0.8] };
 
     const fresh = () => {
-        const s = { t: Math.random() * 3, v: {}, q: {}, tailA: [0, 0, 0, 0], tailV: [0, 0, 0, 0], pom: 0, pomV: 0, face: 'open', air: false, back: false };
+        const s = { t: Math.random() * 3, v: {}, q: {}, tailA: [0, 0, 0, 0], tailV: [0, 0, 0, 0], pom: 0, pomV: 0, face: 'open', air: false, back: false, turn: 0 };
         for (const j of JOINTS) { s[j] = POSES.light[j] || 0; s.v[j] = 0; }
         return s;
     };
@@ -131,6 +131,10 @@
         if (want.pose === 'wave') goal.bendF += Math.sin(s.t * 13) * 22;
         if (want.pose === 'cheer') { goal.bend += Math.sin(s.t * 12) * 16; goal.bendF += Math.cos(s.t * 12) * 14; goal.hy += Math.sin(s.t * 12) * 4; }
         if (want.paddle) { goal.near = -66 + Math.sin(beat) * 46; goal.far = -40 - Math.sin(beat) * 40; goal.chest += Math.sin(beat) * 3; }
+        // to look over his shoulder at whoever he is waiting for, he tucks his chin and turns at the bottom of the nod
+        const back = want.pose === 'wave';
+        if (back === s.back) s.turn = 0;
+        else { goal.hy += 22; goal.head += 8; s.turn += dt; if (s.turn > 0.09) { s.back = back; s.turn = 0; } }
         // short steps keep the stiff springs steady at any frame rate
         const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
         for (const j of JOINTS) {
@@ -150,7 +154,6 @@
         // blink now and then; screw the eyes up for a hard landing; smile with them for a cheer
         s.face = want.pose === 'flop' || want.ouch ? 'ouch' : want.pose === 'cheer' ? 'happy' : (s.t % 3.1) < 0.12 ? 'shut' : 'open';
         s.air = want.pose === 'soar' || want.pose === 'dive' || want.pose === 'uppah';
-        s.back = want.pose === 'wave';                      // looks over his shoulder at whoever he is waiting for
         return s;
     }
 

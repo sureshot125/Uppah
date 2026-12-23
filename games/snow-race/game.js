@@ -12,7 +12,7 @@
         set(k, v) { try { localStorage.setItem('uppah.snowrace.' + k, JSON.stringify(v)); } catch (e) {} },
     };
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const opt = Object.assign({ camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false }, store.get('options2', {}));     // 2: the rule changed, so old choices and times don't carry over
+    const opt = Object.assign({ camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false }, store.get('options2', {}), { drive: 'you' });     // 2: the rule changed, so old choices and times don't carry over. The AI never drives on your next visit
     const saveOpt = () => store.set('options2', opt);
 
     // ── canvas: a low-resolution picture scaled by whole device pixels ───────────────────────
@@ -135,7 +135,7 @@
     function mood(r) {
         const v = r.air ? r.vx : r.v;
         r.fast = v > (r.fast ? 8.8 : 9.8);                  // chin down when he is really moving
-        const w = { pose: r.fast ? 'heavy' : 'light', speed: v, wag: 0, fall: r.air ? clamp(-r.vy * 4, -30, 30) : 0, ouch: r.puffT > 0.2 };
+        const w = { pose: r.fast ? 'heavy' : 'light', speed: v, wag: 0, fall: r.air ? clamp(-r.vy * 4, 16, 30) : 0, ouch: r.puffT > 0.2 };       // scarf and hair trail behind, never under him like a third leg
         if (r.air) { // arms up for the uppah, wide while you hang on, swept back once you let go
             w.pose = r.vy > 1.5 || r.airT < 0.2 ? 'uppah' : r.held ? 'soar' : 'dive';
             w.tilt = Math.atan2(r.vy, r.vx) * 57.3 * (r.vy > 0 ? 0.6 : 0.8);
@@ -143,8 +143,8 @@
             w.tilt = Math.atan(S.slopeAt(G.race.c, r.route, r.x)) * 57.3 * 0.95;
             if (r.flopT > 0) w.pose = 'flop';
             else if (r.landT < 0.17 && r.hit > 1.2) w.pose = 'land';
-            else if (r.wave || r.wavT > 0) w.pose = 'wave';
-            else if (r.done) w.pose = r.cheer && G.finishT % 7 < 3 ? 'cheer' : 'light';   // a cheer, a breather, another cheer
+            else if (r.wave || r.wavT > 0) { w.pose = 'wave'; w.tilt *= 0.35; }         // propped up to look back, even on a steep bit
+            else if (r.done) w.pose = (r.cheer === 1 ? G.finishT < 10 || G.finishT % 7 < 3 : r.cheer && G.finishT < 2) ? 'cheer' : 'light';   // the winner can't stop; second gets one cheer
             else if (r.slow) w.paddle = w.wag = 1;
             else if (!r.fast) w.wag = 0.35;
         }
@@ -158,7 +158,7 @@
         if (old && (old.light === L.i || !(budget.all || budget.n-- > 0))) return old;
         const own = [pack(L.rgb.pineD.map((v, i) => Math.round(lerp(v, [122, 74, 48][i], 0.62))))];      // bark
         if (old) { tint(old, old.map, L, own); old.light = L.i; return old; }
-        const [w, h, tiers] = [[24, 38, 4], [38, 62, 5], [54, 92, 6]][size];
+        const [w, h, tiers] = [null, [38, 62, 5], [54, 92, 6]][size];
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const o = c.map = new Uint8Array(w * h), bark = OWN;
         const R = S.rng(kind * 91 + size * 17 + 3), P = NUM, cx = w / 2, trunk = Math.round(h * 0.1);
@@ -352,7 +352,7 @@
         ter.fill(0);
         const zNear = (H - cam.ay) / zs + 5, zFar = -8, steps = Math.ceil((zNear - zFar) / dz);
         for (let sx = 0; sx < W; sx++) {
-            let ymin = H, below = -1;                       // below: how far under the picture the last hidden step was
+            let ymin = H, below = -1, last = H;             // below: how far under the picture the last hidden step was; last: ymin before rounding
             const wx0 = cam.x + (sx - cam.ax) * kx;
             for (let i = 0; i < steps && ymin > 0; i++) {
                 const z = zNear - i * dz, wx = wx0 + z * SKEW;
@@ -365,7 +365,8 @@
                     if (off < 0) { const d = -half - off; h = (wx < 0 ? base : base + (g - base) * 0.72) + 0.12 + (d < 1.2 ? d : 1.2) * 0.22 + d * 0.05; }
                     else { const d = off - half; h = (wx < 0 ? base : g) - (d < 0.8 ? d : 0.8) * 0.16 - d * 0.05; }     // cut away to follow the track
                 }
-                let y = (top - h * hc + z * zs) | 0;
+                const yf = top - h * hc + z * zs;
+                let y = yf | 0;
                 if (y < 0) y = 0;
                 if (y >= ymin) { if (ymin === H) below = y; continue; }     // hidden behind something nearer, or under the picture
                 const tx = (wx * PX + 4096) | 0, tz = (z * PX * 0.42 + 4096) | 0, row = (tz & 63) << 9, st = streak[row + (tx & 511)], sun = st * 0.62 + sunAt[xi];
@@ -383,13 +384,13 @@
                     if (dl < 0.3 && wx > 0 && ln >= -1 && ln <= 1 && trail[ln + 1][xi] & 1) col = ice[xi] ? (dl > 0.16 ? iceHi : col) : dl > 0.17 ? wall : sun > 74 ? lo : deep;
                     if (wx > len && wx < len + 1.3) col = (Math.floor((wx - len) / 0.325) + Math.floor(z / 0.42 + 40)) & 1 ? 0xff2a1d1b : hi;
                     if (wx > -0.12 && wx < 0.12) col = 0xff3a3ad8;      // the red start line
-                } else if (off < 0) col = sun > 92 ? bankHi : sun > 6 ? bankLo : deep;
+                } else if (off < 0) col = (sunAt[xi] > 60 ? st * 0.62 + 60 : sun) > 92 ? bankHi : sun > 6 ? bankLo : deep;     // capped, so a steep bank keeps its texture
                 else col = off - half < 0.12 ? wall : sun > 100 ? bankHi : sun > -14 ? bankLo : deep;
                 let p = y * W + sx;
                 ter[p] = col;
-                if (ymin - y > 3 && ymin < H || ymin === H && below - y > 3) for (let q = y + 1; q < ymin; q++) ter[p += W] = q < y + 2 ? col : wall;     // a step up seen from the front
+                if (last - yf > 3.5 && ymin < H || ymin === H && below - y > 3) for (let q = y + 1; q < ymin; q++) ter[p += W] = q < y + 2 ? col : wall;     // a step up seen from the front
                 else for (let q = y + 1; q < ymin; q++) ter[p += W] = col;
-                ymin = y;
+                ymin = y; last = yf;
             }
         }
         terX.putImageData(terI, 0, 0);
@@ -422,7 +423,7 @@
                 const y = Math.round(cam.ay - (h - cam.y) * hc + z * S1 * cam.s);
                 if (ymin < 0) {                             // the deck's near face: snow lip, beam, shadow
                     const room = Math.round((h - c.low[xi]) * hc), drip = 3 + (streak[(9 << 9) + (tx * 3 & 511)] >> 6);
-                    const face = Math.min(room, drip + 9);
+                    const face = Math.min(room, room < 9 ? drip : drip + 9);        // no timber where the deck thins out to nothing
                     for (let q = 0; q < face && y + q < H; q++) {
                         if (y + q < 0) continue;
                         const post = Math.abs(((wx - f.deck) % 6) - 0.25) < 0.2;
@@ -453,8 +454,8 @@
     }
     // the striped bar, knee high, drawn in slices between lanes so riders pass over it
     const barTop = b => Math.round((b.hi - b.y) * cam.S * cam.c);
-    function barSlice(b, z0, z1, L) {
-        const y0 = scrY(b.y, z0), y1 = scrY(b.y, z1), lift = barTop(b);
+    function barSlice(b, z0, z1, L, dip) { // dip: 1 is pushed flat by someone sliding into it
+        const y0 = scrY(b.y, z0), y1 = scrY(b.y, z1), lift = Math.round(barTop(b) * (1 - (dip || 0)));
         for (let y = y0; y < y1; y++) {
             const z = lerp(z0, z1, (y - y0) / (y1 - y0)), x = scrX(b.x, z), top = y - lift, s = Math.floor((z + 9) / 0.6) & 1;
             rect(x - 5, top - 2, 12, 12, INK);
@@ -574,23 +575,22 @@
 
     // ── the game ─────────────────────────────────────────────────────────────────────────────
     // mode: 'title' (bots race behind the title, Ansel's hand shows the gesture), 'race', 'done'
-    const G = window.SnowRace = { mode: 'title', t: 0, hill: 0, game: 0, acc: 0, held: false, race: null, L: null, last: null, replaying: null };
+    const G = window.SnowRace = { mode: 'title', t: 0, hill: 0, acc: 0, ready: false, pressed: -9, held: false, race: null, L: null, last: null, replaying: null };
     const tune = () => ({ wait: opt.wait });
     const AI = { sigma: 0.05 };                         // a good rider: 50 ms of timing error
-    function begin(mode, again) {
-        const keep = again && G.setup, seed = keep ? G.setup.seed : (Math.random() * 1e9) >>> 0;
-        G.setup = keep ? G.setup : { seed, near: G.game % 2 ? 'gigi' : 'papa' };
-        if (!keep) G.game++;
+    // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise the other one of the family comes.
+    function begin(mode, again, rematch) {
+        const was = G.setup, keep = again && was, seed = keep ? was.seed : (Math.random() * 1e9) >>> 0;
+        G.setup = keep ? was : { seed, near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa' };
         G.mode = mode; G.replaying = null; G.paused = false;
         G.race = new S.Race({ hill: HILLS[G.hill], seed: G.setup.seed, near: G.setup.near, far: 'snowman', tune: tune() });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
         G.pilot = mode === 'title' || opt.drive === 'ai' ? S.makeBot(AI, c, seed + 3) : null;
         G.moods = G.race.riders.map(() => RIG.fresh()); G.hint = false; G.coach = mode === 'race' && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null;
-        G.lay = layout(c); G.light = lightCurve(c); 
+        G.lay = layout(c); G.light = lightCurve(c);
         G.trail = [0, 1, 2].map(() => new Uint8Array(c.n));
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
-        G.pre = 0;                                          // no wait: the tap that starts the race is the first uppah
-        G.acc = 0; G.finishT = 0; G.flash = 0; puffs.length = 0;
+        G.acc = 0; G.finishT = 0; G.flash = 0; G.slowed = false; puffs.length = 0;     // no countdown: the tap that starts the race is the first uppah
         G.spots = plant(c); G.jump = true;
         ui();
     }
@@ -619,7 +619,8 @@
         G.bubble = Math.max(0, (G.bubble || 0) - DT); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
         G.shown = held;
         race.step(held);
-        if (G.mode === 'race' && race.tick % 4 === 0) G.hint = S.wants(race.player, c, race.T, {});
+        // the hand shows when to press, also to someone who has left a finger down
+        if (G.mode === 'race' && race.tick % 4 === 0) G.hint = S.wants(race.player.air ? race.player : Object.assign({}, race.player, { held: false }), c, race.T, {});
         race.riders.forEach((r, i) => {
             const a = Math.round(G.prev[i].x / STEP), b = Math.round(r.x / STEP);
             if (!r.air) for (let k = a; k <= b && k < c.n; k++) G.trail[LANES[i]][k] |= r.route === 'high' ? 2 : 1;
@@ -629,12 +630,14 @@
             // the faster he goes, the bigger the rooster tail
             if (!r.air && v > 3 && race.tick % (v > 8 ? 3 : 7) === i % 3) puff(r.x - 0.9, r.y, z + 0.15, v > 10 ? 2 : 1, { vx: v * 0.3, vy: 0.4 + v * 0.13, r: v > 8 ? 2.2 : 1.6, life: 0.45 });
             r.wavT = Math.max(0, (r.wavT || 0) - DT);
+            if (!r.air) for (const b of c.bars) if (G.prev[i].x < b.x - 1 && r.x >= b.x - 1) puff(r.x + 1.1, r.y + 0.3, z, 7, { w: 0.5, sp: 3, vx: v * 0.5, vy: 1.8, r: 2.4, life: 0.5 });     // his mittens meet a bar before he does
+            if (r.cheer === 1 && G.finishT < 10 && race.tick % 24 === i) puff(r.x + 0.4, r.y + 1.7, z, 2, { w: 2, sp: 2.5, vx: v, vy: 2, life: 0.8, star: true });      // stars over the winner
             // fast enough to hear it: streaks of wind hang in the air as he goes by
             if (me && v > 10 && !calm && race.tick % 3 === 0) puff(r.x + 3, r.y + RP() * 1.9 - 0.1, z + 0.3, 1, { vx: 0, vy: 0, r: (v - 8) * 0.4, life: 0.4, star: 'wind' });
             for (const e of r.events) {
                 if (e.type === 'uppah') {
                     puff(r.x - 0.3, r.y, z, me ? 12 + e.up * 8 | 0 : 6, { w: 1.6, sp: 4, vx: v * 0.35, vy: 2.2, r: 2.8, life: 0.55 });
-                    RIG.kick(G.moods[i]);                   // the arms are half-way up in the very first frame
+                    RIG.kick(G.moods[i]); r.self = e.size < 1;      // the arms are half-way up in the very first frame
                     if (me) { if (e.size === 1) { shout(e.up); G.bubble = 0.62; } else { note(330, 0, 0.09, 0.07); note(440, 0.05, 0.12, 0.06); } G.bounce = 1; if (snd.g) snd.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.008); }
                 }
                 if (e.type === 'flap') { RIG.kick(G.moods[i]); if (me) whoosh(900, 1500, 0.09, 0.12); }       // a press in mid-air still gets an answer
@@ -646,7 +649,9 @@
                         puff(r.x - 0.9, r.y + 0.3, z, me ? 4 + Math.min(6, e.streak * 2) : 2, { w: 1.8, sp: 4, vx: v * 0.55, vy: 3, life: 0.7, star: true });
                         if (me && G.mode === 'race' && !G.replaying && !G.test && !G.pilot && G.coach) { const n = store.get('good', 0) + 1; store.set('good', n); if (n >= 3) G.coach = false; }
                         if (me) { whoosh(700, 2400, 0.35, 0.3); const n = [523, 587, 659, 784, 880, 1047, 1175, 1319][Math.min(7, e.streak - 1)]; note(n, 0, 0.12, 0.1); note(n * 1.5, 0.08, 0.2, 0.09); }
-                    } else if (me && e.flown > 0.2) { whoosh(420, 120, 0.22, clamp(e.hit * 0.08, 0.1, 0.4)); note(120, 0, 0.12, 0.1, 'sine', 60); }
+                    } else if (me && e.flown > 0.2) {
+                        if (e.flown > 0.45 && !r.self && S.slopeAt(c, r.route, r.x) > 0.1) r.puffT = Math.max(r.puffT, 0.4);       // too soon: he ploughs into the next rise, nose first
+                        whoosh(420, 120, 0.22, clamp(e.hit * 0.08, 0.1, 0.4)); note(120, 0, 0.12, 0.1, 'sine', 60); }
                 }
                 if (e.type === 'brush') { puff(r.x + 0.4, r.y + 0.7, z, 16, { w: 0.9, sp: 4, vx: v * 0.5, vy: 2, r: 3, life: 0.7 }); if (me) { whoosh(1800, 500, 0.3, 0.5); G.shake = 0.18; } }
                 if (e.type === 'finish' && me && G.mode === 'race') finish();
@@ -710,15 +715,18 @@
         G.lap += LOOP;
     }
     function finish() {
-        G.mode = 'done'; G.finishT = 0; G.flash = 1; G.coach = false;
+        G.mode = 'done'; G.finishT = 0; G.pressed = -9; G.flash = calm ? 0 : 1; G.coach = false;
         const race = G.race, me = race.order().find(o => o.id === 'ansel');
         if (!G.replaying) {
             G.last = { hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
             const best = store.get('best2', {}), id = race.c.id, t = race.player.done;
-            G.record = !best[id] || t < best[id];
-            if (G.record && opt.drive === 'you' && !G.test) { best[id] = Math.round(t * 100) / 100; store.set('best2', best); }
+            G.record = opt.drive === 'you' && !G.test && !G.slowed && (!best[id] || t < best[id]);      // your own, at full speed
+            if (G.record) { best[id] = Math.round(t * 100) / 100; store.set('best2', best); }
         }
-        G.place = me.place; race.order().forEach(o => { o.r.cheer = o.place === 1 || o.id === 'ansel' && o.place === 2; });
+        G.place = me.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.id === 'ansel' && o.place === 2 ? 2 : 0; });
+        // a rival far out of the picture is brought to just outside it, or the winner's lap starts alone
+        const p = race.player, edge = (W - cam.ax) / cam.S + 5;
+        race.riders.filter(r => r !== p && r.done && !r.air).sort((a, b) => b.done - a.done).forEach((r, k) => { r.x = Math.min(r.x, p.x + edge + k * 3); G.prev[race.riders.indexOf(r)].x = r.x; });
         jingle(me.place);
         ui();
     }
@@ -777,7 +785,8 @@
         // riders, far lane to near lane; anyone down on the brook goes behind the bridge
         // but only where there is a bridge over him: not in the lanes beside it, nor where the two meet again
         const below = r => S.onDeck(c, r.x) && r.route !== 'high' && (!r.air || r.y < S.groundY(c, 'high', r.x) - 0.3);
-        const under = (r, i) => below(r) && S.groundY(c, 'high', r.x) - S.groundY(c, 'low', r.x) > 1.3 && laneZ(i, r.x, false) < G.lay.half[cell(r.x)] - G.lay.mid[cell(r.x)] + 0.3;
+        const room = r => S.groundY(c, 'high', r.x) - S.groundY(c, 'low', r.x);
+        const under = (r, i) => below(r) && room(r) > 1.3 && laneZ(i, r.x, false) < G.lay.half[cell(r.x)] - G.lay.mid[cell(r.x)] + 0.3;
         const spots = race.riders.map((r, i) => place(r, i, pos[i]));
         race.riders.forEach((r, i) => shadow(r, i, spots[i], below(r)));
         for (const i of ORDER) if (under(race.riders[i], i)) rider(race.riders[i], i, spots[i]);
@@ -785,9 +794,12 @@
         race.riders.forEach((r, i) => { if (!under(r, i) && S.onDeck(c, r.x)) shadow(r, i, spots[i], below(r)); });
         const cuts = [-LANE, 0, LANE, TRACK + 0.1];
         ORDER.forEach((i, k) => {
-            if (!under(race.riders[i], i)) rider(race.riders[i], i, spots[i]);
+            const r = race.riders[i];
+            if (i === 1) ring(r, spots[1], below(r));
+            if (!under(r, i)) rider(r, i, spots[i]);
+            else if (room(r) < 2.3) { ctx.globalAlpha = 2.3 - room(r); rider(r, i, spots[i]); ctx.globalAlpha = 1; }      // where the bridge comes down he fades through it, not pops
             drawPuffs(L, k ? spots[ORDER[k - 1]].z + 0.45 : -99, k < 2 ? spots[i].z + 0.45 : 99);
-            bars.forEach(b => barSlice(b, cuts[k], cuts[k + 1], L));
+            bars.forEach(b => barSlice(b, cuts[k], cuts[k + 1], L, r.air ? 0 : clamp((1.7 - Math.abs(r.x - b.x)) / 0.4, 0, 1)));
         });
         bars.forEach(b => barPost(b, TRACK + 0.1));
         for (const f of c.forks) if (f.x0 > left - 2 && f.x0 < right + 2) flag(f.x0, TRACK + 0.1, G.t + 0.3, '#ff7a1c');
@@ -795,7 +807,7 @@
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         G.at = spots[1];                            // where he is in the picture, for film strips
-        arrow(spots[1]);
+        arrow(spots);
         edgeFaces(spots);
         if (G.bubble > 0) bubble(spots[1]);
         if (G.mode === 'title' || opt.drive === 'ai' && G.mode === 'race') hand(G.shown, spots[1]);
@@ -807,10 +819,10 @@
         return { x: riderX(p.x, z), y: riderY(p.y, z), z, fr: rig.draw(r.id, G.moods[i]), px: p.x, py: p.y };
     }
     function shadow(r, i, s, under) {
-        const c = G.race.c, route = r.air ? (S.onDeck(c, r.x) && !under && r.y > S.groundY(c, 'high', r.x) ? 'high' : 'low') : r.route;
+        const c = G.race.c, route = r.air ? (S.onDeck(c, r.x) && !under ? 'high' : 'low') : r.route;
         const g = S.groundY(c, route, s.px), up = clamp((s.py - g) / 2.4, 0, 1), y = riderY(g, s.z), w = Math.round(30 * (1 - up * 0.5));
         ctx.globalAlpha = 0.72 - up * 0.25; ctx.fillStyle = G.L.css.shadow;
-        for (let q = -3; q <= 3; q++) { const hw = Math.round(w * Math.sqrt(1 - q * q / 12.5)); ctx.fillRect(s.x - hw, y + q + Math.round(0), hw * 2, 1); }
+        for (let q = -3; q <= 3; q++) { const hw = Math.round(w * Math.sqrt(1 - q * q / 12.5)); ctx.fillRect(s.x - hw, y + q, hw * 2, 1); }
         ctx.globalAlpha = 1;
     }
     function rider(r, i, s) {
@@ -823,14 +835,33 @@
             }
         }
     }
-    function arrow(s) {
+    // Which one is you? A gold ring on the snow round Ansel, in the front lane where nobody can cover
+    // it, and the yellow arrow over his hat.
+    function ring(r, s, under) {
+        const c = G.race.c, on = r.air ? (S.onDeck(c, r.x) && !under ? 'high' : 'low') : r.route;
+        const y = riderY(S.groundY(c, on, s.px), s.z) + 1, w = 41, h = 8;
+        for (let q = -h; q <= h; q++) {
+            const out = Math.round(w * Math.sqrt(1 - q * q / (h + 0.5) / (h + 0.5))), k = h - 2, inn = Math.abs(q) > k ? 0 : Math.round((w - 5) * Math.sqrt(1 - q * q / (k + 0.5) / (k + 0.5))), col = q > h - 1 ? '#c98a00' : '#ffe100';
+            rect(s.x - out, y + q, out - inn, 1, col); rect(s.x + inn, y + q, out - inn, 1, col);
+        }
+    }
+    let arrowPic = null;
+    function arrow(spots) {
+        const s = spots[1], w = 9;
+        if (!arrowPic) {
+            arrowPic = document.createElement('canvas'); arrowPic.width = 23; arrowPic.height = 18;
+            const g = arrowPic.getContext('2d'), bar = (hw, y, n, col) => { g.fillStyle = col; g.fillRect(11 - hw, y, hw * 2 + 1, n); };
+            for (let k = 0; k <= 14; k++) bar(Math.round(w * (1 - k / 14)) + 2, k + 2, 1, '#111a4a');
+            bar(1, 16, 2, '#111a4a'); bar(w + 2, 0, 3, '#111a4a');
+            for (let k = 0; k <= 11; k++) bar(Math.round((w - 1) * (1 - k / 11)), k + 3, 1, k < 2 ? '#fff27a' : '#ffe100');
+        }
         // it hangs over the hat, and doesn't jump when the hat ducks
         G.arrowTop = G.arrowTop === undefined ? s.fr.top : lerp(G.arrowTop, s.fr.top, 0.12);
         const y = Math.max(20, s.y + Math.round(G.arrowTop) - 6 + Math.round(Math.sin(G.t * 5) * 1.5) - Math.round(Math.sin((G.bounce || 0) * Math.PI) * 7)), x = s.x + 4;
-        const w = 9;
-        for (let k = 0; k <= 14; k++) { const hw = Math.round(w * (1 - k / 14)) + 2; rect(x - hw, y - 16 + k, hw * 2 + 1, 1, '#111a4a'); }
-        rect(x - 1, y - 2, 3, 2, '#111a4a'); rect(x - w - 2, y - 18, w * 2 + 5, 3, '#111a4a');
-        for (let k = 0; k <= 11; k++) { const hw = Math.round((w - 1) * (1 - k / 11)); rect(x - hw, y - 15 + k, hw * 2 + 1, 1, k < 2 ? '#fff27a' : '#ffe100'); }
+        // over somebody else's face it thins out, so it can't look like his
+        const over = spots.some((o, i) => i !== 1 && x > o.x - 8 && x < o.x + 42 && y > o.y - 44 && y - 18 < o.y - 4);
+        G.arrowA = lerp(G.arrowA === undefined ? 1 : G.arrowA, over ? 0.35 : 1, 0.15);
+        ctx.globalAlpha = G.arrowA; ctx.drawImage(arrowPic, x - 11, y - 18); ctx.globalAlpha = 1;
     }
     function edgeFaces(spots) { // a little portrait for a rival who has left the picture
         G.race.riders.forEach((r, i) => {
@@ -845,7 +876,7 @@
     }
     const LETTERS = { U: '10001100011000110001100011000101110', P: '11110100011000111110100001000010000', A: '01110100011000111111100011000110001', H: '10001100011000111111100011000110001', '!': '00100001000010000100001000000000100' };
     function bubble(s) { // "UPPAH!" by his hat, as in the runner
-        const big = G.bubble > 0.56 ? 0 : 1, w = 46, h = 15, x = Math.max(6, s.x - w - 12), y = Math.max(6, s.y + Math.round(G.arrowTop || -40) - 12 - (big ? 0 : -3));
+        const big = G.bubble > 0.56 ? 0 : 1, w = 46, h = 15, x = Math.max(6, s.x - w - 12), y = Math.max(6, s.y + Math.round(G.arrowTop || -40) - 18 - (big ? 0 : -3));
         rect(x + 1, y - 1, w - 2, h + 2, INK); rect(x - 1, y + 1, w + 2, h - 2, INK); rect(x, y, w, h, INK);
         rect(x + 1, y + 1, w - 2, h - 2, '#fff'); rect(x + w - 10, y + h - 1, 6, 2, '#fff'); rect(x + w - 8, y + h + 1, 6, 2, INK); rect(x + w - 8, y + h, 5, 2, '#fff');
         [...'UPPAH!'].forEach((l, i) => { const m = LETTERS[l].padStart(35, '1'); for (let q = 0; q < 35; q++) if (m[q] === '1') rect(x + 5 + i * 6 + q % 5, y + 4 + (q / 5 | 0), 1, 1, '#e8332f'); });
@@ -861,8 +892,14 @@
     // The newest finger counts, so a thumb resting on the glass never blocks a press; and a tap too
     // quick for one tick is remembered (G.tap) until the next one.
     let owner = null;
-    const press = id => { audio(); if (G.mode === 'title') start(); owner = id; G.fresh = G.held; G.held = true; G.tap = true; };
-    const let_go = id => { audio(); if (owner === id) { owner = null; G.held = false; } };
+    const press = id => {
+        audio();
+        if (!panel.hidden) { togglePanel(false); return; }  // a tap beside the page of words only puts it away
+        if (G.mode === 'title') start();
+        owner = id; G.fresh = G.held || G.race.last; G.held = true; G.tap = true;
+        G.pressed = G.mode === 'done' ? G.finishT : -9;
+    };
+    const let_go = id => { if (owner === id) { audio(); owner = null; G.held = false; } };
     const drop = () => { owner = null; G.held = G.tap = G.fresh = false; };
     const stage = document.getElementById('stage');
     stage.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { stage.setPointerCapture(e.pointerId); } catch (x) {} press('p' + e.pointerId); });
@@ -874,13 +911,13 @@
     const KEYS_HOLD = ['Space', 'ArrowUp', 'KeyW', 'Enter'];      // the runner's jump keys
     addEventListener('keydown', e => {
         if (e.target.closest && e.target.closest('#panel') && e.code !== 'Escape') return;
+        if (e.repeat) { if (KEYS_HOLD.includes(e.code)) e.preventDefault(); return; }
         if (e.code === 'Escape' || e.code === 'KeyP') { if (panel.hidden) pause(!G.paused); else togglePanel(false); return; }
         if (e.code === 'KeyM') { setMute(!opt.mute); return; }
-        if (e.repeat) { if (KEYS_HOLD.includes(e.code)) e.preventDefault(); return; }
-        if (G.mode === 'done' && G.finishT > 0.6) {
+        if (!panel.hidden) return;
+        if (G.ready) {                                      // Enter is AGAIN; the other jump keys go on hopping
             if (e.code === 'ArrowRight' || e.code === 'KeyN') { next(); return; }
-            if (e.target.tagName !== 'BUTTON' && KEYS_HOLD.includes(e.code)) { e.preventDefault(); again(); return; }
-            return;
+            if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); again(); press(e.code); return; }
         }
         if (KEYS_HOLD.includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (G.paused) pause(false); else press(e.code); }
     });
@@ -890,9 +927,17 @@
 
     // ── buttons and the "Try it" panel ───────────────────────────────────────────────────────
     const $ = id => document.getElementById(id), panel = $('panel');
-    const start = () => { G.hill = 0; drop(); begin('race'); };
-    const again = () => { audio(); drop(); begin('race'); G.tap = true; };              // same hill, fresh rivals, off the line with an uppah
-    const next = () => { audio(); drop(); G.hill = (G.hill + 1) % HILLS.length; begin('race'); G.tap = true; };
+    // AGAIN, NEXT and the gear come up once the finish has been seen and the tapping has stopped, so
+    // the last taps of a race can't skip it. Until then a press there is a hop, like anywhere else.
+    const SEEN = 1.2, QUIET = 0.6, LATEST = 4;              // seconds
+    function buttons() {
+        if (G.mode !== 'done') G.ready = false;
+        else if (!G.ready) G.ready = G.finishT > LATEST || G.finishT > SEEN && !G.held && G.finishT - G.pressed > QUIET;
+        document.body.classList.toggle('ready', G.ready);
+    }
+    const start = () => { panel.hidden = true; G.hill = 0; drop(); begin('race', false, true); };
+    const again = () => { panel.hidden = true; audio(); drop(); begin('race', false, true); G.tap = true; }; // same hill, same rivals, off the line with an uppah
+    const next = () => { panel.hidden = true; audio(); drop(); G.hill = (G.hill + 1) % HILLS.length; begin('race'); G.tap = true; };
     function pause(on) { if (G.mode !== 'race' && on) return; G.paused = on; if (!on) audio(); ui(); }
     function setMute(m) { opt.mute = m; saveOpt(); if (snd.out) snd.out.gain.value = m ? 0 : 0.5; ui(); }
     function togglePanel(on) { panel.hidden = !on; drop(); G.paused = on; if (on) fill(); ui(); }
@@ -910,7 +955,7 @@
             const row = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = label; row.append(lg);
             for (const [v, name] of list) {
                 const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(opt[key] === v));
-                b.onclick = () => { opt[key] = v; saveOpt(); fill(); if (restart) { begin(G.mode === 'title' ? 'title' : 'race', true); G.paused = true; } draw(1); };
+                b.onclick = () => { if (opt[key] === v) return; opt[key] = v; saveOpt(); fill(); if (restart) { begin(G.mode === 'title' ? 'title' : 'race', true); G.paused = true; } draw(1); };
                 row.append(b);
             }
             if (note) { const p = document.createElement('p'); p.textContent = note; row.append(p); }
@@ -920,7 +965,7 @@
     }
     function ui() {
         const done = G.mode === 'done';
-        document.body.dataset.mode = G.mode;
+        document.body.dataset.mode = G.mode; buttons();
         $('title').hidden = G.mode !== 'title'; $('end').hidden = !done; $('paused').hidden = !(G.paused && panel.hidden && G.mode === 'race');
         $('gear').hidden = G.mode === 'race' && !G.paused;  // a stray thumb must not stop the race and open a page of words
         $('mute').setAttribute('aria-pressed', String(opt.mute));
@@ -928,17 +973,18 @@
             const p = G.race.player, best = store.get('best2', {})[G.race.c.id];
             $('place').textContent = ['', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
-            $('times').textContent = p.done.toFixed(1) + ' SEC' + (G.record && !G.replaying && !G.test ? '   NEW BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
+            $('times').textContent = p.done.toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
             $('hillname').textContent = G.race.c.name;
             $('nexthill').textContent = HILLS[(G.hill + 1) % HILLS.length].name;
         }
     }
-    $('again').onclick = again; $('next').onclick = next; $('mute').onclick = () => setMute(!opt.mute);
+    $('again').onclick = () => { if (G.ready) again(); }; $('next').onclick = () => { if (G.ready) next(); }; $('mute').onclick = () => setMute(!opt.mute);
     $('gear').onclick = () => togglePanel(panel.hidden); $('close').onclick = () => togglePanel(false);
     $('replay').onclick = () => { panel.hidden = true; G.paused = false; replay(); };
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
     $('other').onclick = () => { panel.hidden = true; G.paused = false; next(); };
     $('paused').onclick = () => pause(false);
+    addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });     // after a click on a button, Space is a hop again
 
     // ── the loop: fixed 60 Hz ticks, drawn between them at whatever rate the screen has ──────
     let then = 0;
@@ -946,15 +992,15 @@
         G.t += dt;
         if (G.paused) return;
         const k = opt.slow ? 0.5 : 1;
-        if (G.pre > 0) { G.pre -= dt; return; }
+        if (opt.slow) G.slowed = true;
         G.shake = Math.max(0, (G.shake || 0) - dt); G.flash = Math.max(0, (G.flash || 0) - dt * 3.5);
-        if (G.mode === 'done') { G.finishT += dt; }
+        if (G.mode === 'done') { G.finishT += dt; buttons(); }
         G.acc += dt * k;
         while (G.acc >= DT) { G.acc -= DT; const m = G.race; tick(); stepPuffs(DT); if (G.race !== m) break; }
     }
     function sizeSound() {
         if (!snd.ac || !snd.g) return;
-        const r = G.race.player, on = G.mode !== 'title' && !G.paused && !r.air && G.pre <= 0, v = r.v || 0;
+        const r = G.race.player, on = G.mode !== 'title' && !G.paused && !r.air, v = r.v || 0;
         snd.g.gain.setTargetAtTime(on ? clamp(v / 70, 0, 0.16) * (r.done ? 0.4 : 1) : 0, snd.ac.currentTime, on ? 0.05 : 0.012);
         snd.f.frequency.setTargetAtTime((r.ice ? 1400 : 460) + v * 60, snd.ac.currentTime, 0.05);
     }
@@ -973,7 +1019,7 @@
     // for tests, film strips and playing by eye: one tick with the finger up or down, or run to a point
     const bones = () => G.moods.forEach((m, i) => { RIG.step(m, mood(G.race.riders[i]), DT); m.at = G.t; });
     const one = held => {
-        G.test = true; G.held = held; G.tap = G.fresh = false; if (G.mode === 'done') G.finishT += DT; tick(); stepPuffs(DT); G.t += DT; bones();
+        G.test = true; G.held = held; G.tap = G.fresh = false; if (G.mode === 'done') { G.finishT += DT; buttons(); } tick(); stepPuffs(DT); G.t += DT; bones();
         G.prev.forEach((p, i) => { p.x = G.race.riders[i].x; p.y = G.race.riders[i].y; });
     };
     G.debug = { opt, begin, draw, cam, one, HILLS, replay, rig: () => rig,

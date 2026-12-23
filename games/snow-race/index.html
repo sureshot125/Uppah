@@ -39,8 +39,10 @@
         #place { font-size: clamp(30px, 8vh, 64px); line-height: 1.1; }
         #end[data-place="2"] #place { color: #e4ecff; }
         #end[data-place="3"] #place { color: #ffb26b; }
-        #end p { margin: 0; font-size: 11px; color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink); white-space: pre-wrap; }
-        .row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+        #end p { margin: 0; padding: 3px 8px; background: rgba(20, 26, 68, 0.62); font-size: 11px; color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink); white-space: pre-wrap; }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; visibility: hidden; }
+        body.ready .row { visibility: visible; animation: ready 0.25s; }     /* game.js says when: buttons() */
+        @keyframes ready { from { opacity: 0; transform: translateY(12px); } }
         .big { pointer-events: auto; min-width: 150px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 8px; font-size: 11px; }
         .big svg { width: 34px; height: 30px; display: block; }
         #again { background: var(--gold); }
@@ -51,6 +53,7 @@
         .corner button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; opacity: 0.82; }
         .corner svg { width: 26px; height: 22px; display: block; }
         #mute[aria-pressed="false"] .off, #mute[aria-pressed="true"] .on { display: none; }
+        body[data-mode="done"]:not(.ready) #gear { display: none; }
         .turn { display: none; }
         @media (orientation: portrait) and (max-width: 660px) { .turn { display: block; margin: 14px 0 0; padding: 8px 12px; background: var(--ink); color: var(--gold); font-size: 11px; } }
         .corner button:hover, .corner button:focus-visible { opacity: 1; }
@@ -62,15 +65,16 @@
         fieldset { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
         legend { padding: 0; margin-bottom: 6px; color: #fff; }
         fieldset button { padding: 9px 10px; border-color: #3a4690; background: #2a3478; color: var(--cream); font-size: 10px; min-height: 40px; }
-        fieldset button:hover:not(:disabled) { background: #3a4690; }
+        fieldset button:hover:not(:disabled):not([aria-pressed="true"]) { background: #3a4690; }
         fieldset button[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
         fieldset p { flex-basis: 100%; margin: 2px 0 0; color: #b9c4f2; font: 12px/1.45 system-ui, sans-serif; }
         .acts { display: flex; flex-wrap: wrap; gap: 8px; border-top: 4px solid #2a3478; padding-top: 14px; }
         .acts button { font-size: 10px; min-height: 40px; }
         #panel a { color: #8fd8ff; display: inline-block; margin-top: 14px; }
-        @media (max-width: 660px) { #title, #end { padding-top: calc(68px + var(--sat)); } }
+        @media (max-width: 660px) { #title { padding-top: calc(68px + var(--sat)); } }
+        @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
-        @media (prefers-reduced-motion: reduce) { .go { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .go { animation: none; } @keyframes ready { from { opacity: 0; } } }
     </style>
 </head>
 <body>

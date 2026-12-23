@@ -1,8 +1,8 @@
 # Uppah! · The Great Snow Race
 
-Working title · Design review draft · 22 December 2026
+Working title · Design review draft · 23 December 2026
 
-**Ansel can make himself small to go fast, then let go and fly.** A family member should be able to hand him a phone, show him one gesture and race again before anyone needs to explain a menu. An experienced player should spot a faster line over the same hill.
+**Belly-whopping down a snowy hill.** Everyone slides headfirst on their belly, arms out, boots trailing. The snowman races alongside Ansel from the start. Hold to flatten out under branches. Let go on a rise to soar and gain ground.
 
 [Gameplay decisions](#what-does-letting-go-do) · [Course sketches](#course-sketches) · [Camera](#camera-and-art) · [Engineering](#engineering-plan) · [Playtesting](#how-to-balance-it) · [Research and experiment template](README.md#reading-shelf)
 
@@ -11,40 +11,42 @@ Working title · Design review draft · 22 December 2026
 | Status | Scope |
 | --- | --- |
 | Keep | Browser first, landscape phone, one touch anywhere. Hold to duck and reduce drag. Release to rise and soar. No steering, directional keys, separate jump button or required reading. Short races, familiar family rivals, a yellow player arrow, successive hills that teach skills. |
-| Start by testing | Ansel in the middle with Papa and Gigi on either side. Three parallel paths on one slope. An elevated side view, occasional camera changes, 25–45 seconds per race, every rider reaches the finish. |
-| Open for discussion | What initiates flight, how holding in the air works, rhythm versus terrain reading, consequences for mistakes, opponent count, course length and order, unlocking, camera movement, human multiplayer format. |
-| Later possibilities | Other relatives and sleds, an original snowman rival, championship, TV play with phones, more winter events. Keep these out of the first race. |
+| Start by testing | Ansel between an original snowman and a rotating relative. Same terrain in three lanes. A clean flight beats sliding over ordinary snow. A timed launch can take a higher path. |
+| Open for discussion | How generous the release window feels, how often to offer two routes, whether a choice reads at speed, number of opponents, camera movement, progression and human multiplayer. |
+| Later possibilities | More relatives, championship, TV play with phones and other winter events. |
 
 The earlier runner and Pumpkin Patch supply the family identity, expressive reactions and immediate touch feedback. Avoid the wait between actions that fetching and setup can introduce. The Leaf Piles example in the research guide illustrates an experiment. This document is the current sledding proposal.
 
 ## What does letting go do?
 
-**The first design decision is whether the hill launches Ansel or the player does.** Build the same short stretch twice. Keep art, approach speed, rivals and camera identical.
+**Hold low. Release to fly.** Try a forgiving release window across the upslope of each obvious snow curl. The terrain supplies the jump. Timing determines whether Ansel takes it.
 
-| | A · Ride the hill | B · Pop off the lip |
+| Situation | Hold | Release |
 | --- | --- | --- |
-| Hold | Tuck into the slope, keep speed and follow gentle crests | Tuck and build speed. Ansel visibly compresses as he reaches a ramp |
-| Release | Sit up. At a convex crest the sled can leave the snow along the slope. Speed and shape determine the arc | Release in the marked takeoff zone adds one upward impulse. Its size depends on approach speed and timing |
-| Early release | Drag costs speed but the sled can still sail | Give a modest automatic hop at the lip. Try a short early-release buffer |
-| Never release | Fast low route, but deep powder beyond some crests slows the sled | Small natural hop. A missed launch lands in powder |
-| What to learn | Can players predict which hills carry them far? | Can players tell why one release produced a bigger jump? |
+| Ordinary snow | Chin down, arms streamlined, less drag | Head up, more drag, no jump on flat snow |
+| Low pine bough | Slip underneath | Brush off a puff of snow and lose a little speed |
+| Snow curl | Follow the snow into the lower path | Lift off into a fast shallow arc |
+| Flight | Prepare to tuck on landing | Coast through the same arc |
 
-Try A first for continuous rhythm. Try B if players keep asking why a release did nothing. Neither version allows flight from tapping on flat snow. Start with a forgiving automatic landing and no extra airborne input. If players want more control, separately test holding to descend sooner. Keep the winning version understandable through Ansel's posture alone.
+Land automatically. A press during flight prepares the next tuck. No steering, dive command, power gauge, double jump or midair correction. An early release near the lip gets a small grace window. Holding through every jump should still finish the race.
 
-### Why change posture?
+**Why ever stay low?** The air is faster across an open stretch. A branch in the flight path can make the low route faster over the whole section. Show the consequence before the player commits.
 
-- **Duck.** A low striped beam crosses all lanes. The scarf trails flat, wind rises and snow fans out behind the runners. Holding early is safe. A late tuck brushes powder off the beam and costs a little speed.
-- **Soar.** A curved lip and paired orange flags frame a soft drift. Clearing the drift keeps speed. Plowing through it makes a funny white puff and the sled keeps going.
-- **Stay low by choice.** A small crest before a useful downslope rewards a short flight. A long jump can skip the acceleration or a later launch. Reserve this choice for a later hill.
-- **Recover.** A mistake consumes time, never a life. Make the next cue reachable from a slow approach. If the first miss forces a second one, move the obstacle or soften the penalty.
+### One fork to try
 
-Always-hold should get a child to the finish. Good releases should create visible passes. Keep fastest time and biggest air separate so a long jump can be delightful even when it costs the lead.
+A snow curl sits beside a stand of pines. Letting go sails over a drift onto a raised snow shelf. Holding slips beneath the shelf along a frozen brook. Both routes rejoin in view before the next obstacle. The same choice exists in each racer's lane. There is no sideways switch.
+
+- First encounter — clear sky above, ordinary snow below. A clean jump clearly pulls ahead.
+- Second encounter — the same curl, with a low pine limb across the upper arc and a clear ribbon of ice below. A player who reads ahead can stay tucked and pass a rival who jumps.
+- Optional later variation — the upper shelf offers another launch. The brook gives a reliable slide under a branch. Test whether both routes attract repeat attempts.
+
+Start with just a jump over a dip and a glide through it. Add the physical shelf only if players can distinguish the routes at phone size. Keep soft branches forgiving. Never hide the decisive branch behind scenery, spring it after takeoff or ask for an impossible midair correction. If the snowman chooses differently, keep both racers visible through the merge.
 
 ### Rhythm and competition
 
 Try a repeated phrase of duck, clear, soar, settle. Let the terrain establish the beat. Sound can reinforce a good landing. A muted phone must reveal the same timing. With varying speeds, use landmarks for cues and trigger accents on contact. Avoid tying obstacles to a global song clock.
 
-Start with parallel, noncolliding lanes. Seeing Papa tuck can teach the next action, and watching Gigi sail past after a bad release makes the cost obvious. Test whether this is enough interaction before introducing drafting or bumps. A rival should never hide the lip that Ansel needs to see.
+Start with parallel, noncolliding lanes. Let the snowman demonstrate a tuck or soar, then give Ansel a chance to pass him. Keep rivals clear of the upcoming cue.
 
 ## Course sketches
 
@@ -56,14 +58,14 @@ Times describe one reference run. Place objects by course distance so every race
 
 | Approximate time | What happens | What the player can discover |
 | --- | --- | --- |
-| 0–4 s | Open descent. Papa tucks first. A scarf snaps back when Ansel ducks | Holding closes the gap |
-| 4–8 s | One low snow-covered beam with a clear runout | Staying small clears the beam |
-| 8–13 s | Long, bright ramp over a shallow drift. Gigi demonstrates the release | Letting go can be useful |
+| 0–4 s | Open descent. The snowman flattens out first | Holding closes the gap |
+| 4–8 s | One snow-laden pine bough | Staying small clears the branch |
+| 8–13 s | Long, bright ramp over a shallow drift. The snowman launches | Flight is faster |
 | 13–18 s | Repeat the same ramp, without a new rule | Try again and compare distance |
-| 18–24 s | Beam, clear snow, then a flagged lip | Switch posture after clearing the beam |
+| 18–24 s | Branch, clear snow, then a flagged lip | Switch posture after clearing the branch |
 | 24–30 s | Final broad jump and an uninterrupted sprint across the line | A good landing can decide a close race |
 
-**A useful counterexample.** Replace both beams with rolling hills and race the same opponents. If players still choose to tuck and release, the terrain has its own appeal. If the game becomes constant holding, tune the hills or lean into obstacle rhythm.
+Save the first high/low choice for a second hill. Compare a simple dip with a visible two-level fork before building a full course around it.
 
 ### Three ways to shape a hill
 
@@ -83,13 +85,13 @@ Times describe one reference run. Place objects by course distance so every race
 | Frozen Creek | Judge a longer jump | A short landing on snowy ice costs speed without stopping play |
 | Grandpa's Woods | Combine a branch and a ramp | Even a slow rider has time to change posture |
 | Toboggan Run | Choose between low and high flight | Different choices win on different crests |
-| Snowman's Summit | Race an original snowman using familiar cues | The opponent supplies the challenge without surprise rules |
+| Snowman's Summit | Rematch the snowman using familiar cues | The opponent supplies the challenge without surprise rules |
 
 Start by comparing two short hills. Combine any that teach the same thing. Leave a simple path to the next hill after a finish. Try optional wins for cosmetic unlocks. Keep the base family available. No currencies, upgrades or required grinding.
 
 ## Family and race format
 
-**First matchup** — Ansel in red with a yellow triangle, Papa in blue with a white moustache, Gigi in purple. Ansel keeps the middle lane even in last place. The player can race the same pair again. Shuffle opponents between races, keeping opponents fixed during each run.
+**First matchup** — Ansel in red under a yellow arrow, an original snowman with a teal wool cap and striped scarf, and Papa in blue or Gigi in purple. Everyone belly-slides, including the snowman. Give him a visible squash when he ducks. Ansel keeps the middle lane even in last place. Rotate the family slot between races. The earlier seated race storyboard remains a camera study only.
 
 | Mode | Reason to try it | Cost |
 | --- | --- | --- |
@@ -97,9 +99,9 @@ Start by comparing two short hills. Combine any that teach the same thing. Leave
 | Three fixed racers | Two comparisons and room to see the next obstacle | Close packs may overlap |
 | Larger field with nearest rivals visible | More relatives participate | Continuity becomes harder. If tested, keep every competitor racing and show genuine passes |
 
-Rank by distance along the course, never screen position, height or lane. Use the sled nose crossing a shared line and interpolate crossing time within the tick. Celebrate a tie if indistinguishable. Try a small place number and an edge portrait for distant rivals only if players lose track.
+Rank by distance along a shared downhill axis, excluding extra vertical travel. Use the same leading contact reference for every competitor across a shared finish plane. Interpolate crossing time within the tick. Celebrate a tie if indistinguishable.
 
-Rotate in Mama, Dada, DomDom and Mario. Distinguish them with hat, scarf, sled silhouette, reaction and optional family voice. Example AI tendencies to try include Papa taking consistent low lines and Gigi carrying speed out of landings. Let the family decide personalities. Give everyone the same capabilities. Additional relatives and a one-on-one snowman finale are optional.
+Rotate in Mama, Dada, DomDom and Mario. Distinguish them with hat, scarf, silhouette, reaction and optional family voice. Example AI tendencies to try include Papa taking consistent low lines and Gigi carrying speed out of landings. Let the family decide personalities. Give everyone the same capabilities. Additional relatives and a one-on-one snowman finale are optional.
 
 **Race flow** — Open Quick Race, meet the pair, slide immediately, see a finish photo, then choose Again or Next Hill using large pictorial controls. Again retains the hill and opponents. Keep the finish celebration skippable. No mandatory podium wait.
 
@@ -111,16 +113,16 @@ The six storyboard shots show one possible broadcast of a race. Compare them in 
 
 | Shot | Camera intent | Constraint |
 | --- | --- | --- |
-| 1 · Meet the family | Close frontal lineup, faces and sleds visible | Move into play view before the first required decision |
+| 1 · Meet the family | Close frontal lineup, faces and outstretched mittens visible | Move into play view before the first required decision |
 | 2 · Descent | Elevated three-quarter side view, travel right | Keep Ansel near the first third of the screen with all three tracks legible |
-| 3 · Duck | Lower toward profile to show clearance | Settle while there is still open snow before the beam |
+| 3 · Duck | Lower toward profile to show clearance | Settle while there is still open snow before the branch |
 | 4 · Ramp | Widen toward a rear quarter view | Preserve rightward travel. If the lip or landing disappears, stay side-on |
 | 5 · Soar | Low broadside shot of the three arcs | Use only during committed flight. Leave headroom for the arrow and reveal the landing |
 | 6 · Finish | Track a close pass, then hold a finish photo | Wait until the last control decision has passed before reframing |
 
-**Continuity correction** — The illustrated finish swaps the apparent lane order of Papa and Ansel. Keep their physical lanes fixed. Show the overtake through forward distance. For the transition between the beam and ramp, test a gentle pullback first. Save a large camera swing for a long neutral stretch.
+**Continuity correction** — The illustrated finish swaps the apparent lane order of Papa and Ansel. Keep their physical lanes fixed. Show the overtake through forward distance. For the transition between the branch and ramp, test a gentle pullback first. Save a large camera swing for a long neutral stretch.
 
-Draw a yellow downward triangle with a dark navy outline in screen space above Ansel's hat. Keep its size independent of zoom and its tip clear of the pompom. Reserve safe margins and check at the apex, under the beam and against the flags. The arrow stays visible above scenery. Fade an obstructing post or change framing if necessary.
+Draw a yellow downward triangle with a dark navy outline in screen space above Ansel's hat. Keep its size independent of zoom and its tip clear of the pompom. Reserve safe margins and check at the apex, under the branch and against the flags. The arrow stays visible above scenery. Fade an obstructing post or change framing if necessary.
 
 Use chunky pixel characters, warm cabin lights, peach sky, cool blue snow shadows, deep fir silhouettes and sparse snow spray. Give tuck and upright poses radically different outlines. Distinguish hazards by shape as well as color. Use sound sparingly, keep mute available and offer a stable reduced-motion view.
 
@@ -134,8 +136,8 @@ Prototype one track with a simple projected side view in TypeScript and Canvas o
 
 - Use TypeScript with a fixed 60 Hz starting tick and interpolated rendering. Increase tick frequency only if timing or collision tests show a need. Keep pace independent of the display refresh rate. Pause on backgrounding and clear held input on cancellation, lost focus or interrupted touches.
 - Represent each rider by course distance, height, velocity, posture, contact and recovery state. Give each lane the same longitudinal elevation profile. A visual offset creates separation. The camera never changes an outcome.
-- On snow, integrate gravity along the tangent, rolling resistance and speed-squared drag with a smaller drag coefficient when tucked. Separate contact from free flight. For natural takeoff check when maintaining contact would require the ground to pull downward. If tuck increases contact, model the extra force explicitly as an arcade assist. Lower drag alone does not keep a fast sled grounded.
-- In flight, integrate gravity and drag. Sweep contacts between ticks to catch fast crossings. Project velocity along the landing slope and tune energy loss from normal impact. Limit launch assistance to once per crest. No infinite speed from repeated taps.
+- On snow, integrate gravity along the tangent, sliding resistance and speed-squared drag with a smaller drag coefficient when tucked. At a curl, use a forgiving release to launch. Keep a held racer on the lower contour as an explicit arcade rule.
+- Preserve forward speed on launch and add modest upward velocity. Remove snow resistance while airborne. Verify a clean jump reaches the merge sooner than a tucked slide from identical entry speed across ordinary snow. If necessary tune horizontal speed explicitly. Sweep contacts, limit launch to once per crest and test repeated tapping.
 - Accept press and release edges from touch, keyboard, replay or AI via the same command stream. The first racing touch owns the gesture until it ends. Ignore secondary fingers. Keep restart and mute interactions out of the racing input stream.
 - Store the seed, course revision, tuning revision, simulation version and ordered inputs by tick. Verify repeatability for each build. Save ghost positions as well if a future physics change would invalidate old input replays.
 
@@ -172,13 +174,13 @@ A course records its elevation samples or curves, physical distances, surface zo
 
 | Step | Deliverable | Decide before expanding |
 | --- | --- | --- |
-| Design discussion | Pick two flight rules and the first terrain phrase | What should Ansel discover on his first run? |
-| Mechanics sketch | One slope, beam, lip and drift. One rider, stable camera, identical replayable approaches | Which release feels intentional? Does the game need airborne control? |
-| Family race | Add Papa and Gigi, persistent arrow and a finish. Compare one rival and two | Can players read position and feel a pass? |
+| Design discussion | Compare a dip with a two-level fork | Can the player tell which route is clear before deciding? |
+| Mechanics sketch | One belly slide, branch, curl and drift, stable camera | Does a release feel intentional and earn a visible lead? |
+| Family race | Snowman, rotating relative, persistent arrow and finish | Can players read position and feel a pass? |
 | Camera test | Same simulation, fixed versus moving camera, reduced-motion fallback | Keep only shots that preserve timing and visibility |
 | Small playable release candidate | Two contrasting hills, family art and sound, rematch and a human ghost | What makes the second hill worth learning? |
 | Expansion | More rivals, hills and live play as justified by testing | Choose between a small polished race collection and a broader winter tournament |
 
-**Next discussion.** On a tiny unmarked rise, should releasing send Ansel into the air? Should a great jump be the fastest play, the funniest play, or sometimes a costly indulgence? Which would be more satisfying to beat Papa with — one perfect leap or a series of small, better-timed moves?
+**Next discussion.** Is deciding whether to take the air interesting enough with a simple dip, or does seeing another racer disappear underneath and emerge ahead make a two-level course worth building?
 
 Update this draft as those answers emerge. Keep rejected alternatives with the reason and link any measurements to the [experiment record](README.md#decision-record-for-each-experiment).

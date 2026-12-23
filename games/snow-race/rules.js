@@ -1,8 +1,13 @@
 // The Great Snow Race: rules, hills, riders and bots. No drawing and no DOM in here, so the
-// game (game.js) and the headless sim (sim.js) run exactly the same race.
+// game (game.js) and the self-play loop (sim.js) run exactly the same race.
+//
+// One rule everywhere: PRESS AND YOU GO UP. A press on the snow is an uppah: you hop that very
+// tick, wherever you are. Keep the finger down and you hang in the air; let go and you come down.
+// Leave it down and he hops again by himself on every rise, only smaller. The hills do the rest: hop
+// on the way up a rise and the slope throws you further, come down on the far side and you gain speed.
 //
 // Units are metres and seconds. x is distance down the hill (the shared axis everyone is ranked
-// on), y is height. A rider is 1.7 m long. One tick is 1/60 s.
+// on), y is height. A rider is 2.4 m long. One tick is 1/60 s.
 (function (root, factory) {
     const api = factory();
     if (typeof module === 'object' && module.exports) module.exports = api;
@@ -10,81 +15,69 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    const BODY = 1.7;           // a rider's length, the unit for "how far ahead"
+    const BODY = 2.4;           // a rider's length, the unit for "how far ahead"
     const DT = 1 / 60;
     const STEP = 0.1;           // terrain sample spacing
     const RUNOUT = 45;          // flat snow after the finish line
+    const PEAK = 0.36;          // where the top is, as a share of a rise's length: short up, long down to land on
 
     const TUNE = {
-        slope: 0.13,            // the hill's average grade
-        g: 10,                  // gravity along the snow
-        gAir: 8,                // gravity in flight: a touch lower, so a hop floats
-        start: 5,               // push-off speed
-        vMin: 4,                // nobody ever crawls
-        mu: { snow: 0.035, ice: 0.008, powder: 0.05, drift: 0.06 },
-        kTuck: 0.0118,          // speed-squared drag, chin down
-        kUp: 0.0165,            // speed-squared drag, head up
-        kPlow: 0.032,           // drag in powder with your chin down, ploughing through it
-        kSkim: 0.018,           // drag in powder with your head up, skimming over it
-        kDrift: 0.036, kDriftUp: 0.028, // the deep drifts under the jumps slow everybody
-        kAir: 0.003,            // the air is fast: almost no drag up there
-        // How letting go launches you.
-        //   'spring': not holding at the lip always launches; the longer you stayed tucked on the
-        //             ramp, the bigger the spring. No window to miss.
-        //   'window': the draft's literal rule. Only a release on the ramp launches.
-        rule: 'spring',
-        grace: 0.15,            // seconds after the lip a late release still counts
-        popMin: 1.5, popMax: 3.3, // upward speed added at the lip
-        boost: 0,               // arcade push on a full spring (share of forward speed); drifts made it unnecessary
-        landUp: 0.97,           // speed kept landing head up (tucked keeps it all)
-        brush: 0.86,            // speed kept after brushing a bough
-        puff: 0.45,             // seconds of snowy face after a brush
-        tallTuck: 0.5, tallUp: 0.85,
-        boughGap: 0.66,         // snow to the underside of a low bough
-        drift: true,            // dips hold soft drifts (slow) or ice (fast); off = plain snow, the draft's version
-        powder: true,           // powder patches on open snow too, a reason to lift your head
-        wait: true,             // rivals who get well ahead sit up and wave until you're close
-        waitLead: 7, waitEnd: 4.5,
+        slope: 0.088,           // the hill's average grade
+        relief: 1.05,           // how tall the rises are, times the heights below
+        g: 9.4,                 // gravity along the snow, whatever the finger does
+        uppah: 6,               // the hop, in m/s straight up, on top of whatever the slope is giving you
+        rise: 15.5, glide: 7.2,   // gravity in the air with the finger down: going up, coming down
+        drop: 20,               // and with the finger up
+        pull: 0.45,             // how much of the hill's pull you keep while you are in the air
+        again: 0.6, againAt: 0.3, // a finger still down this far up the next rise gets a smaller hop, this share of a real one
+        early: 0.12, late: 0.12, // a press this long before landing, or after sliding off a lip, still counts
+        mu: 0.036, muIce: 0.006, // sliding friction
+        k: 0.012, kAir: 0.0188, // speed-squared drag on snow and in the air
+        start: 7, vMin: 5,      // push-off speed; below vMin they paddle with their mittens
+        soft: 0.4,              // small hops land softly: this share of what a clumsy landing would cost is forgiven
+        settle: 0.45,           // seconds in the air before a landing counts for anything
+        // landings go by how square you meet the snow: 0 is right along the slope, 1 is flat on your belly
+        climb: 0.02,            // a hop has to start on a slope this steep to earn speed; pressing again in mid-air earns none either
+        clean: 0.75, swoosh: 0.9, // land this much in line with the far side: this much more speed
+        flop: 0.8, flopAir: 0.8, flopKeep: 0.85, // this square, after this long in the air, is a belly flop and keeps this share
+        bar: 0.45, barAt: 0.25, // the striped bars are knee high, this far down the far side: a tap comes down on one, a hold sails over
+        brush: 0.8, puff: 0.6,  // speed kept after hitting one; seconds of snowy face
+        // rivals well ahead sit up and wave until you have gone by; sitting up is slow
+        wait: true, waitLead: 7, waitEnd: -2, waitStop: 60, waitDrag: 3, waitMin: 3.4,
+        waitIdle: 3,            // but passing takes an uppah: this long without one and they slide along just in front
     };
 
     // ── hills ────────────────────────────────────────────────────────────────────────────────
-    // crest: a curl of snow (ramp up to the lip) and a dip after it, drifted in unless it's ice.
-    // fork:  a lip with a raised shelf beyond a gap, and a brook below. They rejoin at x + len.
-    // bough: a snowy limb across all three lanes at head height.
-    //        The brook is snowed under (a drift) unless it's ice.
-    // powder: a patch of soft snow on the open hill. Only when TUNE.powder is on.
+    // A course is a string of rises. hill: up and over, L long and A high. bar: a striped bar across
+    // the far side, just past the top, so for this one you have to hang on. fork: over the top a bridge carries on and an icy brook
+    // runs underneath; they meet again. flat: a breather. peak: where the top is, if not PEAK.
     const HILLS = [
         {
-            id: 'backyard', name: 'BACKYARD HILL', length: 226, ease: 0.55,
-            items: [
-                { type: 'bough', x: 40 },
-                { type: 'crest', x: 70 },
-                { type: 'powder', x: 86, len: 10 },
-                { type: 'crest', x: 110 },
-                { type: 'bough', x: 142 },
-                { type: 'crest', x: 160 },
-                { type: 'powder', x: 174, len: 9 },
-                { type: 'crest', x: 196, ramp: 7, rise: 0.7, dip: 12, depth: 1.0 },
-            ],
+            id: 'backyard', name: 'BACKYARD HILL', items: [
+                { type: 'flat', L: 12 },                                    // free hops: find out what the button does
+                { L: 21, A: 1.5 }, { L: 21, A: 1.6 },                       // the same rise twice
+                { L: 19, A: 1.2, bar: true },
+                { L: 24, A: 2 }, { L: 18, A: 1.4 }, { L: 18, A: 1.4 },      // a wide one, then two quick ones
+                { L: 20, A: 1.3, bar: true }, { L: 24, A: 2 },
+                { L: 40, A: 3.2, peak: 0.3 },                               // the big one, and the line is where he lands
+            ], tail: -14,
         },
         {
-            id: 'brook', name: 'FROZEN BROOK', length: 240, ease: 0.2,
-            items: [
-                { type: 'bough', x: 32 },
-                { type: 'fork', x: 58, len: 34 },
-                { type: 'powder', x: 100, len: 9 },
-                { type: 'bough', x: 116 },
-                { type: 'crest', x: 130, ice: true },
-                { type: 'fork', x: 164, len: 36, ice: true, limb: true },
-                { type: 'crest', x: 216 },
-            ],
+            id: 'brook', name: 'FROZEN BROOK', keen: 0.4, items: [            // keen: how much of their daydreaming the rivals do here
+                { type: 'flat', L: 10 },
+                { L: 21, A: 1.5 }, { L: 19, A: 1.2, bar: true },
+                { type: 'fork', L: 23, A: 1.7, len: 30 },
+                { L: 20, A: 1.5 }, { L: 18, A: 1.4 },
+                { type: 'fork', L: 23, A: 1.7, len: 32 },
+                { L: 20, A: 1.3, bar: true }, { L: 40, A: 3.1, peak: 0.3 },
+            ], tail: -14,
         },
     ];
 
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const lerp = (a, b, t) => a + (b - a) * t;
-    const drop = t => 1 - Math.pow(1 - clamp(t, 0, 1), 2.2);    // steep at first: a curl's far side
     const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+    const wave = t => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t, 0, 1));   // 0 to 1, level at both ends
 
     function rng(seed) { // mulberry32, as in the Pumpkin Patch sim
         let a = seed >>> 0;
@@ -98,214 +91,259 @@
     }
     const gauss = R => Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
 
-    // Turns a hill's item list into sampled ground, lips, boughs and surface zones.
+    // Turns a hill's list into sampled ground, crests, bars, ice and bridges.
     function makeCourse(def, tune) {
         const T = tune || TUNE;
-        const n = Math.ceil((def.length + RUNOUT) / STEP) + 2;
-        const low = new Float64Array(n), high = new Float64Array(n).fill(NaN);
-        const base = x => -T.slope * Math.min(x, def.length + 6);
-        for (let i = 0; i < n; i++) low[i] = base(i * STEP);
-        const add = (arr, a, b, f) => {
-            for (let i = Math.max(0, Math.ceil(a / STEP)); i <= Math.min(n - 1, Math.floor(b / STEP)); i++) {
-                arr[i] = base(i * STEP) + f(i * STEP);
-            }
-        };
-        const c = { id: def.id, name: def.name, length: def.length, ease: def.ease || 0, n, low, high, lips: [], boughs: [], zones: [], forks: [] };
+        let length = def.tail || 16;
+        for (const it of def.items) length += it.type === 'fork' ? it.L * (it.peak || PEAK) + it.len : it.L;
+        const n = Math.ceil((length + RUNOUT) / STEP) + 2;
+        const low = new Float64Array(n), high = new Float64Array(n).fill(NaN), ice = new Uint8Array(n);
+        const base = x => -T.slope * Math.min(x, length + 6);
+        const put = (arr, a, b, f) => { for (let i = Math.max(0, Math.ceil(a / STEP)); i <= Math.min(n - 1, b / STEP); i++) arr[i] = f(i * STEP); };
+        put(low, 0, n * STEP, () => 0);
+        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, crests: [], bars: [], forks: [] };
+        let x = 0;
         for (const it of def.items) {
-            if (it.type === 'crest' || it.type === 'fork') {
-                const ramp = it.ramp || 5.5, rise = it.rise || 0.5, x = it.x;
-                add(low, x - ramp, x, u => { const t = (u - x + ramp) / ramp; return rise * t * t; });
-                const lip = { x, ramp, kind: it.type, rise, y: base(x) + rise };
-                if (it.type === 'crest') {
-                    const dip = it.dip || 9, depth = it.depth || 0.8, mid = x + dip * 0.4;
-                    add(low, x + STEP, mid, u => lerp(rise, -depth, drop((u - x) / (mid - x))));
-                    add(low, mid, x + dip, u => lerp(-depth, 0, smooth((u - mid) / (x + dip - mid))));
-                    lip.end = x + dip;
-                    lip.ice = !!it.ice;
-                    if (it.ice) c.zones.push({ kind: 'ice', route: 'low', a: x + 1, b: x + dip });
-                    else if (T.drift) c.zones.push({ kind: 'drift', route: 'low', a: x + 1.5, b: x + dip - 0.5 });
-                } else {
-                    const gap = it.gap || 6, end = x + it.len, depth = it.depth || 1.6;
-                    add(low, x + STEP, x + 6, u => lerp(rise, -depth, drop((u - x) / 6)));
-                    add(low, x + 6, end - 9, () => -depth);
-                    add(low, end - 9, end, u => lerp(-depth, 0, smooth((u - end + 9) / 9)));
-                    const s0 = x + gap, mid = lerp(s0, end, 0.45);
-                    add(high, s0, mid, u => lerp(0.25, 0.6, smooth((u - s0) / (mid - s0))));
-                    add(high, mid, end, u => lerp(0.6, 0, smooth((u - mid) / (end - mid))));
-                    lip.end = end;
-                    lip.fork = { x0: x, shelf: s0, end, ice: !!it.ice, limb: !!it.limb };
-                    c.forks.push(lip.fork);
-                    lip.ice = !!it.ice;
-                    if (it.ice) c.zones.push({ kind: 'ice', route: 'low', a: x + 3, b: end - 6 });
-                    else if (T.drift) c.zones.push({ kind: 'drift', route: 'low', a: x + 3, b: x + 14 });
-                    if (it.limb) c.boughs.push({ x: x + 3.4, lo: lip.y + 0.1, hi: lip.y + 2.3, limb: true });
-                }
-                c.lips.push(lip);
-            } else if (it.type === 'powder') {
-                if (T.powder) c.zones.push({ kind: 'powder', route: 'low', a: it.x, b: it.x + it.len });
+            const a = x, A = (it.A || 0) * T.relief;
+            if (it.type === 'flat') { x += it.L; continue; }
+            const top = a + it.L * (it.peak || PEAK);
+            put(low, a, top, u => A * wave((u - a) / (top - a)));
+            if (it.type === 'fork') {
+                const end = top + it.len, D = 2, foot = top + 10, up = end - 9;
+                put(low, top, foot, u => A - (A + D) * wave((u - top) / 10));
+                const n2 = Math.max(1, Math.round((up - foot) / 11)), bump = 0.55 * T.relief; // the brook has frozen in swells
+                put(low, foot, up, u => -D + bump * (0.5 - 0.5 * Math.cos(2 * Math.PI * n2 * (u - foot) / (up - foot))));
+                put(low, up, end, u => -D * (1 - wave((u - up) / 9)));
+                const deck = top + 4, n3 = Math.max(1, Math.round((end - deck) / 14)); // and the bridge sways in as many
+                put(high, deck - 2 * STEP, end + 2 * STEP, u => { const t = (u - deck) / (end - deck); return (A - 0.5) * (1 - smooth((t - 0.25) / 0.75)) + 0.8 * T.relief * Math.sin(Math.PI * n3 * t) ** 2; });
+                for (let i = Math.ceil((foot - 2) / STEP); i <= (up + 2) / STEP; i++) ice[i] = 1;
+                const fork = { x0: top, deck, foot, up, end };
+                c.forks.push(fork);
+                c.crests.push({ x: top, a, end, A, fork });
+                x = end;
+            } else {
+                put(low, top, a + it.L, u => A * (1 - wave((u - top) / (a + it.L - top))));
+                c.crests.push({ x: top, a, end: a + it.L, A, bar: !!it.bar });
+                x = a + it.L;
             }
         }
-        for (const it of def.items) {
-            if (it.type !== 'bough') continue;
-            const y = sample(low, n, it.x);
-            c.boughs.push({ x: it.x, lo: y + T.boughGap, hi: y + T.boughGap + 0.75 });
-        }
-        // surface per sample, so a race doesn't search the zones every tick
-        c.kinds = ['snow', 'ice', 'powder', 'drift'];
-        c.surf = new Uint8Array(n);
-        for (const z of c.zones) for (let i = Math.ceil(z.a / STEP); i < Math.min(n, z.b / STEP); i++) c.surf[i] = c.kinds.indexOf(z.kind);
-        c.boughs.sort((a, b) => a.x - b.x);
-        c.lips.sort((a, b) => a.x - b.x);
+        for (let i = 0; i < n; i++) { const b = base(i * STEP); low[i] += b; high[i] += b; }
+        for (const cr of c.crests) if (cr.bar) { const at = cr.x + T.barAt * (cr.end - cr.x), y = sample(low, n, at); c.bars.push({ x: at, y, hi: y + T.bar, crest: cr }); }
+        c.rises = { low: rises(low, 0, length + 6), high: [] };
+        for (const f of c.forks) c.rises.high.push(...rises(high, f.deck, f.end));
         return c;
+    }
+    // every stretch that goes up, from its foot (a) to its top (x)
+    function rises(arr, from, to) {
+        const out = [];
+        for (let i = Math.ceil(from / STEP), end = Math.floor(to / STEP) - 1, a = -1; i < end; i++) {
+            if (arr[i + 1] > arr[i]) { if (a < 0) a = i; }
+            else if (a >= 0) { if (arr[i] - arr[a] > 0.15) out.push({ a: a * STEP, x: i * STEP }); a = -1; }
+        }
+        return out;
     }
     function sample(arr, n, x) {
         const f = clamp(x / STEP, 0, n - 1.001), i = f | 0;
         return arr[i] + (arr[i + 1] - arr[i]) * (f - i);
     }
-    const onShelf = (c, x) => { for (let i = 0; i < c.forks.length; i++) if (x >= c.forks[i].shelf && x <= c.forks[i].end) return true; return false; };
+    const onDeck = (c, x) => { for (let i = 0; i < c.forks.length; i++) if (x >= c.forks[i].deck && x <= c.forks[i].end) return true; return false; };
     const groundY = (c, route, x) => {
-        if (route === 'high' && onShelf(c, x)) {
+        if (route === 'high' && onDeck(c, x)) {
             const y = sample(c.high, c.n, x);
             if (y === y) return y;
         }
         return sample(c.low, c.n, x);
     };
-    const slopeAt = (c, route, x) => (groundY(c, route, x + 0.1) - groundY(c, route, x - 0.1)) / 0.2;
-    const surfaceAt = (c, route, x) => route === 'high' && onShelf(c, x) ? 'snow' : c.kinds[c.surf[clamp(Math.round(x / STEP), 0, c.n - 1)]];
+    const slopeAt = (c, route, x) => {                      // both samples from one surface: at a bridge's lip the brook is far below
+        const arr = route === 'high' && onDeck(c, x) ? c.high : c.low;
+        return (sample(arr, c.n, x + 0.1) - sample(arr, c.n, x - 0.1)) / 0.2;
+    };
+    const onIce = (c, route, x) => !(route === 'high' && onDeck(c, x)) && c.ice[clamp(Math.round(x / STEP), 0, c.n - 1)] === 1;
 
     // ── one rider ────────────────────────────────────────────────────────────────────────────
     function makeRider(id, c, T, x0) {
-        return { id, x: x0 || 0, y: groundY(c, 'low', x0 || 0), v: T.start, vx: T.start, vy: 0, air: false, route: 'low',
-            held: false, tick: 0, charge: 0, armed: false, lastLip: -1, late: null, puffT: 0, landT: 99, airT: 0,
-            brushes: 0, hops: 0, done: 0, events: [] };
+        return { id, x: x0 || 0, y: groundY(c, 'low', x0 || 0), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
+            held: false, tick: 0, asked: -99, hopAt: 0, flapAt: 0, pace: 0, hopped: false, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
+            flops: 0, brushes: 0, uppahs: 0, swooshes: 0, done: 0, events: [] };
     }
-
-    function launch(r, lip, T, c, charge) {
-        const s = slopeAt(c, 'low', Math.min(r.x, lip.x - 0.15)), cos = 1 / Math.sqrt(1 + s * s);
-        r.air = true; r.airT = 0; r.lastLip = lip.x; r.late = null; r.hops++;
-        r.vx = r.v * cos * (1 + T.boost * charge);
-        r.vy = Math.max(r.v * s * cos, 0) + lerp(T.popMin, T.popMax, charge);
-        r.y = Math.max(r.y, lip.y);
-        r.spring = charge;
-        r.events.push({ type: 'launch', charge });
-    }
-
-    function brush(r, T) {
-        r.brushes++; r.puffT = T.puff;
-        if (r.air) { r.vx *= T.brush; r.vy = Math.min(r.vy, 0); } else r.v *= T.brush;
-        r.events.push({ type: 'brush' });
-    }
+    const say = (r, e) => { if (r.events) r.events.push(e); };
 
     function stepRider(r, held, c, T) {
-        const released = r.held && !held;
         const x0 = r.x, y0 = r.y;
+        const fresh = held && !r.held;
+        if (fresh) r.asked = r.tick;                        // the press is what counts
         r.held = held; r.tick++;
         r.puffT = Math.max(0, r.puffT - DT);
         r.landT += DT;
+        if (!r.done && (r.tick - 1 - r.asked) * DT <= T.early && (!r.air || !r.hopped && r.airT <= T.late)) uppah(r, c, T, 1);
+        else if (held && !r.air && !r.done && T.again && climbing(r, c, T)) uppah(r, c, T, T.again);
+        else if (fresh && r.air) { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }        // nothing to push off from: he only flaps
 
         if (r.air) {
             r.airT += DT;
             const sp = Math.hypot(r.vx, r.vy);
-            r.vx -= T.kAir * sp * r.vx * DT;
-            r.vy -= T.gAir * DT;
+            r.vx += (T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
+            r.vy -= (!held ? T.drop : r.vy > 0 ? T.rise : T.glide) * DT;
             r.x += r.vx * DT; r.y += r.vy * DT;
-            // the shelf catches you only if you come down onto it from above
-            const shelf = onShelf(c, r.x) ? sample(c.high, c.n, r.x) : NaN;
-            const wasOver = onShelf(c, x0) ? y0 >= sample(c.high, c.n, x0) : true;
-            const ground = sample(c.low, c.n, r.x);
-            let land = null;
-            if (shelf === shelf && r.y <= shelf && wasOver && y0 > shelf - 0.45) land = 'high';
-            else if (r.y <= ground) land = 'low';
-            if (land) {
-                const s = slopeAt(c, land, r.x), cos = 1 / Math.sqrt(1 + s * s);
-                const along = (r.vx + r.vy * s) * cos;
-                const hit = Math.abs(r.vy - r.vx * s) * cos;
-                r.v = Math.max(T.vMin, along * (held ? 1 : T.landUp));
-                r.air = false; r.route = land; r.y = groundY(c, land, r.x); r.landT = 0;
-                r.events.push({ type: 'land', hit, tucked: held, route: land });
-            }
+            duck(r, x0, y0, c);
+            touch(r, x0, y0, held, c, T);
         } else {
             const s = slopeAt(c, r.route, r.x), cos = 1 / Math.sqrt(1 + s * s);
-            const surf = surfaceAt(c, r.route, r.x);
-            const k = surf === 'powder' ? (held ? T.kPlow : T.kSkim) : surf === 'drift' ? (held ? T.kDrift : T.kDriftUp) : held ? T.kTuck : T.kUp;
-            r.v += (-T.g * s * cos - T.mu[surf] * T.g * cos - k * r.v * r.v) * DT;
-            if (r.done && r.v > 0) r.v = Math.max(0, r.v - 5 * DT);
-            else r.v = Math.max(T.vMin, r.v);
-            r.x += r.v * cos * DT;
-            r.surf = surf;
-
-            const lip = c.lips.find(l => x0 < l.x + 3 && r.x > l.x - l.ramp && l.x !== r.lastLip);
-            if (lip) {
-                if (x0 < lip.x) {                           // on the ramp
-                    if (x0 <= lip.x - lip.ramp) { r.charge = 0; r.armed = false; }
-                    if (held) { r.charge = Math.min(1, r.charge + (r.x - x0) / (lip.ramp * 0.8)); r.armed = false; }
-                    if (released) r.armed = true;
-                    if (r.x >= lip.x) {                     // over the lip
-                        const go = T.rule === 'spring' ? !held : r.armed;
-                        if (go) { r.x = lip.x; r.y = lip.y; launch(r, lip, T, c, T.rule === 'spring' ? r.charge : 1); }
-                        else r.late = { lip, left: held ? T.grace : 0 };
-                    }
-                } else if (r.late && r.late.lip === lip) {  // just past it: a late release still counts
-                    r.late.left -= DT;
-                    if (r.late.left < -DT) { r.lastLip = lip.x; r.late = null; }
-                    else if (released) launch(r, lip, T, c, r.charge);
-                }
-            }
-            if (!r.air) {
-                if (r.route === 'high' && !onShelf(c, r.x)) r.route = 'low';
+            r.ice = onIce(c, r.route, r.x);
+            // only a real lip, taken fast, throws you off without an uppah
+            const vx = r.v * cos, vy = r.v * s * cos - T.drop * DT, nx = r.x + vx * DT;
+            if (!r.done && r.y + vy * DT > groundY(c, r.route, nx) + 0.004) {
+                r.air = true; r.airT = DT; r.hopped = r.over = false; r.flapAt = 0; r.vx = vx; r.vy = vy; r.x = nx; r.y += vy * DT;
+                say(r, { type: 'lift' });
+            } else {
+                r.v += (-T.g * s * cos - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
+                if (r.done) r.v = Math.max(0, r.v - 5 * DT);
+                if (r.wave) r.v -= T.waitDrag * DT;
+                r.slow = !r.done && !r.wave && r.v < T.vMin + 0.3;
+                if (!r.done) r.v = Math.max(r.wave ? Math.max(T.waitMin, r.pace) : T.vMin, r.v);
+                r.x += r.v * cos * DT;
+                if (r.route === 'high' && !onDeck(c, r.x)) r.route = 'low';
                 r.y = groundY(c, r.route, r.x);
             }
         }
 
-        const tall = held ? T.tallTuck : T.tallUp;
-        for (const b of c.boughs) {
-            if (x0 < b.x && r.x >= b.x && r.y < b.hi && r.y + tall > b.lo) brush(r, T);
+        for (const b of c.bars) if (x0 < b.x && r.x >= b.x && r.y < b.hi) {
+            r.brushes++; r.puffT = T.puff; r.streak = 0;
+            if (r.air) r.vx *= T.brush; else r.v = Math.max(T.vMin, r.v * T.brush);
+            say(r, { type: 'brush' });
         }
         if (!r.done && r.x >= c.length) {                   // cross the line part-way through a tick
             r.done = (r.tick - 1 + (c.length - x0) / Math.max(1e-9, r.x - x0)) * DT;
-            r.events.push({ type: 'finish' });
+            say(r, { type: 'finish' });
         }
+    }
+    // Uppah! Straight up, on top of what the slope gives: from a rise that is a big one.
+    function uppah(r, c, T, size) {
+        let s = 0;
+        if (!r.air) { s = slopeAt(c, r.route, r.x); const cos = 1 / Math.sqrt(1 + s * s); r.vx = r.v * cos; r.vy = r.v * s * cos; }
+        r.vy = Math.max(r.vy, -1) + T.uppah * size;         // the same hop on the way down a slope as on the flat
+        r.air = r.hopped = true; r.airT = 0; r.asked = -99; r.hopAt = r.tick; r.flapAt = 0; r.uppahs++; r.over = size === 1 && s > T.climb;
+        say(r, { type: 'uppah', up: clamp(s / 0.3, 0, 1), size });
+    }
+    // Is he just passing the spot, on this rise, where a finger left down hops him again?
+    function climbing(r, c, T) {
+        const list = r.route === 'high' && onDeck(c, r.x) ? c.rises.high : c.rises.low, next = r.x + r.v * DT;
+        for (const k of list) { const at = k.a + T.againAt * (k.x - k.a); if (r.x < at && next >= at) return true; if (k.a > r.x) return false; }
+        return false;
+    }
+
+    // Going up under the bridge: its planks stop you, and that is all they do. Where the deck comes
+    // down to meet the snow there is no room underneath, so there you may pass.
+    function duck(r, x0, y0, c) {
+        if (!onDeck(c, r.x)) return;
+        const d = sample(c.high, c.n, r.x), was = onDeck(c, x0) ? sample(c.high, c.n, x0) : d;
+        if (y0 >= was - 0.35 || d - sample(c.low, c.n, r.x) < 1.6 || r.y <= d - 1.2) return;
+        r.vy = Math.min(r.vy, 0);
+        r.y = Math.max(d - 1.2, Math.min(r.y, y0 - 6 * DT)); // eased, for a hat that comes in a little high
+    }
+
+    // coming down: the deck catches you only from above
+    function touch(r, x0, y0, held, c, T) {
+        let land = null;
+        if (onDeck(c, r.x)) {
+            const d = sample(c.high, c.n, r.x), was = onDeck(c, x0) ? sample(c.high, c.n, x0) : d;
+            if (r.y <= d && y0 >= was - 0.35) land = 'high';
+        }
+        if (!land && r.y <= sample(c.low, c.n, r.x)) land = 'low';
+        if (!land) return;
+        const s = slopeAt(c, land, r.x), cos = 1 / Math.sqrt(1 + s * s);
+        const along = (r.vx + r.vy * s) * cos, hit = Math.max(0, (r.vx * s - r.vy) * cos), flown = r.airT;
+        r.v = Math.max(T.vMin, flown < 0.75 && along < r.vx ? lerp(along, r.vx, T.soft) : along);
+        r.up = r.hopped && r.route !== 'high';              // he hopped up here from below
+        r.air = r.hopped = false; r.route = land; r.y = groundY(c, land, r.x); r.landT = 0;
+        // how square you meet the snow: 0 is right along the slope, 1 is flat on your belly
+        const square = hit / Math.max(1, Math.hypot(r.vx, r.vy));
+        let how = 'land';
+        if (land === 'high' && r.up) { how = 'swoosh'; r.streak++; r.best = Math.max(r.best, r.streak); }  // onto the bridge: always worth a cheer, never a flop
+        else if (square > T.flop && flown > T.flopAir && land !== 'high') { how = 'flop'; r.v = Math.max(T.vMin, along * T.flopKeep); r.flops++; r.puffT = T.puff; r.streak = 0; }
+        else if (flown > T.settle && square < T.clean && s < -0.1 && r.over && !(r.flapAt && (r.tick - r.flapAt) * DT > T.early)) { how = 'swoosh'; r.v += T.swoosh; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); }
+        else if (flown > T.settle) r.streak = 0;
+        say(r, { type: how, hit, square, flown, held, route: land, streak: r.streak });
     }
 
     // ── bots ─────────────────────────────────────────────────────────────────────────────────
-    // A bot sees only the next `see` seconds of hill and presses the same button as everyone.
-    //   sigma: timing error in seconds; bias: habitually late (+) or early (-);
-    //   high(lip): wants to take the air here; rest: chance of sitting up on open snow
-    //   (each hill adds its own 'ease' to a rival's; 'fixed' bots skip that).
+    const ghost = r => Object.assign({}, r, { events: null });
+    // where you are between a foot (0), a top (1) and the next foot (2)
+    function beat(c, route, x) {
+        const list = route === 'high' && onDeck(c, x) ? c.rises.high : c.rises.low;
+        let top = 0;
+        for (const k of list) {
+            if (x < k.a) return 1 + (x - top) / (k.a - top);
+            if (x < k.x) return (x - k.a) / (k.x - k.a);
+            top = k.x;
+        }
+        return 1;
+    }
+    // where you come down if the finger stays as it is, and whether that is on the bridge
+    function fall(r, held, c, T) {
+        let x = r.x, y = r.y, vy = r.vy, deck = onDeck(c, x), over = deck && y > sample(c.high, c.n, x) - 0.35;
+        const h = 2 * DT;
+        for (let i = 0; i < 110; i++) {
+            vy -= (!held ? T.drop : vy > 0 ? T.rise : T.glide) * h; x += r.vx * h; y += vy * h;
+            const on = onDeck(c, x), d = on ? sample(c.high, c.n, x) : 0;
+            if (on && !deck) over = y > d - 0.35;
+            deck = on;
+            if (on && over && y <= d) return { x, high: true };
+            if (y <= sample(c.low, c.n, x)) return { x, high: false };
+        }
+        return { x, high: false };
+    }
+    // What a rider who understands the rule wants to do right now. On the snow: press once they are
+    // `at` this share of the way up a rise. In the air: hang on until letting go would bring them
+    // down `far` this share of the way down the other side. low(crest): stay down for this one.
+    function wants(r, c, T, o) {
+        const at = o.at === undefined ? 0.45 : o.at, far = o.far === undefined ? 0.3 : o.far;
+        if (!r.air) {
+            if (r.held) return false;                       // a finger left down has to come up first
+            for (const k of c.crests) if (r.x >= k.a && r.x < k.x && o.low && o.low(k)) return false;
+            if (c.bars.some(b => b.x > r.x + 0.8 && b.x < r.x + 2.6)) return true;      // still on the snow, and a bar right there
+            const b = beat(c, r.route, r.x), lip = c.forks.some(f => r.x < f.x0 && r.x > f.x0 - 9);
+            return b >= (lip ? 0.8 : at) && b < (lip ? 1.12 : Math.max(0.97, at + 0.15));     // for a bridge, right at the flag
+        }
+        if (!r.held) return false;
+        const to = fall(r, false, c, T);
+        if (c.bars.some(b => b.x > r.x && b.x < r.x + 14 && to.x < b.x + 0.8)) return true;         // hang on until he is over the bar
+        for (const f of c.forks) if (r.x > f.x0 - 14 && r.x < f.deck + 3 && !(o.low && o.low(c.crests.find(k => k.fork === f)))) return !to.high;
+        let k = c.crests.find(q => r.x < q.x); const was = c.crests.filter(q => q.x <= r.x).pop();
+        if (was && r.x < was.end && (!k || to.x < k.a + 0.3 * (k.x - k.a))) k = was;     // already over the top
+        return !k || to.x < k.x + far * (k.end - k.x);
+    }
+    //   sigma: timing error in seconds; bias: habitually late (+) or early (-); miss: chance of not
+    //   noticing a rise at all; rest: chance of just enjoying the ride for a while.
     function makeBot(o, c, seed) {
-        const R = rng(seed);
-        const see = o.see || 1.2;
-        const plan = c.lips.map(l => ({ lip: l, high: o.high ? o.high(l, R) : !l.ice,
-            err: (o.bias || 0) + (o.sigma || 0) * gauss(R), passed: 0 }));
+        const R = rng(seed), lead = 0.13, queue = [], picks = c.crests.map(k => o.high !== undefined && k.fork ? R() < o.high : true);
+        const plan = { at: o.at, far: o.far, low: k => k.fork && !picks[c.crests.indexOf(k)] };
         const rests = [];
-        for (let x = 12; x < c.length - 6; x += 9) if (R() < (o.rest || 0) + (o.fixed ? 0 : c.ease)) rests.push([x, x + 3 + 4 * R()]);
+        for (let x = 14; x < c.length - 6; x += 12) if (R() < (o.rest || 0)) rests.push([x, x + 5 + 5 * R()]);
+        let want = false, now = false, skip = false;
         return (r, T) => {
-            const v = Math.max(1, r.air ? r.vx : r.v);
-            if (r.air) return r.airT > 0.35;
-            const near = c.boughs.find(b => !b.limb && b.x > r.x - 0.5 && b.x - r.x < v * (0.45 + 0.1));
-            if (near) return true;
-            // looking back and waving. With a small lead they still ride the jumps properly; with a
-            // huge one they coast through those too (never into a brook).
-            if (r.wave && !c.lips.some(l => (l.fork || !r.far) && l.x > r.x && l.x - r.x < v * 1.3)) return false;
-            for (const p of plan) {
-                const tt = (p.lip.x - r.x) / v;
-                if (tt > see || p.lip.x === r.lastLip) continue;
-                if (tt > -0.6) {
-                    if (!p.high) { if (tt < 0.8) return true; continue; }
-                    if (tt <= 0.05 - p.err) return false;
-                    if (tt < 0.8) return true;
-                }
+            if (r.wave) { queue.length = 0; want = now = false; return false; }  // looking back and waving
+            let w = want;
+            if (r.tick % 3 === 0) {                         // they look ahead a moment, 20 times a second
+                const g = ghost(r), n = Math.round(lead / DT);
+                for (let i = 0; i < n && !g.done; i++) stepRider(g, now, c, T);
+                w = (g.air || !rests.some(q => r.x >= q[0] && r.x < q[1])) && wants(g, c, T, plan);
             }
-            if (c.zones.some(z => z.kind === 'powder' && z.route === r.route && r.x > z.a - v * 0.1 && r.x < z.b)) return !!o.plow;
-            return !rests.some(q => r.x >= q[0] && r.x < q[1]);
+            if (w !== want) {
+                want = w;
+                if (w) skip = R() < (o.miss || 0);
+                if (!skip) queue.push([r.tick + Math.max(0, Math.round((lead + (o.bias || 0) + (o.sigma || 0) * gauss(R)) / DT)), w]);
+            }
+            while (queue.length && queue[0][0] <= r.tick) now = queue.shift()[1];
+            return now;
         };
     }
 
     // The family. Same body, same physics; only habits differ.
     const RIVALS = {
-        snowman: { sigma: 0.10, rest: 0.16, high: (l, R) => R() < (l.ice ? 0.7 : 0.95) },   // loves to fly, even when he shouldn't
-        papa: { sigma: 0.07, rest: 0.20, high: (l, R) => R() < (l.ice ? 0.05 : 0.6) }, // tidy and low
-        gigi: { sigma: 0.09, bias: 0.05, rest: 0.22, high: (l, R) => R() < (l.ice ? 0.3 : 0.85) }, // lets go late, carries speed
+        snowman: { sigma: 0.10, at: 0.35, far: 0.45, rest: 0.18, high: 0.95 }, // loves the air, hangs on
+        papa: { sigma: 0.08, at: 0.5, far: 0.2, rest: 0.2, high: 0.15 },       // short tidy hops, takes the brook
+        gigi: { sigma: 0.10, at: 0.65, far: 0.3, rest: 0.18, high: 0.6 },      // leaves it late
     };
 
     // ── a race ───────────────────────────────────────────────────────────────────────────────
@@ -317,7 +355,7 @@
             this.seed = o.seed >>> 0;
             this.ids = [o.far || 'snowman', 'ansel', o.near || 'papa'];
             this.riders = this.ids.map(id => makeRider(id, this.c, this.T));
-            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || RIVALS[id], this.c, this.seed * 31 + i * 977 + 5));
+            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || Object.assign({}, RIVALS[id], { rest: RIVALS[id].rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
             this.tick = 0;
             this.edges = [];        // the player's presses and releases, [tick, held]
             this.last = false;
@@ -332,8 +370,8 @@
                 if (i === 1) return;
                 const lead = r.x - p.x;
                 // no waiting over the last stretch: a race to the line is a race
-                r.wave = T.wait && !r.done && r.x < c.length - 28 && lead > (r.wave ? T.waitEnd : T.waitLead);
-                r.far = lead > 12;
+                r.wave = T.wait && !r.done && r.x < c.length - T.waitStop && lead > (r.wave ? T.waitEnd : T.waitLead);
+                r.pace = lead < BODY * 1.2 && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
             });
             this.riders.forEach((r, i) => stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, T), c, T));
             this.tick++;
@@ -356,6 +394,6 @@
         return tick => { while (i < edges.length && edges[i][0] <= tick) held = !!edges[i++][1]; return held; };
     }
 
-    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, RIVALS, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt,
-        surfaceAt, onShelf, makeRider, stepRider, makeBot, Race, replayer };
+    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, RIVALS, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
+        ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
 });

@@ -1,40 +1,51 @@
 # The Great Snow Race (prototype)
 
-A one-finger belly-slide race for a phone held sideways. Built from [the design draft](../../docs/game-design/snow-race.md) to find out which of its ideas hold up. The findings are in [the review](../../docs/game-design/snow-race-review.md).
+A one-finger belly-slide race for a phone held sideways. Built from [the design draft](../../docs/game-design/snow-race.md). What was learned is in [the review](../../docs/game-design/snow-race-review.md).
 
 Open `index.html`. There is no build step. It isn't on the home page yet.
 
 ## How to play
 
-- **Hold** anywhere (or Space / Down) to tuck. Less drag, and you fit under the striped bar.
-- **Let go** at an orange-flagged lip to fly.
-- Lumpy white in the dip is deep snow: fly over it. Blue is ice: stay down.
-- Small powder patches on open snow are quicker with your head up.
+- **Tap** anywhere (or Space, Up, W or Enter): Uppah! Up you go, from anywhere on the snow.
+- **Keep holding** to stay in the air longer. **Let go** to drop. A finger left down hops again on every rise, only smaller.
+- Hop on the way up a rise, sail over the top and land on the far side: that gives you speed.
+- Hang on to clear the striped bars. At the orange flags, hop to reach the bridge or slide down to the icy brook.
+- Never touching the screen still gets you to the finish.
 
-P or Escape pauses, M mutes. The gear opens **Try it**, which switches between the draft's ideas and this build's while you play: camera, light, launch rule, plain or drifted dips, waiting rivals, half speed, and *Replay last run*, which reruns your exact inputs under a different camera or light.
+After the line everyone slides on in the order they finished until you pick AGAIN or the next hill. P or Escape pauses, M mutes. The gear opens **Try it**: camera, light, waiting rivals, the coaching hand, half speed, letting the AI drive, and *Replay last run*, which reruns your exact inputs.
 
 ## Files
 
 - `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics, rivals and every tuning number (`TUNE`, `HILLS`).
 - `game.js`: drawing, sound, input. It can't change a result.
-- `sim.js`: bots that race on `rules.js` to find dead choices. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node.
+- `rig.js`: moves the riders. Each mockup drawing is taken apart once into body, head, scarf and pom-pom, gets two jointed arms, and is posed every frame by springs.
+- `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node.
+- `film.js`: film strips for looking at motion. Open `index.html?film` and run `SnowFilm.strip(0, 46)` in the console.
 - `make_art.py`: cuts the riders and cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Standard library only. It takes several minutes. Snow, trees, mountains and sky are painted in code.
+
+## The self-play loop
+
+1. **Play.** Eleven players race: a planner, sharp, practised, learner, beginner, and people who tap, hold or do nothing.
+2. **Score.** `card` in `sim.js` turns "does this play well?" into 28 numbers, each with a range it should fall in. The first one is *does a press do anything you can see?*
+3. **Change.** `search` tries new tuning numbers and keeps what scores better.
+4. **Look.** Film strips, because a number can't find a silly face.
+5. **Check.** `checks` in the lab has to pass: same seed gives the same race, a tap lifts you everywhere, both ways through each fork can be reached, never touching still finishes.
 
 ## Tuning
 
 | | Value |
 | --- | --- |
-| Hill length | 226 m and 240 m, about 30 s ridden well |
-| Speed | 4–10 m/s. Rivals and Ansel have the same body |
-| Late release that still counts | 0.15 s after the lip |
-| Brushing a bar | keep 86% of your speed |
-| Rivals wait | when more than 7 m ahead, until under 4.5 m |
-| How often rivals rest (`ease`) | 0.55 on Backyard Hill, 0.2 on Frozen Brook |
-
-After changing any of these, check two things in the lab: "always holds" should almost never win, and "learner" should win some races.
+| Hill length | 203 m and 213 m: about 23 and 26 s ridden well, 33 s never touching |
+| Height after a press | 0.5 m at a tenth of a second, 1.0 m at a quarter |
+| Time in the air | about 0.6 s for a tap, 0.9 s for a hold |
+| Best moment to press | about a third of the way up a rise. Anywhere on the way up helps |
+| Early or late press that still counts | 0.12 s |
+| Hitting a bar | keep 80% of your speed |
+| Finger left down | a hop 60% as strong, 30% of the way up each rise |
+| Rivals wait | when more than 7 m ahead, until you hop past them |
 
 ## Not built
 
-A recorded ghost to race against, two players, Mama, Dada, DomDom and Mario, more than two hills, a proper finish photo, and family voices. The tuck pose is the glide pose squashed. Gigi is her storyboard head on Ansel's recoloured body.
+A recorded ghost to race against, two players, Mama, Dada, DomDom and Mario, more than two hills, a proper finish photo, and family voices. Gigi is her storyboard head on Ansel's recoloured body.
 
-Not yet tried on a physical phone.
+Not yet tried on a physical phone, or by a child.

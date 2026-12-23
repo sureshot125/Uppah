@@ -1,117 +1,98 @@
-# The Great Snow Race: review of the draft
+# The Great Snow Race: game review
 
-23 December 2026. Reviews [snow-race.md](snow-race.md) against a playable prototype in [`games/snow-race/`](../../games/snow-race/README.md).
+23 December 2026. Second version. Reviews [the draft](snow-race.md) and the playable prototype in [`games/snow-race/`](../../games/snow-race/README.md).
 
-**Verdict.** The core is right: one finger, belly slides, no steering, family rivals, sunset as distance. The draft's rules don't yet deliver its main promise, though. As written, a child who presses once and never lets go wins every family race. That is fixable by changing what is in the dips. The prototype does it, and you can switch back to the draft's version in the "Try it" panel to feel the difference.
+**Verdict.** The first version broke the one promise every Uppah game makes: press, and up you go. Pressing did nothing you could see. The second version is built around that press. It now works in simulation and in pictures. No child has played it and it has not run on a real phone, so whether it is *fun* is still open.
 
-**What this evidence is.** Bots racing on the game's own rules, plus screenshots at phone sizes. It can find dead choices and exploits. It can't say whether a cue is clear to a small child or whether the race is fun. Nobody has playtested it, and it has not run on a physical phone.
+## What was wrong, and what changed
 
-## What the numbers say
-
-60 family races per row, same seeds, two rivals with human-like timing error.
-
-| Player | Backyard Hill wins, draft rules | Backyard Hill wins, prototype | Frozen Brook wins, draft rules | Frozen Brook wins, prototype |
-| --- | --- | --- | --- | --- |
-| Holds the whole way | **100%** | 0% | **100%** | 5% |
-| Learner (250 ms timing error) | 60% | 15% | 22% | 15% |
-| Practised (90 ms) | 42% | 92% | 63% | 88% |
-| Sharp (40 ms) | 33% | 95% | 93% | 100% |
-| Never touches | 0% | 0% | 0% | 0% |
-
-"Draft rules" means modest spring, no snow friction in the air, plain snow in the dips and no hidden speed push. On Backyard Hill they punish skill: the better you time your releases, the more often you lose to someone who just holds.
-
-## The critiques that change the design
-
-### 1. "The air is faster" is not true yet, and it can't be left to tuning
-
-Entering at 8 m/s, flying a dip loses 1.5 body lengths to sliding through it, and flying the clear fork loses 3.4. Lifting your head costs speed, going up costs speed, and the tuck is already the fastest thing in the game.
-
-The draft's fallback is to "tune horizontal speed explicitly". A 20% invisible push does make the dip pay (+0.6), but the fork still loses (−0.5), and the player can't see why they won.
-
-**Do this instead: put the reason in the dip, where it can be seen.** Deep soft drift is slow, so fly over it. Blue ice is fast, so stay down.
-
-| Same entry speed, gain from flying | Draft | Prototype |
+| Playing the first version | Cause | Now |
 | --- | --- | --- |
-| Dip | −1.5 lengths | **+1.6** over a drift |
-| Fork, clear sky | −3.4 | **+3.0** over a drift |
-| Fork, ice below | −4.3 | **−3.2** |
+| Pressing seems to do nothing | Holding made Ansel tuck. From open snow a press lifted him 0.00 m and changed his speed by 0.04 m/s | A press is an uppah, from anywhere on the snow: 0.5 m up after a tenth of a second, 1.0 m after a quarter |
+| No difference between tap and hold | The hold was the rule, and it was invisible | A tap flies about 0.6 s, a hold about 0.9 s, and letting go drops you. The striped bars need a hold. A finger left down hops again, smaller, on every rise |
+| It doesn't feel like the other games | No shout, no bubble, no jump | The runner's "Uppah!" voice and bubble, arms thrown up, a burst of snow |
+| Ansel flattens | The tuck was the glide drawing squashed | Riders are posed by joints. Nothing is ever squashed |
+| Arms look wrong | One flat drawing has no far arm or shoulder to turn | Both arms are redrawn with shoulder, elbow and mitten |
+| It judders after the finish | Rider and camera were each rounded to whole pixels, so he flickered between two columns. Riders also braked to a stop at different moments | Placed against the camera's true position. Nobody stops: they slide on in finishing order, in a loop, until you choose |
+| Striped bars punish the natural move | The rule was "hold to duck", the opposite of every other obstacle | The bar is knee high and stands just past the top of a rise. Hop and hang on, and you sail over it |
 
-One rule covers every lip: *white and lumpy, fly. Blue and shiny, stay down.* The best line becomes fly, fly, fly, fly on hill one and fly, stay, stay, fly on hill two.
+## The rule now
 
-### 2. That also answers your "Next discussion"
+**Press: up. Hold: stay up. Let go: come down.** Leave the finger down and he hops again by himself on each rise, only smaller.
 
-**A simple dip is enough for the decision. The two-level fork earns its place as spectacle.** The choice comes from the surface, not from the shelf. What the fork adds is watching Papa vanish underneath and come out ahead, which is worth having once per hill.
+Timing is the game. Hop on the way up a rise, clear the top, land along the far side, and you gain speed. Pressing again in mid-air only flaps his arms, and that hop earns no speed, so drumming on the screen is fun but not fast.
 
-The fork becomes a richer decision only when speed matters. In the prototype the shelf pays above about 6.5 m/s and costs 5.5 lengths at 5.5 m/s. So arriving slowly, after a brush and a late tuck, changes the right answer. Without that, a flagged fork is only sign reading.
+| Always pressing at this share of the way up | 5% | 20% | 35% | 50% | 65% | 80% | 95% | Never |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Backyard Hill, seconds | 25.1 | 23.1 | **22.0** | 23.0 | 23.4 | 24.0 | 25.9 | 33.3 |
+| Frozen Brook, seconds | 27.7 | 27.5 | **25.2** | 25.4 | 26.0 | 27.3 | 30.2 | 33.7 |
 
-### 3. The release window needs to fail softly
+Every press on the way up beats not pressing, by a lot. The best spot is about a third of the way up, *before* the top. There is no cliff to fall off.
 
-The draft launches only if you let go on the ramp. Let go 0.8 s early and nothing happens: Ansel slides through with no hint why. Let go 0.6 s early and he flies. To a small child that is a button that sometimes doesn't work.
+Four more rules came out of the review:
 
-**Use a spring.** Tucking up the ramp loads it, and any release hops. Good timing makes the hop longer.
+- **Rivals wait, but you have to hop to get past them.** Before this, a child who did nothing was handed the lead and then lost it near the end, every race.
+- **A belly flop needs a big flight.** Ordinary tapping used to end in up to six of them.
+- **Landing on the bridge always gets the stars.** It is the biggest jump in the game, and it used to count for nothing.
+- **The finish line is on the last big slope,** so a race ends with a jump and not a slide.
 
-| Let go | Draft window | Spring |
+## What the bots say
+
+30 family races each, two rivals with human-like timing error.
+
+| Player | Backyard Hill: 1st / 2nd / 3rd | Frozen Brook: 1st / 2nd / 3rd |
 | --- | --- | --- |
-| 1.2 s early | slides | small hop, −1.4 lengths |
-| 0.6 s early | flies, +1.0 | hop, −0.6 |
-| 0.2 s early | flies, +1.3 | flies, +1.3 |
-| 0.1 s late | flies, +2.1 | flies, +2.1 |
+| Never touches | 0 / 0 / 100% | 0 / 0 / 100% |
+| Leaves the finger down | 0 / 23 / 77% | 13 / 63 / 23% |
+| Taps once a second, not looking | 0 / 20 / 80% | 0 / 33 / 67% |
+| Drums, 3 taps a second | 0 / 20 / 80% | 0 / 0 / 100% |
+| Drums, 6 taps a second | 0 / 10 / 90% | 13 / 50 / 37% |
+| Beginner | 27 / 50 / 23% | 37 / 40 / 23% |
+| Learner | 43 / 47 / 10% | 57 / 33 / 10% |
+| Practised | 77 / 23 / 0% | 77 / 20 / 3% |
 
-Late is best because you keep the tuck longest. That gives practised players something to chase right up to the edge.
+**The rule can be discovered.** Five bots that were never told it had only slopes, height and bars to go on. After 12 races all five beat "never touching" on both hills. After about 90 their best runs were within 0.2 s of a planner that searches ahead.
 
-### 4. Low branches don't test anything
+**What this can't show.** Bots find dead choices and exploits. They can't tell whether a cue is clear to a small child or whether anyone laughs.
 
-Holding is already the fast state, so a holding child never hits a branch. In the simulations "always hold" brushed zero. A branch only catches someone who has just landed or who never holds. The Backyard sketch has two branches that teach nothing after the first.
+## What is still weak
 
-The prototype adds small powder patches where a lifted head skims and a tucked chin ploughs. This gives a reason to let go on flat snow, which makes the next branch real. **It is also a third surface to learn, and the change I am least sure of.** Turn it off first if a child looks confused.
+In the order I would fix them:
 
-### 5. The mockups are framed more than twice as tight as the game can be
+1. **There is nothing to want in the middle of a race.** An arc of ballballs over the lower half of each rise would show where to press and give a reason to hold. Collected, never spent.
+2. **Losing isn't funny yet.** Last place should get the best joke: a face-plant into a snowbank, or the snowman's head rolling off. He has to pop back out, because everyone keeps sliding.
+3. **Frozen Brook is stingy with the youngest players.** Tapping once a second gains only 0.6 s there over doing nothing. On Backyard Hill it gains about 2 s.
+4. **A practised player wins about three races in four.** Rivals could pay more attention as you improve.
+5. **There are about 3 seconds with nothing to do** while crossing each bridge or brook. The first ballballs should go there.
 
-In the mockups each rider fills roughly 20% of the width. At 8 m/s that shows a branch 0.7 s ahead, and a lip together with the limb behind it only 0.3 s ahead. That is roughly how long an adult takes to react to a simple choice, and a child needs longer.
+## Better animation: one recommendation
 
-Your own art spec (480 px wide, 48 px riders) is about right. The prototype gives 1.7–1.9 s for a branch and about 1.3–1.5 s for lip and limb on phones. **Treat the mockups as the poster and the 48 px spec as the game.**
+**Redraw each pose as a whole picture, from one approved master picture per rider and a pose guide. Then the game swaps pictures.** It is the method I found most often from people with this problem. They stopped bending one flat drawing, because the hidden arm was never drawn.
 
-### 6. The fork doesn't need the camera move
+- **Tool to try first:** Google's Nano Banana 3 through the paid API. About $0.034 a picture, usually with $5 paid up front ([prices](https://aistudio.google.com/docs/pricing), seen 23 December 2026). All four riders would come to roughly $10 with retries. The same page says paid API content isn't used to improve Google's products. The free Gemini app may use what you upload, so don't use it for these.
+- **The guide already exists.** `rig.js` can pose any rider with both arms in the right place, so it can print the guides.
+- **Test before committing:** one rider, two hard poses (arms thrown up, arms swept back). I found no published test with characters lying on their bellies, and arms are the known weak spot.
+- **If that fails:** build four simple 3D figures in Blender and photograph them small. [Dead Cells did this](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) with characters about 50 pixels tall. It is free, nothing leaves the computer and the arms can't be wrong, but it may look less like the mockups.
+- **Vizcom isn't the tool.** It turns product sketches into renders and 3D models. Its gaming page mentions no sprites or poses.
 
-I expected the rising camera to be what makes the fork readable. Compared at the same instant of the same run, the fixed 25° view reads almost as well. The rise to 34° adds about 20% more gap between lanes. What makes the fork readable is the layout: the shelf set back, the brook pulled forward, and nothing covering either trail.
+The jointed riders in the prototype are good enough to playtest with. New art can wait until the game is worth it.
 
-**Build the fixed camera first and treat the move as polish.** Your fork table has six timed camera beats, and most of them aren't needed.
+## Conflicts with the draft
 
-- **Don't drop to 15° at the lip.** Lanes shrink to about 60% of their 25° spacing, less than a rider's height, so the three racers stack up at the moment of choice. The prototype stops at 19°.
-- **Skip the 10° yaw and most of the six-shot storyboard.** They add new drawing angles and chances to lose the player, for a child who is holding a finger down.
-- **Three lanes times two routes is six paths.** That is what really limits rider size. If the fork feels crowded, two racers fix it faster than a cleverer camera.
+The draft has not been edited. If you agree with this version, these lines need to change:
 
-### 7. The arrow points at the wrong racer
+1. **"Hold to duck… Release to rise and soar"**, in the Keep table, is now the opposite.
+2. **Ansel in the middle lane.** He is in the front lane, so nobody can cover him.
+3. **Low branches and bars to duck.** They are hurdles.
 
-With Ansel in the middle lane, the space above his hat is where the far-lane rider's face goes. I moved the arrow over his back, which helps. **Try Ansel in the near lane.** He would be largest, never covered, and the arrow would have clear air. The cost is that the middle rider is sometimes partly behind him.
+Still true to the draft: browser first, landscape phone, one touch anywhere, no steering, short races, family rivals, the yellow arrow, hills that teach one after another, and a finish for a child who never lets go or never touches.
 
-## Smaller points
+## First playtest
 
-- **Losing badly.** A child who never holds finishes about 30–38 lengths behind, alone. In the prototype rivals who get far ahead sit up and wave until you are close. They use the same body and physics, so it isn't hidden catch-up. It cuts the gap to about 15–23 lengths and barely changes who wins.
-- **One mistake is recoverable.** A brush costs 0.1 s straight away and grows to 0.65 s, about three body lengths. One well-timed flight over a drifted fork wins that back.
-- **The "sprint" sketch doesn't work.** A speed difference is mostly gone within about 70 m, so an early jump can't carry speed to a distant second crest.
-- **The striped bar beats the pine bough.** Your mockup's bar says "duck" instantly. A natural bough reads as scenery. I used the bar for ducking and a snowy limb only for the fork.
-- **The right thumb covers the lower right,** which is where lips and branches appear. Keep cues tall and hints on the left.
-- **Sunset in 30 seconds** looks good in stills, and tying it to distance is the best small idea in the draft. Whether it feels rushed is something to judge in motion. The panel has fixed afternoon and blue hour for comparison.
-- **TypeScript, Vite, Vitest and Playwright** contradict the repo's own pattern (plain JavaScript, no build step, a `sim.js` beside each game). The prototype follows the repo and is under 150 KB. I'd cut that section.
-- **Too much process for one child.** Holdout sessions and predictive baselines won't yield signal from a single player. Two hills, two variants, and "did Ansel ask for another go?" will.
-- **The draft hedges where it should commit.** It has no speeds, window lengths or penalties, so nobody could say whether it was right. The prototype's numbers are in [`rules.js`](../../games/snow-race/rules.js). Argue with those.
+Hand over the phone and say nothing. Three questions, in this order:
 
-## What I'd change in the draft
-
-1. Replace "the air is faster" with "drifts are slow, ice is fast".
-2. Replace the release window with the spring.
-3. Merge the seven hills into three: Backyard (drifts), Frozen Brook (ice and one fork), Snowman's Summit (everything, faster).
-4. Start with the fixed camera. Add one gentle rise at the fork only if a playtest asks for it.
-5. Cut the toolchain and most of the validation section.
-6. Commission two poses first: a real tuck and a Gigi belly slide. The tuck is the one drawing the whole game depends on. The prototype fakes it by squashing the glide pose, and Gigi is her storyboard head on Ansel's recoloured body.
-
-## What to watch in the first playtest
-
-Hand over the phone and say nothing. Three questions are worth answering, in this order:
-
-1. After two races, does the player let go at lips on purpose?
-2. On Frozen Brook, do they ever stay down for the ice?
+1. Does the first press get a reaction?
+2. After two races, does the player press on the way up a rise on purpose?
 3. Do they ask for another race after coming third?
 
-If the first is no, the lip isn't readable enough. If the second is no after five races, keep the ice as decoration and drop the fork. If the third is no, make the rivals easier before touching anything else.
+If the first is no, stop: nothing else matters. If the second is no, add the ballballs before touching the physics. If the third is no, work on losing.

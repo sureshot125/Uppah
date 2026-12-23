@@ -1,16 +1,21 @@
 #!/usr/bin/env node
-// Headless balance sim for The Great Snow Race. It runs the game's own rules.js.
+// The self-play loop for The Great Snow Race. It runs the game's own rules.js.
 //
 //   node games/snow-race/sim.js            in a terminal
-//   games/snow-race/lab.html               the same report in a browser, no install
+//   games/snow-race/lab.html               the same report in a browser, plus film strips
 //
-// Each section answers one question from docs/game-design/snow-race.md. Bots are not people:
-// they find exploits and dead choices, they don't tell you whether a cue is clear or fun.
+// play -> score -> look -> change -> play again. This file plays and scores; the film strips in
+// lab.html are for looking. Four kinds of player:
+//   habits    hold all day, never touch, tap away: a rule is broken if one of these wins
+//   people    know the rule, but press early, late or not at all
+//   planner   searches ahead for a very good run: near the ceiling, though a bot that learns can beat it
+//   learner   is never told the rule. It sees slopes, height and bars, and finds out by racing
+// Bots find exploits, dead stretches and dead choices. They can't tell you if a race is fun.
 (function (root) {
     'use strict';
     const isNode = typeof module === 'object' && module.exports;
     const S = isNode ? require('./rules.js') : root.SnowRules;
-    const { TUNE, HILLS, BODY, DT, makeCourse, makeRider, stepRider, makeBot, Race } = S;
+    const { TUNE, HILLS, BODY, DT, makeCourse, makeRider, stepRider, makeBot, Race, slopeAt, groundY, clamp } = S;
     const T0 = o => Object.assign({}, TUNE, o || {});
     const MAX = 60 * 90;
     const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), pct = v => Math.round(v * 100) + '%';
@@ -19,231 +24,295 @@
 
     // one rider alone on a hill
     function solo(hill, tune, ctl, o) {
-        const T = T0(tune), c = makeCourse(hill, T), r = makeRider('solo', c, T, o && o.x0);
-        if (o && o.v0) r.v = o.v0;
-        const stop = (o && o.to) || c.length;
-        let launches = 0;
-        while (r.tick < MAX && r.x < stop) {
+        const T = T0(tune), c = makeCourse(hill, T), r = makeRider('solo', c, T);
+        const run = { edges: [], held: 0, air: 0, top: 0 };
+        let h = false;
+        while (r.tick < MAX && !r.done) {
             r.events.length = 0;
-            stepRider(r, ctl(r, T, c), c, T);
-            launches += r.events.filter(e => e.type === 'launch').length;
+            const k = !!ctl(r, T, c);
+            if (k !== h) { run.edges.push(r.tick * DT); h = k; }
+            stepRider(r, k, c, T);
+            run.held += k; run.air += r.air && r.airT > 0.1; run.top = Math.max(run.top, r.air ? r.vx : r.v);
             if (o && o.trace) o.trace(r);
         }
-        return { t: r.tick * DT, r, launches, c };
+        return Object.assign(run, { t: r.done || 999, r, c, held: run.held / r.tick, air: run.air / r.tick });
     }
     const hold = () => true, coast = () => false;
-    const taps = (on, off) => r => (r.tick % (on + off)) < on;
-    // tucked everywhere; lets go `early` seconds before each lip in `ups` (others stay low)
-    const planned = (ups, early, powder) => (r, T, c) => {
-        if (r.air) return r.airT > 0.3;
-        const v = Math.max(1, r.v);
-        for (let i = 0; i < c.lips.length; i++) {
-            const l = c.lips[i];
-            if (!ups[i] || l.x === r.lastLip) continue;
-            const e = Array.isArray(early) ? early[i] : early;
-            const tt = (l.x - r.x) / v;
-            if (tt <= e && tt > -0.4) return false;
-        }
-        if (powder !== false && c.zones.some(z => z.kind === 'powder' && r.x > z.a && r.x < z.b)) return false;
-        return true;
+    const taps = (on, off, from) => r => ((r.tick + (from || 0)) % (on + off)) < on;
+    const PEOPLE = {
+        beginner: { sigma: 0.28, bias: 0.08, miss: 0.3, rest: 0.25, at: 0.3, far: 0.8 },   // hangs on far too long
+        learner: { sigma: 0.17, bias: 0.04, miss: 0.1, rest: 0.1, at: 0.4, far: 0.5 },
+        practised: { sigma: 0.08, rest: 0.03, at: 0.45, far: 0.3 },
+        sharp: { sigma: 0.035, at: 0.45, far: 0.3 },
     };
-    // best route choice for each lip, by trying them all (2^lips)
-    function best(hill, tune) {
-        const n = makeCourse(hill, T0(tune)).lips.length;
-        let top = null;
-        for (let m = 0; m < (1 << n); m++) {
-            const ups = Array.from({ length: n }, (_, i) => !!(m >> i & 1));
-            const t = solo(hill, tune, planned(ups, 0.03)).t;
-            if (!top || t < top.t) top = { t, ups };
-        }
-        return top;
+    const person = (name, hill, tune, seed) => { const T = T0(tune); return makeBot(typeof name === 'string' ? PEOPLE[name] : name, makeCourse(hill, T), seed); };
+    // A steady rider who always presses the same share of the way up a rise: average time for each.
+    const PLACES = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95];
+    const pressAt = (hill, tune, n) => PLACES.map(at => mean(Array.from({ length: n || 4 }, (_, i) => solo(hill, tune, person({ sigma: 0.04, at }, hill, tune, i * 17 + 3)).t)));
+    // The same press, but with a tap instead of a hold, or a hold that never lets go.
+    const styled = secs => { let since = -1; return (r, T, c) => { if (r.air && since >= 0) { since += DT; return since < secs; } since = -1; if (S.wants(r, c, T, {})) { since = 0; return true; } return false; }; };
+    const style = (hill, tune, secs) => solo(hill, tune, styled(secs)).t;
+    // THE FIRST QUESTION: does a press do anything you can see? From moments all over a normal run,
+    // press or don't, and measure how far apart the two riders are a moment later.
+    function press(hill, tune) {
+        const T = T0(tune), c = makeCourse(hill, T), from = [];
+        solo(hill, tune, person('learner', hill, tune, 5), { trace: r => { if (r.tick % 9 === 0 && !r.air && !r.held && r.x < c.length - 15) from.push(Object.assign({}, r, { events: null })); } });
+        const go = (r, f, secs) => { const g = Object.assign({}, r); for (let i = 0; i < Math.round(secs / DT); i++) stepRider(g, f(i * DT), c, T); return g; };
+        const no = () => false, yes = () => true, tap = t => t < 0.1;
+        const gap = (f, h, s) => q(from.map(r => go(r, f, s).y - go(r, h, s).y), 0.5);
+        const flight = f => q(from.map(r => { const g = Object.assign({}, r); let t = 0; do { stepRider(g, f(t), c, T); t += DT; } while (g.air && t < 4); return t; }), 0.5);
+        return { n: from.length, works: from.filter(r => { let up = 0; const g = Object.assign({}, r); for (let i = 0; i < 18; i++) { stepRider(g, tap(i * DT), c, T); up = Math.max(up, g.y - groundY(c, g.route, g.x)); } return up > 0.3; }).length / from.length, at10: gap(yes, no, 0.1), at25: gap(yes, no, 0.25), tapAir: flight(tap), holdAir: flight(yes) };
     }
+    // Tapping without looking, at every rhythm from a flutter to a slow rock: the quickest one.
+    const BEATS = [6, 10, 15, 22, 32, 45, 60];
+    function mash(hill, tune) {
+        let best = { t: 1e9 };
+        for (const on of BEATS) for (const off of BEATS) { const t = solo(hill, tune, taps(on, off)).t; if (t < best.t) best = { t, on, off }; }
+        return best;
+    }
+
+    // The ceiling: a beam search over the button, a decision every 0.1 s.
+    function planner(hill, tune, beam) {
+        const T = T0(tune), c = makeCourse(hill, T);
+        let live = [{ r: Object.assign(makeRider('plan', c, T), { events: null }), path: null, h: false }], best = null;
+        for (let d = 0; d < 900 && live.length && !best; d++) {
+            const next = [];
+            for (const n of live) for (const h of [false, true]) {
+                const r = Object.assign({}, n.r);
+                for (let i = 0; i < 6 && !r.done; i++) stepRider(r, h, c, T);
+                const m = { r, h, path: { h, up: n.path }, s: r.x + 0.9 * (r.air ? Math.hypot(r.vx, r.vy) : r.v) + 0.055 * 9 * (r.y + T.slope * r.x) - (h !== n.h ? 0.02 : 0) };
+                if (r.done && (!best || r.done < best.r.done)) best = m;
+                next.push(m);
+            }
+            // keep the best of each kind of state, so a slow start that pays later survives
+            next.sort((a, b) => b.s - a.s);
+            const seen = new Map(); live = [];
+            for (const m of next) {
+                const key = (m.r.air ? 'a' : 'g') + Math.round(m.r.y * 2) + (m.h ? 'h' : 'u'), k = seen.get(key) || 0;
+                if (k > 5) continue;
+                seen.set(key, k + 1); live.push(m);
+                if (live.length >= (beam || 90)) break;
+            }
+        }
+        const plan = []; for (let p = best.path; p; p = p.up) plan.unshift(p.h);
+        return { t: best.r.done, plan, ctl: r => plan[Math.floor(r.tick / 6)] || false };
+    }
+
+    // The learner. What it can see, as a person could: the slope here and just ahead, how high and
+    // how fast it is falling, what is under its landing, a bar coming. No rule, no hints.
+    function sees(r, c) {
+        const v = r.air ? r.vx : r.v, at = s => slopeAt(c, r.route, Math.min(r.x + v * s, c.length + 20)) * 3;
+        const bar = c.bars.find(b => b.x > r.x), near = bar ? clamp(1 - (bar.x - r.x) / (v * 0.9), 0, 1) : 0;
+        const a = r.air ? 1 : 0, up = r.air ? Math.min(2, r.y - groundY(c, 'low', r.x)) : 0;
+        return [1, at(0) * (1 - a), at(0.25) * (1 - a), at(0.5) * (1 - a), a, a * up, a * at(0.35), a * at(0.6), a * r.vy * 0.3, near * (1 - a)];
+    }
+    const policy = w => (r, T, c) => { const f = sees(r, c); let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * f[i]; return s > 0 && !(r.held && !r.air); };   // a new press needs the finger up first
+    function learner(hill, tune, seed, rounds, size) { // cross-entropy: try habits, keep the quick ones, vary them
+        const R = S.rng(seed), dim = 10, P = size || 16, m = new Array(dim).fill(0), sd = new Array(dim).fill(1);
+        const log = []; let races = 0, top = null;
+        for (let g = 0; g < rounds; g++) {
+            const pop = [];
+            for (let i = 0; i < P; i++) {
+                const w = m.map((v, k) => v + sd[k] * S.gauss(R)), t = solo(hill, tune, policy(w)).t;
+                races++; pop.push({ w, t });
+                if (!top || t < top.t) top = { w, t, at: races };
+            }
+            pop.sort((a, b) => a.t - b.t);
+            const el = pop.slice(0, P >> 2);
+            for (let k = 0; k < dim; k++) { m[k] = mean(el.map(e => e.w[k])); sd[k] = Math.sqrt(mean(el.map(e => (e.w[k] - m[k]) ** 2))) + 0.35 * 0.8 ** g; }
+            log.push({ races, best: top.t, median: q(pop.map(p => p.t), 0.5) });
+        }
+        return { log, top, ctl: policy(top.w) };
+    }
+
+    // ── the scorecard ────────────────────────────────────────────────────────────────────────
+    // Each line has a band worth being in. The bands are design opinions, written down before the
+    // second version was tuned, so the search can't talk itself into a boring game.
+    const BANDS = [
+        // key          what                                              low    high   weight
+        ['works',      'a quick tap lifts you, share of moments',          0.95,  1,     3],
+        ['at10',       'height 0.1 s after a press, m',                    0.4,   1,     2],
+        ['at25',       'height 0.25 s after a press, m',                   0.8,   1.8,   2],
+        ['holdMore',   'a hold flies longer than a tap, times',            1.5,   3,     2],
+        ['decide',     'presses per 10 s, practised',                      3,     6,     1.5],
+        ['idle',       'longest stretch with nothing to do, s',            0,     3,     2],
+        ['air',        'time in the air, practised',                       0.3,   0.6,   1],
+        ['neverBehind', 'never touching finishes behind practised, s',      4,     14,    2],
+        ['mashBehind', 'fast tapping (4 a second) is behind practised, s',  2.5,   12,    2],
+        ['mashAhead',  'but still ahead of never touching, s',             0,     6,     1],
+        ['slowAhead',  'tapping once a second is ahead of never touching, s', 1,    9,     1.5],
+        ['heldAhead',  'a finger left down is ahead of never touching, s', 1,     8,     1.5],
+        ['tapBars',    'bars hit by someone who only ever taps',           0.5,   3,     1.5],
+        ['holdBars',   'bars hit by someone who holds every hop',          0,     0,     1.5],
+        ['luckBehind', 'the luckiest blind rhythm is behind practised, s',  1,     9,     1.5],
+        ['bestAt',     'best place to press, share of the way up',         0.3,   0.7,   1.5],
+        ['early',      'pressing at the foot of every rise costs, s',      0.5,   5,     1],
+        ['lateCost',   'pressing near the top of every rise costs, s',     0.5,   5,     1],
+        ['tapCost',    'never holding (taps only) costs, s',               0.4,   4,     1.5],
+        ['floatCost',  'never letting go costs, s',                        0.4,   4,     1.5],
+        ['step1',      'learner beats beginner by, s',                     0.7,   4,     1.5],
+        ['step2',      'practised beats learner by, s',                    0.5,   3,     1.5],
+        ['step3',      'sharp beats practised by, s',                      0.1,   1.5,   1],
+        ['room',       'planner beats sharp by, s',                        0.3,   3,     1],
+        ['flops',      'belly flops a race, tapping once a second',        0,     1.5,   1],
+        ['swoosh',     'clean landings a race, practised',                 4,     12,    1],
+        ['top',        'top speed, sharp, m/s (you see 16 m ahead)',       9,     12.5,  2],
+        ['time',       'race length, practised, s',                        22,    32,    1],
+    ];
+    function card(hill, tune, n, quick) {                   // quick: no planner, fewer repeats, for searching
+        n = n || 12;
+        const many = name => Array.from({ length: n }, (_, i) => solo(hill, tune, person(name, hill, tune, i * 13 + 7)));
+        const P = {}; for (const k of Object.keys(PEOPLE)) P[k] = many(k);
+        const t = k => mean(P[k].map(r => r.t)), pr = P.practised;
+        const gaps = r => { const e = [0, ...r.edges, r.t]; return Math.max(...e.slice(1).map((v, i) => v - e[i])); };
+        const lg = pressAt(hill, tune, quick ? 2 : 6), top = Math.min(...lg), see = press(hill, tune);
+        const never = solo(hill, tune, coast).t, blind = (on, off) => [0, 0.2, 0.4, 0.6, 0.8].map(f => solo(hill, tune, taps(on, off, Math.round(f * (on + off)))));    // the same rhythm, started at five moments
+        const tap4 = mean(blind(8, 7).map(r => r.t)), slow = blind(30, 30);
+        const v = {
+            works: see.works, at10: see.at10, at25: see.at25, holdMore: see.holdAir / see.tapAir,
+            bestAt: PLACES[lg.indexOf(top)], early: lg[0] - top, lateCost: lg[6] - top,
+            tapCost: style(hill, tune, 0.1) - t('sharp'), floatCost: style(hill, tune, 9) - t('sharp'),
+            decide: mean(pr.map(r => r.r.uppahs / r.t * 10)), idle: mean(pr.map(gaps)), air: mean(pr.map(r => r.air)),
+            neverBehind: never - t('practised'), mashBehind: tap4 - t('practised'), mashAhead: never - tap4, slowAhead: never - mean(slow.map(r => r.t)), heldAhead: never - solo(hill, tune, hold).t,
+            tapBars: solo(hill, tune, styled(0.1)).r.brushes, holdBars: solo(hill, tune, styled(9)).r.brushes, luckBehind: mash(hill, tune).t - t('practised'),
+            step1: t('beginner') - t('learner'), step2: t('learner') - t('practised'), step3: t('practised') - t('sharp'),
+            room: quick ? 1 : t('sharp') - planner(hill, tune, 60).t, flops: mean(slow.map(r => r.r.flops)), swoosh: mean(pr.map(r => r.r.swooshes)), top: mean(P.sharp.map(r => r.top)), time: t('practised'),
+        };
+        let lose = 0;
+        const rows = BANDS.map(([k, what, lo, hi, w]) => {
+            const span = (hi - lo) || 1, off = v[k] < lo ? (lo - v[k]) / span : v[k] > hi ? (v[k] - hi) / span : 0;
+            lose += w * Math.min(2, off);
+            return { k, what, v: v[k], lo, hi, ok: off === 0 };
+        });
+        return { v, rows, lose, score: Math.max(0, 100 - lose * 12) };
+    }
+
+    // The inner loop: nudge the numbers, keep what scores better on every hill.
+    const KNOBS = { uppah: [5, 8], rise: [11, 20], glide: [5, 11], drop: [20, 36], g: [8, 12], mu: [0.02, 0.06], k: [0.009, 0.016], kAir: [0.007, 0.02], clean: [0.4, 0.75], swoosh: [0, 2.5], soft: [0, 1], pull: [0, 1.2], flop: [0.65, 0.95], flopKeep: [0.7, 1], slope: [0.05, 0.09], relief: [0.8, 1.6] };
+    function search(o) {
+        const R = S.rng(o.seed || 1), keys = Object.keys(KNOBS);
+        const rate = t => { let s = 0; for (const h of o.hills || HILLS) s += card(h, t, o.n || 6).lose; return s; };
+        let best = Object.assign({}, o.from || {}), lose = rate(best);
+        const log = [[0, lose, '']], until = Date.now() + (o.ms || 20000);
+        let tries = 0, heat = 0.22;
+        while (Date.now() < until) {
+            const t = Object.assign({}, best), k = 1 + (R() * 3 | 0);
+            for (let i = 0; i < k; i++) { const key = keys[R() * keys.length | 0], [a, b] = KNOBS[key], cur = t[key] === undefined ? TUNE[key] : t[key]; t[key] = +clamp(cur + (b - a) * heat * S.gauss(R), a, b).toPrecision(3); }
+            tries++; heat = Math.max(0.06, heat * 0.995);
+            const l = rate(t);
+            if (l < lose) { lose = l; best = t; log.push([tries, l, JSON.stringify(t)]); }
+        }
+        return { best, lose, tries, log };
+    }
+
     const table = (head, rows) => {
         const w = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)));
         const line = r => r.map((c, i) => i ? String(c).padStart(w[i]) : String(c).padEnd(w[i])).join('   ');
         return [line(head), w.map(n => '-'.repeat(n)).join('   '), ...rows.map(line)].join('\n');
     };
 
-    // the draft as written: plain snow in the dips, and a flight drags like a tuck
-    const DRAFT = { drift: false, kAir: TUNE.kTuck };
-    const crestHill = { id: 'one', name: 'one crest', length: 60, items: [{ type: 'crest', x: 20 }] };
-    const forkHill = o => ({ id: 'fork', name: 'one fork', length: 80, items: [Object.assign({ type: 'fork', x: 20, len: 34 }, o)] });
-
     const SECTIONS = {
-        // Does flying beat sliding if the physics are left honest?
-        flight() {
+        score() {
+            return HILLS.map(h => { const c = card(h); return h.name + '   score ' + Math.round(c.score) + '\n' + table(['', 'measured', 'wanted', ''], c.rows.map(r => [r.what, f2(r.v), r.lo + ' to ' + r.hi, r.ok ? 'ok' : r.v < r.lo ? 'LOW' : 'HIGH'])); }).join('\n\n');
+        },
+        players() {
             const rows = [];
-            for (const [name, hill, to] of [['dip', crestHill, 45], ['fork', forkHill(), 62], ['fork over ice', forkHill({ ice: true }), 62]]) {
-                for (const [how, tune] of [
-                    ['honest: no spring, same gravity', { drift: false, popMin: 0, popMax: 0, gAir: TUNE.g, kAir: TUNE.kTuck }],
-                    ['the draft: modest spring', DRAFT],
-                    ['draft + 10% push', Object.assign({}, DRAFT, { boost: 0.1 })],
-                    ['draft + 20% push', Object.assign({}, DRAFT, { boost: 0.2 })],
-                    ['this build: fast air, drift or ice below', {}],
-                ]) {
-                    const o = { x0: 8, v0: 8, to };
-                    const lo = solo(hill, tune, hold, o), hi = solo(hill, tune, planned([true], 0.03), o);
-                    rows.push([name, how, f2(lo.t), f2(hi.t), (lo.t - hi.t >= 0 ? '+' : '') + f2((lo.t - hi.t) * hi.r.v / BODY)]);
-                }
+            for (const h of HILLS) {
+                const par = planner(h);
+                const add = (n, rs) => rows.push([h.name, n, f1(mean(rs.map(r => r.t))), '+' + f1(mean(rs.map(r => r.t)) - par.t), f1(mean(rs.map(r => r.r.uppahs))), pct(mean(rs.map(r => r.held))), pct(mean(rs.map(r => r.air))), f1(mean(rs.map(r => r.r.swooshes))), f1(mean(rs.map(r => r.r.flops))), f1(mean(rs.map(r => r.r.brushes)))]);
+                add('planner', [solo(h, {}, par.ctl)]);
+                for (const n of Object.keys(PEOPLE).reverse()) add(n, Array.from({ length: 20 }, (_, i) => solo(h, {}, person(n, h, {}, i * 13 + 7))));
+                add('sharp, taps only', [solo(h, {}, styled(0.1))]); add('sharp, never lets go', [solo(h, {}, styled(9))]);
+                add('taps 1/s', [solo(h, {}, taps(30, 30))]); add('taps 4/s', [solo(h, {}, taps(8, 7))]);
+                add('always holds', [solo(h, {}, hold)]); add('never touches', [solo(h, {}, coast)]);
             }
-            return table(['Same entry speed (8 m/s)', 'rule', 'stay low s', 'fly s', 'flying gains, body lengths'], rows);
+            return table(['Hill', 'player', 'time s', 'behind best', 'uppahs', 'held', 'in the air', 'swooshes', 'flops', 'bars hit'], rows);
         },
-        // Who wins with which habit?
-        habits() {
+        learn(rounds) {
             const rows = [];
-            for (const [tag, tune] of [['draft rules', Object.assign({ powder: false }, DRAFT)], ['+ drifts', { powder: false }], ['+ drifts, patches', {}]]) for (const hill of HILLS) {
-                const b = best(hill, tune);
-                const list = [
-                    ['never touch', coast], ['always hold', hold], ['tap 4/s', taps(8, 7)], ['tap 1/s', taps(38, 22)],
-                    ['fly every lip', planned(b.ups.map(() => true), 0.03)],
-                    ['best choices', planned(b.ups, 0.03)],
-                ];
-                for (const [name, ctl] of list) {
-                    const a = solo(hill, tune, ctl);
-                    rows.push([hill.name + ', ' + tag, name, f1(a.t), '+' + f2(a.t - b.t), f1((a.t - b.t) * a.r.v / BODY), a.launches, a.r.brushes]);
-                }
-                rows.push(['', '  (fly at: ' + b.ups.map(u => u ? 'Y' : 'n').join('') + ')', '', '', '', '', '']);
+            for (const h of HILLS) {
+                const par = planner(h).t, all = solo(h, {}, coast).t, runs = [1, 2, 3, 4, 5].map(s => learner(h, {}, s, rounds || 8, 12));
+                for (let g = 0; g < (rounds || 8); g++) rows.push([h.name, runs[0].log[g].races, f1(mean(runs.map(r => r.log[g].median))), f1(mean(runs.map(r => r.log[g].best))), runs.filter(r => r.log[g].best < all).length + ' of 5']);
+                rows.push(['  never touching ' + f1(all) + ', planner ' + f1(par), '', '', '', '']);
             }
-            return table(['Hill', 'Player', 'time s', 'behind best', 'lengths', 'hops', 'brushes'], rows);
+            return table(['Never told the rule', 'races so far', 'typical run s', 'best run s', 'beat never touching'], rows);
         },
-        // What does the release window feel like under each launch rule?
-        release() {
-            const offs = [1.2, 0.8, 0.6, 0.4, 0.2, 0.1, 0.03, -0.05, -0.1, -0.2];
-            const at = (rule, e) => {
-                const o = { x0: 4, v0: 8, to: 44 };
-                const lo = solo(crestHill, { rule }, hold, o), a = solo(crestHill, { rule }, planned([true], e), o);
-                return [a.launches ? 'flies' : 'slides', (lo.t - a.t) * lo.r.v / BODY];
-            };
-            const rows = offs.map(e => {
-                const a = at('window', e), b = at('spring', e);
-                return [e >= 0 ? f2(e) + ' s before lip' : f2(-e) + ' s after lip', a[0], f2(a[1]), b[0], f2(b[1])];
-            });
-            for (const rule of ['window', 'spring']) {
-                const o = { x0: 4, v0: 8, to: 44 }, lo = solo(crestHill, { rule }, hold, o), n = solo(crestHill, { rule }, coast, o);
-                const i = rule === 'window' ? 1 : 3;
-                rows[offs.length] = rows[offs.length] || ['never touched', '', '', '', ''];
-                rows[offs.length][i] = n.launches ? 'flies' : 'slides';
-                rows[offs.length][i + 1] = f2((lo.t - n.t) * lo.r.v / BODY);
-            }
-            return table(['Let go', 'window rule', 'gain', 'spring rule', 'gain (lengths vs holding)'], rows);
+        // What one press does, from moments all over a run, and every place to press on a rise.
+        timing() {
+            const rows = HILLS.map(h => { const p = press(h); return [h.name, p.n, pct(p.works), f2(p.at10) + ' m', f2(p.at25) + ' m', f2(p.tapAir) + ' s', f2(p.holdAir) + ' s']; });
+            const a = table(['A press', 'moments tried', 'a tap lifts you', 'height at 0.1 s', 'at 0.25 s', 'tap flies', 'hold flies'], rows);
+            const b = table(['Always pressing at', ...PLACES.map(pct)], HILLS.map(h => [h.name, ...pressAt(h, {}, 6).map(f1)]));
+            return a + '\n\n' + b;
         },
-        // Is the fork a decision, or a sign to read?
-        fork() {
-            const rows = [];
-            for (const v0 of [4.5, 5.5, 6.5, 7.5, 8.5]) {
-                const one = o => {
-                    const h = forkHill(o), run = { x0: 14, v0, to: 58 };
-                    const lo = solo(h, {}, hold, run), hi = solo(h, {}, planned([true], 0.03), run);
-                    const route = { hit: false };
-                    solo(h, {}, planned([true], 0.03), Object.assign({ trace: r => { if (r.route === 'high') route.hit = true; } }, run));
-                    return [(lo.t - hi.t) * 7.5 / BODY, route.hit];
-                };
-                const a = one({}), b = one({ ice: true }), l = one({ ice: true, limb: true });
-                rows.push([f1(v0) + ' m/s at the ramp', (a[1] ? 'shelf ' : 'short ') + f2(a[0]), (b[1] ? 'shelf ' : 'short ') + f2(b[0]), (l[1] ? 'shelf ' : 'short ') + f2(l[0])]);
-            }
-            return table(['Flying vs staying low (lengths)', 'clear, snow below', 'clear, ice below', 'limb above, ice below'], rows);
-        },
-        // Does an early mistake decide the race?
-        mistake() {
-            const flat = { id: 'flat', name: 'flat', length: 200, items: [] };
-            const base = [], hit = [];
-            solo(flat, {}, hold, { v0: 8, trace: r => base.push([r.x, r.tick * DT]) });
-            let done = false;
-            solo(flat, {}, r => { if (!done && r.x > 20) { r.v *= TUNE.brush; done = true; } return true; }, { v0: 8, trace: r => hit.push([r.x, r.tick * DT]) });
-            const when = (a, x) => a.find(p => p[0] >= x)[1];
-            const rows = [25, 40, 60, 90, 130, 190].map(x => [x - 20 + ' m after the brush', f2(when(hit, x) - when(base, x)), f2((when(hit, x) - when(base, x)) * 8 / BODY)]);
-            return table(['One brush, then ride clean', 'seconds lost', 'lengths lost'], rows);
-        },
-        // How long can the player see something coming?
-        sight() {
-            const rows = [];
-            const draw = 36 * 0.88;  // art px per metre at a lip, as game.js draws it
-            for (const [name, w, h, dpr] of [['iPhone SE, Safari bars', 667, 325, 2], ['iPhone 15, Safari bars', 734, 343, 3], ['iPhone 15, full screen', 852, 393, 3], ['Mockup framing (rider = 20% of width)', 0, 0]]) {
-                for (const v of [6, 8, 9]) {
-                    let ahead;
-                    if (w) ahead = w * dpr / Math.max(1, Math.round(Math.min(h * dpr / 300, w * dpr / 380))) * 0.67 / draw; // art px wide, as resize() picks them
-                    else ahead = BODY / 0.2 * 0.67;
-                    rows.push([name, v + ' m/s', f1(ahead), f2(ahead / v), f2((ahead - 3.4) / v)]);
-                }
-            }
-            return table(['Screen', 'speed', 'metres ahead', 'see a bar for s', 'see lip AND limb for s'], rows) + `\n(world drawn at ${f1(draw)} art px per metre at a lip, Ansel at 33% of the width, 3.4 m from lip to limb)`;
-        },
-        // A child who never holds: does the race leave them behind?
-        family(n = 60) {
-            const rows = [];
-            for (const [rule, base] of [['draft rules', Object.assign({ powder: false }, DRAFT)], ['this build', {}]]) for (const wait of rule === 'this build' ? [false, true] : [false]) for (const hill of HILLS) {
-                const c = makeCourse(hill, T0());
-                const kids = [
-                    ['never touches', () => coast], ['always holds', () => hold], ['taps 1/s', () => taps(38, 22)],
-                    ['learner (250 ms)', s => makeBot({ fixed: 1, sigma: 0.25, rest: 0.45, high: (l, R) => R() < 0.6 }, c, s)],
-                    ['practised (90 ms)', s => makeBot({ fixed: 1, sigma: 0.09, rest: 0.08, high: (l, R) => !l.ice || R() < 0.2 }, c, s)],
-                    ['sharp (40 ms)', s => makeBot({ fixed: 1, sigma: 0.04 }, c, s)],
-                ];
+        family(n, tune, only) {
+            const rows = []; n = n || 40;
+            for (const h of HILLS) {
+                const kids = [['never touches', () => coast], ['finger left down', () => hold], ['taps 1/s', () => taps(30, 30)], ['taps 3/s', () => taps(10, 10)], ['taps 6/s', () => taps(5, 5)]];
+                for (const p of Object.keys(PEOPLE)) kids.push([p, s => person(p, h, tune, s)]);
                 for (const [name, make] of kids) {
-                    const place = [0, 0, 0], gaps = [];
+                    if (only && !only.includes(name)) continue;
+                    const place = [0, 0, 0], gap = [], swaps = [], close = [], led = [];
                     for (let i = 0; i < n; i++) {
-                        const race = new Race({ hill, seed: i + 1, near: i % 2 ? 'gigi' : 'papa', tune: Object.assign({ wait }, base) });
-                        const ctl = make(i * 13 + 7);
-                        const p = race.player, others = race.riders.filter(r => r !== p);
-                        let gap = null;                 // at the moment the first rider crosses the line
+                        const race = new Race({ hill: h, seed: i + 1, near: i % 2 ? 'gigi' : 'papa', tune }), ctl = make(i * 13 + 7), p = race.player, o = race.riders.filter(r => r !== p);
+                        let rank = -1, sw = 0, g = null, front = 0;
                         while (!p.done && race.tick < MAX) {
                             race.step(ctl(p, race.T, race.c));
-                            if (gap === null && race.riders.some(r => r.done)) gap = Math.max(...others.map(r => r.x)) - p.x;
+                            const k = o.filter(r => r.x > p.x).length; if (rank >= 0 && k !== rank && race.tick > 90) sw++; rank = k; front += race.tick > 90 && k === 0;
+                            if (g === null && race.riders.some(r => r.done)) g = Math.max(...o.map(r => r.x)) - p.x;
                         }
-                        gaps.push(gap / BODY);
-                        place[race.order().find(o => o.r === p).place - 1]++;
+                        gap.push(g / BODY); swaps.push(sw); led.push(front / race.tick); close.push(Math.abs(g) < 3 * BODY ? 1 : 0);
+                        place[race.order().find(e => e.r === p).place - 1]++;
                     }
-                    rows.push([hill.name + ', ' + rule, wait ? 'yes' : 'no', name, pct(place[0] / n), pct(place[1] / n), pct(place[2] / n), f1(q(gaps, 0.5)), f1(q(gaps, 0.9))]);
+                    rows.push([h.name, name, ...place.map(v => pct(v / n)), pct(mean(led)), f1(mean(swaps)), pct(mean(close)), f1(q(gap, 0.5))]);
                 }
             }
-            return table(['Hill', 'rivals wait', 'Player', '1st', '2nd', '3rd', 'rival ahead by, lengths (median)', 'worst 10%'], rows);
+            return table(['Hill', 'player', '1st', '2nd', '3rd', 'in front', 'passes a race', 'within 3 lengths', 'best rival ahead by, lengths'], rows);
         },
-        // Things that must simply be true.
         checks() {
-            const out = [];
-            const ok = (name, v, note) => out.push((v ? 'PASS  ' : 'FAIL  ') + name + (note ? '  (' + note + ')' : ''));
+            const out = [], ok = (name, v, note) => out.push((v ? 'PASS  ' : 'FAIL  ') + name + (note ? '  (' + note + ')' : ''));
             for (const hill of HILLS) {
-                const run = () => {
-                    const race = new Race({ hill, seed: 42 }), R = S.rng(9);
-                    let h = false;
-                    while (!race.over && race.tick < MAX) { if (R() < 0.05) h = !h; race.step(h); }
-                    return race;
-                };
+                const run = () => { const race = new Race({ hill, seed: 42 }), R = S.rng(9); let h = false; while (!race.over && race.tick < MAX) { if (R() < 0.05) h = !h; race.step(h); } return race; };
                 const a = run(), b = run();
                 ok(hill.name + ': same seed and inputs give the same race', a.riders.every((r, i) => r.done === b.riders[i].done));
                 const again = new Race({ hill, seed: 42 }), play = S.replayer(a.edges);
                 while (!again.over && again.tick < MAX) again.step(play(again.tick));
                 ok(hill.name + ': a recorded input list replays exactly', a.player.done === again.player.done, a.edges.length + ' edges');
                 for (const [n, ctl] of [['holding throughout', hold], ['never touching', coast], ['tapping every other tick', taps(1, 1)]]) {
-                    const s = solo(hill, {}, ctl);
-                    ok(`${hill.name}: ${n} still finishes`, s.r.x >= s.c.length, f1(s.t) + ' s');
-                    ok(`${hill.name}: ${n} launches at most once per lip`, s.launches <= s.c.lips.length, s.launches + ' of ' + s.c.lips.length);
+                    const s = solo(hill, {}, ctl); ok(`${hill.name}: ${n} still finishes`, s.t < 90, f1(s.t) + ' s');
+                }
+                let lo = 99, hi = 0, bad = false; const c = makeCourse(hill, T0());
+                for (const ctl of [hold, coast, person('sharp', hill, {}, 1), planner(hill).ctl]) solo(hill, {}, ctl, { trace: r => { const v = r.air ? r.vx : r.v; lo = Math.min(lo, v); hi = Math.max(hi, v); if (!isFinite(r.x + r.y + v) || r.y < groundY(c, 'low', r.x) - 0.05) bad = true; } });
+                ok(hill.name + ': nobody stops, runs away or sinks through the snow', !bad && lo > 1.5 && hi < 22, f1(lo) + ' to ' + f1(hi) + ' m/s');
+                const see = press(hill); ok(hill.name + ': a quick tap lifts you, wherever you are on the snow', see.works === 1, pct(see.works) + ' of ' + see.n + ' moments');
+                const h1 = solo(hill, {}, hold).r.uppahs; ok(hill.name + ': a finger left down hops about once a rise', h1 > c.crests.length * 0.6 && h1 <= c.crests.length + c.rises.high.length + 4, h1 + ' hops, ' + c.crests.length + ' rises');
+                for (const b of c.bars) {
+                    let clear = 0, n = 0;
+                    for (let u = 0.3; u < 0.95; u += 0.05) for (const v of [5, 7, 9]) {
+                        const x = b.crest.a + (b.crest.x - b.crest.a) * u, r = Object.assign(makeRider('bar', c, T0(), x), { v, events: null }); n++;
+                        while (r.x < b.x + 0.5) stepRider(r, r.uppahs === 0 || r.air, c, T0());
+                        clear += !r.brushes;
+                    }
+                    ok(`${hill.name}: a held press most of the way up clears the bar at ${Math.round(b.x)} m`, clear / n > 0.6, pct(clear / n) + ' of ' + n);
+                }
+                for (const f of c.forks) {
+                    let hiT = 0, loT = 0;
+                    for (const [dir, set] of [[0.9, 1], [0, 0]]) solo(hill, {}, (r, T, cc) => S.wants(r, cc, T, { low: k => k.fork && !set }), { trace: r => { if (Math.abs(r.x - f.foot - 5) < 0.2) { if (r.route === 'high' || r.air && r.y > groundY(c, 'high', r.x)) hiT = set ? 1 : hiT; else loT = set ? loT : 1; } } });
+                    ok(`${hill.name}: the bridge at ${Math.round(f.x0)} m can be reached, and so can the brook`, hiT && loT, 'bridge ' + hiT + ', brook ' + loT);
+                    // throw riders up from the brook all along the bridge, softly and hard
+                    let through = 0, tries = 0; const T = T0(), room = x => S.onDeck(c, x) ? S.groundY(c, 'high', x) - groundY(c, 'low', x) : 0;
+                    for (let x = f.deck + 0.5; x < f.end; x += 0.5) for (const vy of [3, 6, 10, 15]) if (room(x) > 1.6) {
+                        const r = Object.assign(makeRider('up', c, T, x), { air: true, vx: 9, vy }); tries++;
+                        r.y += 0.1;
+                        while (r.air && room(r.x) > 1.6) { stepRider(r, false, c, T); if (room(r.x) > 1.6 && r.y > S.groundY(c, 'high', r.x) - 0.5) { through++; break; } }
+                    }
+                    ok(`${hill.name}: nobody flies up through the bridge at ${Math.round(f.x0)} m`, tries > 0 && !through, tries + ' tries, ' + through + ' through');
                 }
             }
-            // all eight high/low combinations through each fork, starting level
-            const brook = HILLS[1], cc = makeCourse(brook, T0());
-            for (const lip of cc.lips.filter(l => l.fork)) {
-                const res = [];
-                for (let m = 0; m < 8; m++) {
-                    const T = T0(), rs = [0, 1, 2].map(i => { const r = makeRider(i, cc, T, lip.x - 10); r.v = 7.5 + i * 0.1; return r; });
-                    const i0 = cc.lips.indexOf(lip);
-                    let ticks = 0;
-                    while (rs.some(r => r.x < lip.end + 4) && ticks++ < MAX) rs.forEach((r, i) => stepRider(r, planned(cc.lips.map((_, k) => k === i0 && !!(m >> i & 1)), 0.03)(r, T, cc), cc, T));
-                    res.push(rs.every(r => r.route === 'low' && !r.air && isFinite(r.x) && isFinite(r.y)));
-                }
-                ok(`Fork at ${lip.x} m: all 8 high/low combinations rejoin the hill`, res.every(Boolean));
-            }
-            const lims = [];
-            for (const hill of HILLS) for (const ctl of [hold, coast, planned([1, 1, 1, 1], 0.03)]) solo(hill, {}, ctl, { trace: r => lims.push(r.air ? r.vx : r.v) });
-            ok('Nobody stops and nobody runs away', Math.min(...lims) > 1.7 && Math.max(...lims) < 12, f1(Math.min(...lims)) + ' to ' + f1(Math.max(...lims)) + ' m/s');
             return out.join('\n');
         },
     };
-    const TITLES = {
-        checks: 'Must hold', flight: 'Does flying beat sliding?', habits: 'Which habit wins?', release: 'How forgiving is letting go?',
-        fork: 'Is the fork a decision?', mistake: 'Does one mistake decide the race?', sight: 'How early can you see it?', family: 'Who wins a family race?',
-    };
-    const api = { SECTIONS, TITLES, solo, best, planned, hold, coast, taps };
+    const TITLES = { checks: 'Must hold', score: 'Scorecard', players: 'Who is quick?', timing: 'What does a press do, and when?', learn: 'Can it be learned without being told?', family: 'Who wins a family race?' };
+    const api = { SECTIONS, TITLES, BANDS, PEOPLE, KNOBS, PLACES, solo, card, search, planner, learner, person, pressAt, press, style, mash, hold, coast, taps, table };
     if (isNode) {
         module.exports = api;
         if (require.main === module) for (const k of Object.keys(TITLES)) console.log(`\n== ${TITLES[k]}\n${SECTIONS[k]()}`);

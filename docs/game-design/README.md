@@ -2,7 +2,9 @@
 
 Working reference for the next browser game · 22 December 2026
 
-Use this guide when proposing a mechanic, changing a tuning parameter or reviewing a playtest. Leaf Piles is a worked example. The game and engine remain open. No Uppah player model has been validated yet.
+**Current project** — [The Great Snow Race · working plan and open gameplay questions](snow-race.md)
+
+Use this guide when proposing a mechanic, changing a tuning parameter or reviewing a playtest. Leaf Piles is a worked example. The sledding mechanics, course designs and engine remain open. No Uppah player model has been validated yet.
 
 ## Start with the experience
 

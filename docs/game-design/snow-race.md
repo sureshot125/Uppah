@@ -15,7 +15,7 @@ Working title · Design review draft · 23 December 2026
 | Open for discussion | How generous the release window feels, how often to offer two routes, whether a choice reads at speed, number of opponents, camera movement, progression and human multiplayer. |
 | Later possibilities | More relatives, championship, TV play with phones and other winter events. |
 
-The earlier runner and Pumpkin Patch supply the family identity, expressive reactions and immediate touch feedback. Avoid the wait between actions that fetching and setup can introduce. The Leaf Piles example in the research guide illustrates an experiment. This document is the current sledding proposal.
+The earlier runner and Pumpkin Patch supply the family identity, expressive reactions and immediate touch feedback. Avoid the wait between actions that fetching and setup can introduce. The Leaf Piles example in the research guide illustrates an experiment. This document is the current belly-whopping proposal.
 
 ## What does letting go do?
 

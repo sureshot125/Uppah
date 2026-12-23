@@ -1,0 +1,112 @@
+"""Packs the rider sprites in art/riders/<rider>/<pose>.png into riders.js.
+
+    python games/snow-race/pack_riders.py
+
+Each file is a real sprite: one picture pixel is one game pixel, few colours, see-through round the
+edge. Open one in any pixel editor, change it, run this again. Standard library only.
+
+LEAN says how steep a slope each pose was drawn on. From that it works out the spot that touches the
+snow, so any pose can follow any other without a hop.
+"""
+import base64
+import json
+import math
+import os
+import struct
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, 'art', 'riders')
+AIR = ('uppah', 'soar', 'dive')        # nothing to lie on
+LEAN = {'slide': 17, 'slide2': 13, 'fast': 7, 'land': 20, 'flop': 2, 'push1': 5, 'push2': 5, 'cheer1': 0, 'cheer2': 0,
+        'glance': 12, 'worry': 12, 'tease': 12, 'wave1': 11, 'wave2': 11, 'point': 11}     # degrees, downhill is +
+OWN = {('gigi', 'fast'): 10, ('ansel', 'slide'): 19}
+
+
+def read_png(path):
+    """Any 8-bit PNG: indexed, RGB or RGBA. Gives rows of (r, g, b) or None."""
+    data, i, idat, plte, clear = open(path, 'rb').read(), 8, b'', b'', b''
+    while i < len(data):
+        n, kind = struct.unpack('>I', data[i:i + 4])[0], data[i + 4:i + 8]
+        part = data[i + 8:i + 8 + n]
+        if kind == b'IHDR':
+            w, h, depth, colour, _, _, lace = struct.unpack('>IIBBBBB', part)
+            if depth != 8 or colour not in (2, 3, 6) or lace:
+                raise SystemExit(path + ': save it as a plain 8-bit PNG')
+        elif kind == b'PLTE':
+            plte = part
+        elif kind == b'tRNS':
+            clear = part
+        elif kind == b'IDAT':
+            idat += part
+        i += 12 + n
+    step, raw = {2: 3, 3: 1, 6: 4}[colour], zlib.decompress(idat)
+    size, last, rows = w * step, bytearray(w * step), []
+    for y in range(h):
+        f, line = raw[y * (size + 1)], bytearray(raw[y * (size + 1) + 1:(y + 1) * (size + 1)])
+        for x in range(size):
+            a, b, c = line[x - step] if x >= step else 0, last[x], last[x - step] if x >= step else 0
+            if f == 4:
+                p = a + b - c
+                a = a if abs(p - a) <= abs(p - b) and abs(p - a) <= abs(p - c) else b if abs(p - b) <= abs(p - c) else c
+            line[x] = (line[x] + (0, a, b, (a + b) // 2, a)[f]) & 255
+        last = line
+        cells = [line[x * step:(x + 1) * step] for x in range(w)]
+        if colour == 3:
+            rows.append([None if c[0] < len(clear) and clear[c[0]] < 128 else tuple(plte[c[0] * 3:c[0] * 3 + 3]) for c in cells])
+        else:
+            rows.append([None if step == 4 and c[3] < 128 else tuple(c[:3]) for c in cells])
+    return w, h, rows
+
+
+def lie(w, h, rows, rider, pose):
+    """The spot that touches the snow, under the middle of him, and the slope he was drawn on."""
+    solid = [(x, y) for y in range(h) for x in range(w) if rows[y][x]]
+    cx = sum(p[0] for p in solid) / len(solid)
+    if pose in AIR:
+        return round(cx), max(y for x, y in solid if abs(x - cx) < 6), 0
+    lean = OWN.get((rider, pose), LEAN[pose])
+    k = math.tan(math.radians(lean))
+    return round(cx), round(max(y - k * (x - cx) for x, y in solid)), lean
+
+def face(w, h, rows):
+    skin = [(x, y) for y in range(h) for x in range(w) if rows[y][x] and rows[y][x][0] > 205 and 130 < rows[y][x][1] < 222 and 90 < rows[y][x][2] < 190]
+    if len(skin) < 60:
+        return round(w * 0.68), round(h * 0.45)
+    return round(sum(p[0] for p in skin) / len(skin)), round(sum(p[1] for p in skin) / len(skin))
+
+
+def main():
+    WIDE, x0, y0, row, colours, frames, cells = 512, 0, 0, 0, {}, {}, []
+    pictures = [(r, f[:-4], read_png(os.path.join(SRC, r, f))) for r in sorted(os.listdir(SRC)) for f in sorted(os.listdir(os.path.join(SRC, r))) if f.endswith('.png')]
+    for rider, pose, (w, h, rows) in sorted(pictures, key=lambda p: -p[2][1]):
+        if x0 + w > WIDE:
+            x0, y0, row = 0, y0 + row, 0
+        frames.setdefault(rider, {})[pose] = [x0, y0, w, h, *lie(w, h, rows, rider, pose), *face(w, h, rows)]
+        cells.append((x0, y0, rows))
+        x0, row = x0 + w, max(row, h)
+    H = y0 + row
+    many = len({c for _, _, rows in cells for line in rows for c in line if c})
+    if many > 255:
+        raise SystemExit('%d colours; 255 is the most one sheet can hold' % many)
+    sheet = [bytearray(WIDE) for _ in range(H)]
+    for x0, y0, rows in cells:
+        for y, line in enumerate(rows):
+            for x, c in enumerate(line):
+                if c:
+                    sheet[y0 + y][x0 + x] = colours.setdefault(c, len(colours) + 1)
+    part = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    png = (b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', WIDE, H, 8, 3, 0, 0, 0)) + part(b'PLTE', b'\0\0\0' + b''.join(bytes(c) for c in colours))
+           + part(b'tRNS', b'\0') + part(b'IDAT', zlib.compress(b''.join(b'\0' + bytes(r) for r in sheet), 9)) + part(b'IEND', b''))
+    lines = ['        %s: {\n%s\n        },' % (r, '\n'.join('            %s: %s,' % (p, json.dumps(v)) for p, v in sorted(ps.items()))) for r, ps in sorted(frames.items())]
+    js = ("// Written by pack_riders.py from art/riders/. Don't edit by hand.\n"
+          '// A frame is x, y, w, h on the sheet; the spot on the snow; the slope he was drawn on; his face.\n'
+          'window.SnowRiders = {\n    frames: {\n' + '\n'.join(lines) + "\n    },\n    sheet: 'data:image/png;base64," + base64.b64encode(png).decode() + "',\n};\n")
+    open(os.path.join(HERE, 'riders.js'), 'w', newline='\n').write(js)
+    for r, ps in sorted(frames.items()):
+        print(r, len(ps), 'sprites', ' '.join('%s %g' % (p, v[6]) for p, v in sorted(ps.items())))
+    print(WIDE, 'x', H, len(colours), 'colours', len(png), 'bytes')
+
+
+if __name__ == '__main__':
+    main()

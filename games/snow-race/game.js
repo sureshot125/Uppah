@@ -1,9 +1,9 @@
 // The Great Snow Race: drawing, sound and input. The race itself lives in rules.js; nothing in
-// here can change a result. Riders and the cabin are cut from the owner's mockups (make_art.py);
+// here can change a result. The family are sprites (art/riders), the snowman and cabin are cut from the owner's mockups (make_art.py);
 // everything else is painted per pixel at run time so the light can change through a race.
 (function () {
     'use strict';
-    const S = window.SnowRules, ART = window.SnowArt, RIG = window.SnowRig;
+    const S = window.SnowRules, ART = window.SnowArt, RIG = window.SnowSprites;
     const { clamp, lerp, smooth, DT, STEP, HILLS } = S;
 
     // ── options (the "Try it" panel) ─────────────────────────────────────────────────────────
@@ -120,8 +120,8 @@
     })();
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-    // ── riders: cut from the mockup, moved by the bones in rig.js ────────────────────────────
-    const HEADS = { ansel: [128, 0, 98, 112], papa: [102, 0, 98, 100], snowman: [88, 0, 122, 112], gigi: [104, 0, 122, 114] };
+    // ── riders: whole drawn pictures (sprites.js), or for the snowman the bones in rig.js ─────
+    const HEAD = [88, 0, 122, 112];                         // the snowman's, on the sheet
     let sheet = null, rig = null;
     function loadArt() {
         return new Promise((ok, no) => {
@@ -130,13 +130,12 @@
                 const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
                 const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
                 sheet = { im, w: im.width, h: im.height, px: new Uint32Array(x.getImageData(0, 0, im.width, im.height).data.buffer) };
-                rig = RIG.load(sheet, ART.boxes);
-                ok();
+                try { rig = RIG.load(sheet, ART.boxes); rig.ready.then(ok, no); } catch (e) { no(e); }
             };
             im.onerror = no; im.src = ART.sheet;
         });
     }
-    // What the body should be doing right now. The rig springs toward it, so nothing ever snaps.
+    // What the body should be doing right now.
     function mood(r) {
         const v = r.air ? r.vx : r.v, wings = G.race.c.play === 'wings';
         r.fast = wings ? r.held && !r.air : v > (r.fast ? 8.8 : 9.8);                  // chin down when he is really moving; in game B, whenever the finger is down
@@ -151,9 +150,18 @@
             else if (r.wave || r.wavT > 0) { w.pose = 'wave'; w.tilt *= 0.35; }         // propped up to look back, even on a steep bit
             else if (r.done) w.pose = (r.cheer === 1 ? G.finishT < 10 || G.finishT % 7 < 3 : r.cheer && G.finishT < 2) ? 'cheer' : 'light';   // the winner can't stop; second gets one cheer
             else if (r.slow || r.deep) w.paddle = w.wag = 1;
-            else if (!r.fast) w.wag = 0.35;
+            else if (!r.fast) { w.wag = 0.35; if (chased(r)) w.pose = 'peek'; }
         }
         return w;
+    }
+
+    // Somebody right behind him and gaining? A quick look over his shoulder, every few seconds at most.
+    function chased(r) {
+        if (G.mode === 'done' || r.done) return false;
+        if (G.t < (r.peekEnd || 0)) return true;
+        if (G.t < (r.peekAt || 0) || !G.race.riders.some(o => o !== r && r.x - o.x > 1.5 && r.x - o.x < 5 && (o.air ? o.vx : o.v) > r.v + 0.2)) return false;
+        r.peekEnd = G.t + 0.55; r.peekAt = G.t + 4;
+        return true;
     }
 
     // ── painted scenery ──────────────────────────────────────────────────────────────────────
@@ -631,7 +639,7 @@
         G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, near: G.setup.near, far: 'snowman', tune: tune() });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
         G.pilot = mode === 'title' || opt.drive === 'ai' ? S.makeBot(AI, c, seed + 3) : null;
-        G.moods = G.race.riders.map(() => RIG.fresh()); G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null;
+        G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null;
         G.lay = layout(c); G.light = lightCurve(c);
         G.trail = [0, 1, 2].map(() => new Uint8Array(c.n));
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
@@ -790,7 +798,7 @@
         opt.game = l.game; G.hill = l.hill; G.setup = Object.assign({}, l.setup);
         begin('race', true);
         G.race = new S.Race({ hill: hills()[l.hill], seed: l.setup.seed, near: l.setup.near, far: 'snowman', tune: l.tune }); stretch(G.race.c);
-        G.pilot = null; G.coach = false; G.moods = G.race.riders.map(() => RIG.fresh());
+        G.pilot = null; G.coach = false; G.moods = G.race.riders.map(r => RIG.fresh(r.id));
         G.replaying = S.replayer(l.edges);
         ui();
     }
@@ -925,9 +933,10 @@
             if (i === 1 || G.mode === 'title') return;
             const s = spots[i], off = s.x > W + 16 ? 1 : s.x < -30 ? -1 : 0;
             if (!off) return;
-            const x = off > 0 ? W - 34 - G.pad.r : 6 + G.pad.l, y = Math.round(H * 0.3) + (i ? 36 : 0), h = HEADS[r.id], b = ART.boxes[r.id];
+            const x = off > 0 ? W - 34 - G.pad.r : 6 + G.pad.l, y = Math.round(H * 0.3) + (i ? 36 : 0), f = rig.face(r.id, 24), b = ART.boxes[r.id];
             rect(x - 1, y - 1, 30, 30, INK); rect(x, y, 28, 28, '#fff'); rect(x + 2, y + 2, 24, 24, '#9ec4f7');
-            ctx.drawImage(sheet.im, b[0] + h[0], b[1] + h[1], h[2], h[3], x + 3, y + 3, 23, 23);
+            if (f) ctx.drawImage(f[0], f[1], f[2], 24, 24, x + 2, y + 2, 24, 24);
+            else ctx.drawImage(sheet.im, b[0] + HEAD[0], b[1] + HEAD[1], HEAD[2], HEAD[3], x + 3, y + 3, 23, 23);
             for (let k = 0; k < 5; k++) rect(off > 0 ? x + 31 + k : x - 4 - k, y + 9 + k, 1, 10 - k * 2, '#fff');
         });
     }
@@ -953,7 +962,8 @@
         audio();
         if (!panel.hidden) { togglePanel(false); return; }  // a tap beside the page of words only puts it away
         if (G.mode === 'title') start();
-        owner = id; G.fresh = G.race.c.play === 'wings' ? !G.held && G.race.last : G.held || G.race.last; G.held = true;     // in game B letting go is what hops, so a second finger mustn't look like it G.tap = true;
+        owner = id; G.fresh = G.race.c.play === 'wings' ? !G.held && G.race.last : G.held || G.race.last;     // in game B letting go is what hops, so a second finger mustn't look like it
+        G.held = G.tap = true;
         G.pressed = G.mode === 'done' ? G.finishT : -9;
     };
     const let_go = id => { if (owner === id) { audio(); owner = null; G.held = false; } };
@@ -1090,5 +1100,5 @@
     loadArt().then(() => {
         if (location.search.indexOf('film') > 0) { const s = document.createElement('script'); s.src = 'film.js'; document.body.append(s); }
         resize(); pads(); begin('title'); requestAnimationFrame(t => { then = t; frame(t); }); })
-        .catch(() => { $('title').textContent = 'Could not load the riders. Run make_art.py, then reload.'; });
+        .catch(() => { $('title').textContent = 'Could not load the riders. Run make_art.py and pack_riders.py, then reload.'; });
 })();

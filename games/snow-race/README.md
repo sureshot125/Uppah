@@ -40,14 +40,32 @@ Neither has bars, a bridge, belly flops, a speed bonus for landing, or rivals wh
 
 Bots can say which rule shows and which rewards skill. They can't say which one is fun, or which one a child gets without being told. B's numbers were searched for; A's were mostly set by hand.
 
+## The poses
+
+| When | What you see |
+| --- | --- |
+| Sliding | a small smile; a grin once moving |
+| Really fast | chin down, arms back |
+| Uppah, hanging on, coming down | arms up, arms wide, nose first |
+| Landing, belly flop, stuck in a heap | eyes shut, face in the snow, pulling along by the arms |
+| Somebody is catching up | Ansel looks back worried; the grown-ups look back and tease |
+| A rival waits for you, or passes you | looks back, waves with two drawings, points, grins |
+| Winning | up on the knees, arms in the air |
+
+The look-back poses are drawings of their own, with the head really turned round.
+
 ## Files
 
 - `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics, rivals and every tuning number (`TUNE`, `HILLS`).
 - `game.js`: drawing, sound, input. It can't change a result.
-- `rig.js`: moves the riders. Each mockup drawing is taken apart once into body, head, scarf and pom-pom, gets two jointed arms, and is posed every frame by springs.
+- `art/riders/`: Ansel, Papa and Gigi as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor.
+- `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
+- `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
+- `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
+- `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.
 - `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node.
 - `film.js`: film strips for looking at motion. Open `index.html?film` and run `SnowFilm.strip(0, 46)` in the console.
-- `make_art.py`: cuts the riders and cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
+- `make_art.py`: cuts the first drawings of the riders and the cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Only the snowman and cabin are still used. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
 
 ## The self-play loop
 
@@ -72,6 +90,6 @@ Bots can say which rule shows and which rewards skill. They can't say which one 
 
 ## Not built
 
-A recorded ghost to race against, two players, Mama, Dada, DomDom and Mario, more than two hills, a proper finish photo, and family voices. Gigi is her storyboard head on Ansel's recoloured body.
+A recorded ghost to race against, two players, Mama, Dada, DomDom and Mario, more than two hills, a proper finish photo, and family voices.
 
 Not yet tried on a physical phone, or by a child.

@@ -157,9 +157,9 @@
         return s;
     }
 
-    function load(sheet, boxes) {
+    function load(sheet, boxes, who) {
         const kit = {}, BODY = 1, POM = 2, HEAD = 3, TAIL = 4;
-        for (const id of Object.keys(RIDERS)) kit[id] = cut(RIDERS[id], boxes[id]);
+        for (const id of who || Object.keys(RIDERS)) kit[id] = cut(RIDERS[id], boxes[id]);
 
         // Take a drawing apart. Lists hold u, v, colour number: level, and measured from the belly.
         function cut(D, box) {

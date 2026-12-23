@@ -11,7 +11,7 @@
     const RIG = root.SnowRig, ART = root.SnowRiders, RAD = Math.PI / 180;
     const NATURAL = { uppah: 20, soar: 0, dive: -24 };      // which way the flying poses already point
     const TURN = 6;                                         // degrees: a tip has to be worth redrawing for
-    const has = (id, pose) => !!(ART.frames[id] && ART.frames[id][pose]);
+    const has = (id, pose) => !!(ART.frames[id] && ART.frames[id][pose]), drawn = id => has(id, 'slide');      // the snowman has only the two he is stuck in
 
     const fresh = id => ({ id, ride: Math.random() * 6, tilt: 0, air: false, pose: 'light', since: 9, frame: 'slide', held: 9, turn: 0, bones: RIG.fresh() });
 
@@ -21,6 +21,7 @@
         switch (want.pose) {
         case 'heavy': return ['fast'];
         case 'uppah': case 'soar': case 'dive': case 'flop': case 'land': return [want.pose];
+        case 'stuck': return [s.jolt > 0 || beat(2.2, 0, 1) ? 'stuck2' : 'stuck1', 'stuck1', 'flop'];       // packed in snowballs; every tap makes him wriggle
         case 'peek': return ['worry', 'tease', 'glance'];
         case 'cheer': return [beat(3.5, 'cheer1', 'cheer2'), 'cheer1'];
         case 'wave': { // looks first, then waves, and now and then points
@@ -36,25 +37,30 @@
     }
     function step(s, want, dt) {
         s.since += dt; s.held += dt; s.ride += dt * (7 + (want.speed || 0));
-        if (!ART.frames[s.id]) return RIG.step(s.bones, want.pose === 'peek' ? Object.assign({}, want, { pose: 'light' }) : want, dt);     // he never looks back
+        s.hat = want.hat || ''; s.jolt = Math.max(0, (s.jolt || 0) - dt);
+        if (!drawn(s.id)) {
+            s.stuck = want.pose === 'stuck' && has(s.id, 'stuck1');
+            if (s.stuck) { s.frame = pick(s, want).find(p => has(s.id, p)); s.air = false; s.tilt = s.speed = 0; return s; }
+        }
+        if (!drawn(s.id)) return RIG.step(s.bones, want.pose === 'peek' ? Object.assign({}, want, { pose: 'light' }) : want, dt);     // he never looks back
         if (want.pose !== s.pose) { s.pose = want.pose; s.since = 0; }
         s.air = want.pose === 'uppah' || want.pose === 'soar' || want.pose === 'dive';
         s.speed = want.speed || 0; s.wag = want.wag || 0;
         s.keen = s.speed > (s.keen ? 6.4 : 7.2);            // a grin once he is moving, a small smile when he isn't
-        s.tilt += ((want.tilt || 0) - s.tilt) * Math.min(1, dt * 16);
+        if (want.pose === 'stuck') s.tilt = 0; else s.tilt += ((want.tilt || 0) - s.tilt) * Math.min(1, dt * 16);
         const next = pick(s, want).find(p => has(s.id, p)) || 'slide';
         // a picture stays up long enough to be seen, except for what your finger does
-        if (next !== s.frame && (s.held > 0.09 || s.air || s.frame in NATURAL || next === 'fast' || next === 'flop')) { s.frame = next; s.held = 0; }
+        if (next !== s.frame && (s.held > 0.09 || s.air || s.frame in NATURAL || next === 'fast' || next === 'flop' || want.pose === 'stuck' || s.frame.startsWith('stuck'))) { s.frame = next; s.held = 0; }
         return s;
     }
     // The very first frame after a press is already the uppah.
     function kick(s) {
-        if (!ART.frames[s.id]) return RIG.kick(s.bones);
+        if (!drawn(s.id)) return RIG.kick(s.bones);
         s.pose = 'uppah'; s.since = 0; s.frame = 'uppah'; s.held = 0; s.air = true;
     }
 
     function load(sheet, boxes) {
-        const rig = RIG.load(sheet, boxes, Object.keys(RIG.RIDERS).filter(id => !ART.frames[id])), kit = {}, cache = new Map();
+        const rig = RIG.load(sheet, boxes, Object.keys(RIG.RIDERS).filter(id => !drawn(id))), kit = {}, cache = new Map();
         let px = null, wide = 0;
         const ready = new Promise((ok, no) => {
             const im = new Image();
@@ -82,10 +88,34 @@
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = px[(y0 + y) * wide + x0 + x]; a[y * w + x] = v >>> 24 > 127 ? v : 0; }
             return a;
         }
-        function picture(id, pose, turn) { // turn: degrees, up is +
-            const key = id + pose + turn, old = cache.get(key); if (old) return old;
-            const f = kit[id][pose], [, , w, h, ax, ay, , fx, fy] = f, cs = Math.cos(turn * RAD), sn = Math.sin(turn * RAD);
-            let a = cutOut(f), W = w, H = h, ox = ax, oy = ay, out = a;
+        // a pose, with a hat set on its head if he has one on
+        const worn = {};
+        function frameOf(id, pose, hat) {
+            const key = id + pose + hat; if (worn[key]) return worn[key];
+            const f = kit[id][pose], [, , w, h, ax, ay, , fx, fy, hx, hy, tilt, head] = f, a = cutOut(f), p = hat && ART.props[hat];
+            if (!p || hx === undefined) return worn[key] = { a, w, h, ax, ay, fx, fy };
+            const b = cutOut(p), M = 40, W = w + M * 2, H = h + M, o = new Uint32Array(W * H), k = head && p[6] ? p[6] / Math.abs(head) : 1, cs = Math.cos(tilt * RAD) * k, sn = Math.sin(tilt * RAD) * k;       // sized to his head
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[(y + M) * W + x + M] = a[y * w + x];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                const u = (x - M - hx) * (head < 0 ? -1 : 1), v = y - M - hy, i = Math.round(u * cs - v * sn + p[4]), j = Math.round(u * sn + v * cs + p[5]);
+                if (i >= 0 && j >= 0 && i < p[2] && j < p[3] && b[j * p[2] + i]) o[y * W + x] = b[j * p[2] + i];
+            }
+            return worn[key] = { a: o, w: W, h: H, ax: ax + M, ay: ay + M, fx: fx + M, fy: fy + M };
+        }
+        // something from the props, on a canvas of its own; big: twice the size, corners rounded off
+        function prop(name, big) {
+            const key = 'prop' + name + !!big, old = cache.get(key); if (old) return old;
+            const p = ART.props && ART.props[name]; if (!p) return null;
+            let a = cutOut(p), w = p[2], h = p[3], k = 1; if (big) { a = twice(a, w, h); w *= 2; h *= 2; k = 2; }
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const g = c.getContext('2d'), im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(a); g.putImageData(im, 0, 0);
+            const pic = { c, w, h, ax: p[4] * k, ay: p[5] * k }; cache.set(key, pic);
+            return pic;
+        }
+        function picture(id, pose, turn, hat) { // turn: degrees, up is +
+            const key = id + pose + turn + (hat || ''), old = cache.get(key); if (old) return old;
+            const f = frameOf(id, pose, hat || ''), { a, w, h, ax, ay, fx, fy } = f, cs = Math.cos(turn * RAD), sn = Math.sin(turn * RAD);
+            let W = w, H = h, ox = ax, oy = ay, out = a;
             const spin = (x, y) => [(x - ax) * cs + (y - ay) * sn, -(x - ax) * sn + (y - ay) * cs];
             if (turn) {
                 const big = f.big || (f.big = twice(twice(a, w, h), w * 2, h * 2)), at = [[0, 0], [w, 0], [0, h], [w, h]].map(p => spin(p[0], p[1]));
@@ -105,22 +135,23 @@
             return pic;
         }
         function draw(id, s) {
-            if (!kit[id]) return rig.draw(id, s.bones);
+            if (!drawn(id)) return s.stuck ? picture(id, s.frame, 0) : rig.draw(id, s.bones);
             if (!kit[id][s.frame]) s.frame = 'slide';
-            const lean = kit[id][s.frame][6], want = s.air ? Math.max(-24, Math.min(24, s.tilt - NATURAL[s.frame])) || 0 : s.tilt + lean;
+            const lean = kit[id][s.frame][6], want = s.frame.startsWith('stuck') ? 0 : s.air ? Math.max(-24, Math.min(24, s.tilt - NATURAL[s.frame])) || 0 : s.tilt + lean;
             if (s.shown !== s.frame || Math.abs(want - s.turn) > TURN * 0.75) { s.turn = Math.round(want / TURN) * TURN; s.shown = s.frame; }
-            const p = picture(id, s.frame, s.turn);
+            const p = picture(id, s.frame, s.turn, s.hat);
             // the snow is never quite smooth: he rides up and down by a pixel, sooner the faster he goes
-            const bob = s.air || s.frame === 'flop' ? 0 : s.frame.startsWith('cheer') ? (Math.sin(s.since * 11) > 0 ? 2 : 0) : s.speed > 2 && Math.sin(s.ride) > 0.25 ? 1 : 0;
+            const bob = s.air || s.frame === 'flop' || s.frame.startsWith('stuck') ? 0 : s.frame.startsWith('cheer') ? (Math.sin(s.since * 11) > 0 ? 2 : 0) : s.speed > 2 && Math.sin(s.ride) > 0.25 ? 1 : 0;
             return bob ? { c: p.c, ox: p.ox, oy: p.oy + bob, top: p.top - bob, fx: p.fx, fy: p.fy - bob } : p;
         }
-        // a little portrait: his face, at its own size
-        function face(id, n) {
-            if (!kit[id]) return null;
-            const f = kit[id].slide, x = Math.max(0, Math.min(f[2] - n, f[7] - (n >> 1))), y = Math.max(0, Math.min(f[3] - n, f[8] - (n >> 1) - 4));
-            return [picture(id, 'slide', 0).c, x, y];
+        // a little portrait: his face, at its own size. stuck: looking out of the snowman; hat: what he has on
+        function face(id, n, stuck, hat) {
+            const pose = stuck && has(id, 'stuck1') ? 'stuck1' : 'slide'; if (!has(id, pose)) return null;
+            const f = frameOf(id, pose, pose === 'slide' ? hat || '' : ''), up = hat || pose !== 'slide' ? 8 : 4, x = Math.max(0, Math.min(f.w - n, f.fx - (n >> 1))), y = Math.max(0, Math.min(f.h - n, f.fy - (n >> 1) - up));
+            return [picture(id, pose, 0, pose === 'slide' ? hat || '' : '').c, x, y];
         }
-        return { draw, face, ready };
+        const show = (id, poses) => { const f = poses.find(q => has(id, q)); return f ? picture(id, f, 0) : null; };      // one picture, for somebody who isn't racing
+        return { draw, face, prop, show, ready };
     }
     root.SnowSprites = { load, step, fresh, kick };
 })(typeof self !== 'undefined' ? self : this);

@@ -12,13 +12,15 @@
         set(k, v) { try { localStorage.setItem('uppah.snowrace.' + k, JSON.stringify(v)); } catch (e) {} },
     };
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const opt = Object.assign({ game: 'now', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false }, store.get('options2', {}), { drive: 'you' });     // 2: the rule changed, so old choices and times don't carry over. The AI never drives on your next visit
-    const saveOpt = () => store.set('options2', opt);
-    // Which game: today's ('now'), or one of the two on trial (rules.js, TRIALS). index.html?game=a opens on A.
-    const asked = /[?&]game=(now|a|b)\b/.exec(location.search); if (asked) opt.game = asked[1];
-    if (opt.game !== 'now' && !S.TRIALS[opt.game]) opt.game = 'now';
-    const trial = () => opt.game !== 'now', hills = () => trial() ? [S.TRIALS[opt.game]] : HILLS, other = () => opt.game === 'a' ? 'b' : 'a';
-    const HOW = { now: 'TAP TO UPPAH! HOLD TO FLY.', a: 'UPPAH OVER THE SNOW HEAPS!\nHOLD ON FOR THE LONG ONES.', b: 'HOLD ON DOWN THE HILL.\nLET GO ON THE WAY UP: UPPAH!' };
+    const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, me: 'ansel' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
+    const saveOpt = () => store.set('options3', opt);
+    // Which game: the six levels ('six'), the first two hills ('now'), or one of the two on trial (rules.js, TRIALS).
+    // index.html?game=a opens on A, ?level=3 on the third level.
+    const asked = /[?&]game=(six|now|a|b)\b/.exec(location.search); if (asked) opt.game = asked[1];
+    if (opt.game !== 'now' && !S.TRIALS[opt.game]) opt.game = 'six';
+    const six = () => opt.game === 'six', trial = () => opt.game === 'a' || opt.game === 'b', hills = () => six() ? S.LEVELS : trial() ? [S.TRIALS[opt.game]] : HILLS, other = () => opt.game === 'a' ? 'b' : 'a';
+    const NAMES_OF = { papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', snowman: 'THE SNOWMAN', ansel: 'ANSEL' };
+    const HOW = { six: 'WHO ARE YOU?', now: 'TAP TO UPPAH! HOLD TO FLY.', a: 'UPPAH OVER THE SNOW HEAPS!\nHOLD ON FOR THE LONG ONES.', b: 'HOLD ON DOWN THE HILL.\nLET GO ON THE WAY UP: UPPAH!' };
 
     // ── canvas: a low-resolution picture scaled by whole device pixels ───────────────────────
     const view = document.getElementById('view'), ctx = view.getContext('2d');
@@ -73,6 +75,8 @@
         powHi:     ['#ffffff', '#fffdf6', '#fff5f2', '#eef0ff'],
         powLo:     ['#b3c4f4', '#b9b7ee', '#9f9be0', '#7486d6'],
         shadow:    ['#6f8ad6', '#6b74c8', '#5358ac', '#2c3a86'],
+        hollow:    ['#6283d8', '#6169c6', '#4a50a8', '#2b3884'],      // the darkest part of a snow heap, under its crest
+        glow:      ['#ffffff', '#fff6e4', '#ffe4d2', '#f2f4ff'],      // the last sun along the top of it
     };
     const NAMES = Object.keys(KEYS), KEY_RGB = {};
     NAMES.forEach(n => { KEY_RGB[n] = KEYS[n].map(hex); });
@@ -104,7 +108,7 @@
         c.pen.putImageData(c.im, 0, 0);
         return c;
     }
-    const lightCurve = c => x => clamp(x / (c.length * 0.97), 0, 1);
+    const lightCurve = (c, span) => x => lerp(span ? span[0] : 0, span ? span[1] : 1, clamp(x / (c.length * 0.97), 0, 1));     // span: a level's own hours
 
     // ── noise ────────────────────────────────────────────────────────────────────────────────
     const TX = 512, TZ = 64, streak = new Uint8Array(TX * TZ), speck = new Uint8Array(TX * TZ);
@@ -139,7 +143,8 @@
     function mood(r) {
         const v = r.air ? r.vx : r.v, wings = G.race.c.play === 'wings';
         r.fast = wings ? r.held && !r.air : v > (r.fast ? 8.8 : 9.8);                  // chin down when he is really moving; in game B, whenever the finger is down
-        const w = { pose: r.fast ? 'heavy' : 'light', speed: v, wag: 0, fall: r.air ? clamp(-r.vy * 4, 16, 30) : 0, ouch: r.puffT > 0.2 };       // scarf and hair trail behind, never under him like a third leg
+        if (r.pack > 0) return { pose: 'stuck', speed: 0, wag: 0, fall: 0, tilt: 0 };
+        const w = { pose: r.fast ? 'heavy' : 'light', hat: r.hat === 'magic' ? 'tophat' : '', speed: v, wag: 0, fall: r.air ? clamp(-r.vy * 4, 16, 30) : 0, ouch: r.puffT > 0.2 };       // scarf and hair trail behind, never under him like a third leg
         if (r.air) { // arms up for the uppah, wide while you hang on, swept back once you let go
             w.pose = wings && r.held ? 'dive' : r.vy > 1.5 || r.airT < 0.2 ? 'uppah' : r.held || wings ? 'soar' : 'dive';
             w.tilt = Math.atan2(r.vy, r.vx) * 57.3 * (r.vy > 0 ? 0.6 : 0.8);
@@ -165,7 +170,7 @@
     }
 
     // ── painted scenery ──────────────────────────────────────────────────────────────────────
-    const pines = new Map(), budget = { n: 0, all: false };   // repaints allowed this frame
+    const pines = new Map(), budget = { n: 0, snow: 0, all: false };   // repaints allowed this frame
     function pine(L, size, kind) { // a layered fir with snow on every tier
         const key = size * 10 + kind, old = pines.get(key);
         if (old && (old.light === L.i || !(budget.all || budget.n-- > 0))) return old;
@@ -216,7 +221,7 @@
         });
     })();
     function paintBackground(L) {
-        const key = L.i + '|' + W + '|' + H;
+        const key = L.i + '|' + W + '|' + H + '|' + !!G.scene.moon;
         if (bg.key !== key) { bg.todo = [paintSky, paintFar, paintNear]; if (!bg.key) budget.all = true; bg.key = key; bg.horizon = Math.round(H * 0.46); }
         while (bg.todo.length && (budget.all || budget.n-- > 0)) bg.todo.shift()(L);
     }
@@ -251,6 +256,11 @@
             for (let y = -r; y <= r; y++) { const hw = Math.sqrt(r * r - y * y) | 0; sx.fillRect(Math.round(sunX) - hw, Math.round(sunY) + y, hw * 2 + 1, 1); }
         }
         sx.globalAlpha = 1;
+        if (G.scene.moon) { // a big low moon, up already
+            const mx = Math.round(W * 0.62), my = Math.round(horizon * 0.36);
+            for (const [r, al, col] of [[24, 0.1, '#fff6d8'], [18, 0.16, '#fff6d8'], [13, 1, '#fff3cf']]) { sx.globalAlpha = al; sx.fillStyle = col; for (let y = -r; y <= r; y++) { const hw = Math.sqrt(r * r - y * y) | 0; sx.fillRect(mx - hw, my + y, hw * 2 + 1, 1); } }
+            sx.fillStyle = '#e6d6b0'; for (const [a, b, w, h] of [[-6, -4, 4, 3], [2, 2, 5, 3], [-3, 6, 3, 2], [5, -6, 2, 2]]) sx.fillRect(mx + a, my + b, w, h);
+        }
         // thin clouds
         const R2 = S.rng(33);
         for (let i = 0; i < 7; i++) {
@@ -314,10 +324,10 @@
     const grade = x => -G.race.T.slope * Math.min(Math.max(x, -20), G.race.c.length + 6);
     function aim(px, py) {
         const shot = G.mode === 'done' ? smooth(G.finishT / 1.8) : 0;      // after the line, ease to a picture of all three
-        // In the trials he slides ahead in the picture when he is quick and drops back when he is slow,
-        // so gaining and losing show at once and don't wait for a rival to go by.
+        // In the trials he slides ahead in the picture when he is quick and drops back when he is slow, so gaining
+        // and losing show at once. In the levels it is the other way, and less: at speed you need to see further.
         const pl = G.race.player, quick = clamp(((pl.air ? pl.vx : pl.v) - 6.8) * (W > H ? 0.032 : 0.02), W > H ? -0.13 : -0.1, 0.13), lag = clamp(G.t - (G.leanT === undefined ? G.t : G.leanT), 0, 0.1); G.leanT = G.t;
-        G.lean = !trial() || calm ? 0 : G.jump || G.lean === undefined ? quick : G.lean + (quick - G.lean) * (1 - Math.exp(-lag * 3.2));
+        const lean = quick * (six() ? -0.5 : 1); G.lean = opt.game === 'now' || calm ? 0 : G.jump || G.lean === undefined ? lean : G.lean + (lean - G.lean) * (1 - Math.exp(-lag * 3.2));
         cam.ax = Math.round(W * lerp((W > H ? 0.27 : 0.24) + G.lean, clamp(0.5 - (G.mid || 0) * cam.S / W, 0.24, 0.68), shot));
         cam.ay = Math.round(H * lerp(W > H ? 0.69 : 0.6, W > H ? 0.56 : 0.54, shot));
         cam.x = Math.round(px * cam.S) / cam.S;             // whole art pixels, so nothing shimmers
@@ -491,36 +501,205 @@
         ctx.globalAlpha = 1;
     }
     // ── game A's snow heaps ──────────────────────────────────────────────────────────────────
-    // Outlined like the riders, because a heap is a thing in the way and not scenery. One lies in each
-    // lane; whoever ploughs through leaves his own trench, and a heap you cleared stays whole.
-    const HUMP = 0.95, EDGE = 0.2;                          // metres: how tall, and how far inside its zone the snow really starts, so near misses go his way
-    function hump(h, x) {
-        const a = h.a + EDGE, b = h.b - EDGE * 0.5, u = (x - a) / (b - a);
-        if (u <= 0 || u >= 1) return 0;
-        const n = h.long ? 4 : 1.5, side = Math.min(u, 1 - u) * (b - a) / 0.75;
-        return HUMP * (side < 1 ? Math.sqrt(side * (2 - side)) : 1) * (0.84 + 0.16 * Math.abs(Math.sin(u * Math.PI * n)));
-    }
-    const dug = (i, x) => { const t = G.trail[LANES[i]], k = cell(x); return (t[k] | t[Math.min(k + 1, t.length - 1)]) & 1; };
-    const lump = (i, x) => { const h = S.heapAt(G.race.c, x); return h && !dug(i, x) ? hump(h, x) : 0; };      // how high the snow stands there in this rider's lane
-    function heaps(i, L, front) { // front: only the snow between us and a rider who is stuck in it
-        const c = G.race.c, r = G.race.riders[i], C = L.css, k = cam.S * cam.c;
-        for (const h of c.heaps) {
-            const z = laneZ(i, h.a, false), x0 = scrX(h.a + EDGE, z), x1 = scrX(h.b - EDGE * 0.5, z);
-            if (x1 < -4 || x0 > W + 4 || front && !(r.x > h.a - 1.6 && r.x < h.b + 0.5 && !r.air && r.sunk >> h.i & 1)) continue;
-            const cols = [];
-            for (let sx = Math.max(-2, x0); sx <= Math.min(W + 1, x1); sx++) {
-                const wx = lerp(h.a + EDGE, h.b - EDGE * 0.5, (sx - x0) / (x1 - x0)), g = S.groundY(c, 'low', wx), n = streak[(sx - x0) * 7 & 511] >> 6;
-                let p = hump(h, wx), foot = 0.95, back = 0.3;
-                if (front) { if (Math.abs(wx - r.x) > 1.7) continue; p = Math.min(p, 0.62 * Math.sqrt(1 - ((wx - r.x) / 1.75) ** 2)); back = -0.35; }
-                else if (dug(i, wx)) p *= 0.14 + n * 0.03;
-                const y1 = scrY(g, z + foot), y0 = Math.min(y1 - 3, scrY(g, z - back) - Math.round(p * k));
-                cols.push([sx, y0, y1, n]);
+    // Each one is a real shape: a small field of heights, blown from the right so that it stands up
+    // like a wave in front of whoever comes, and lit from the sun's side. The light on it is worked
+    // out once and kept as colour numbers, like the scenery. One lies in each lane, no two alike; whoever
+    // ploughs through leaves his own trench, and only the columns he has just touched are worked out again.
+    const DZ = 0.05, NEAR = 1.35, ROWS = 50, MID = Math.round(NEAR / DZ), HUMP = 0.95, LPAD = 58, RPAD = 24, LEAN = 14;     // the grid: a pixel wide, DZ metres deep, from NEAR to far. MID: the row down the middle of the lane
+    const DEPTH = Array.from({ length: ROWS }, (_, j) => NEAR - j * DZ), SHIFT = DEPTH.map(z => Math.round(z * SKEW * PX) + LEAN), UP = PX * cam.c, DOWN = PX * cam.s;      // UP and DOWN: pixels for a metre of height, and for a metre nearer
+    const SUN = [0.5, 0.62, -0.62], FALLS = 0.023, CREST = 8, REACH = 0.55, SINK = 7;     // the light comes from the right, from above and from behind; how fast a shadow comes down, per pixel; how far a crest curls over, in pixels; how far ahead his mittens break the snow; how deep he goes in, in pixels
+    const drifts = new Map(), wild = Float32Array.from({ length: 4096 }, S.rng(4242));
+    const rough = (x, z) => { // smooth noise, 0..1
+        const xi = Math.floor(x), zi = Math.floor(z), a = x - xi, b = z - zi, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), p = (zi & 63) << 6, q = (zi + 1 & 63) << 6, i = xi & 63, j = xi + 1 & 63;
+        return (wild[p + i] * (1 - u) + wild[p + j] * u) * (1 - v) + (wild[q + i] * (1 - u) + wild[q + j] * u) * v;
+    };
+    const TONES = ['hollow', 'wall', 'deep', 'powLo', 'lo', 'mid', 'hi', 'glow'].map(n => NUM[n]), DIM = OWN, DIMMER = OWN + 1, snowy = v => v && v < OWN;      // snow from shade to sun, and two depths of shadow on the ground
+    const LUMPS = [ // lumps that have rolled off: # in the sun, then darker and darker, and _ the shadow beside it
+        ['##', 'p#'], ['.##', 'm##', 'dp.'], ['..##.', '.m###', '_pm##', '__dp.'], ['...##.', '..m###', '.pm###', '_dplm#', '__ddp.'], ['...###.', '..m####', '.pm####', '_plm###', '_dplmm.', '__ddp..'],
+    ], LUMP_TONE = { w: TONES[1], d: TONES[2], p: TONES[3], l: TONES[4], m: TONES[5], '#': TONES[6] };
+    const lump = (i, x) => { const h = S.heapAt(G.race.c, x), d = h && drift(h, i); return d ? Math.max(0, d.now[clamp(LPAD + Math.round((x - h.a) * PX), 0, d.w - 1) * ROWS + MID]) : 0; };      // how high the snow stands there in this rider's lane
+    const sheetOf = (w, h) => { const p = document.createElement('canvas'); p.width = w; p.height = h; p.map = new Uint8Array(w * h); return p; };
+    function drift(h, i) {
+        const c = G.race.c, key = c.id + '|' + h.i + '|' + i, old = drifts.get(key); if (old) return old;
+        const R = S.rng(h.i * 37 + i * 101 + 5), len = h.b - h.a, w = Math.round(len * PX) + LPAD + RPAD, n = w + LEAN * 2, wob = k => (R() - 0.5) * k, field = () => new Float32Array(w * ROWS), line = () => new Float32Array(n);
+        const d = { h, w, seed: R() * 400 | 0, fresh: true, ready: false, past: false, lo: n, hi: -1, whole: field(), cut: field(), now: field(), dark: field(), ground: line(), ridge: line(), way: line(), dug: new Uint8Array(n), bits: [] };
+        const at = d.at = k => h.a + (k - LEAN - LPAD) / PX, g0 = S.groundY(c, 'low', h.a); let hi = 0, lo = 0;
+        for (let k = 0; k < n; k++) { d.ground[k] = -(S.groundY(c, 'low', at(k)) - g0) * UP; hi = Math.min(hi, d.ground[k]); lo = Math.max(lo, d.ground[k]); }
+        d.oy = Math.ceil(-hi + 1.25 * UP + 1.2 * DOWN) + 2; d.high = d.oy + Math.ceil(lo + NEAR * DOWN) + 4;
+        // the crests: where, how high, how far each side reaches, how much it swings round toward us. A short heap
+        // has one. A long one has a tall one and two low, a tall one in the middle, or two and a long tail
+        const kind = (h.i * 2 + i) % 3, c0 = 0.76 + 0.22 * R(), tops = !h.long ? [[c0, 0.9 + 0.2 * R(), c0 + 0.06, 1.88 - c0, 0.06 + 0.3 * R(), 1.25 + 0.8 * R()]]
+            : [[[1, 1.12, 1.02, 1.7, 0.2], [2.7, 0.82, 1.25, 1.45, 0.3], [3.95, 0.68, 1.15, 1.12, 0.15]], [[0.86, 0.84, 0.92, 1.5, 0.26], [2.35, 1.14, 1.4, 1.7, 0.14], [4.05, 0.72, 1.2, 1.03, 0.25]], [[1.1, 1.06, 1.12, 1.6, 0.14], [3.1, 0.92, 1.55, 2, 0.3]]][kind].map(([a, b, ...more]) => [a + wob(0.16), b + wob(0.06), ...more, 1.4 + 0.4 * R()]);
+        for (let a = 0; a < w; a++) for (let j = 0; j < ROWS; j++) {
+            const k = a + SHIFT[j], x = at(k) - h.a, z = DEPTH[j], q = z / (z > 0 ? 0.92 : 0.8); let v = 0;
+            for (const [cx, ch, cl, cr, sw, round] of tops) {
+                const e = x - cx - sw * z, t = e / (e < 0 ? cl : cr), w2 = t * t / (e < 0 ? 2.7 : 1.8) + q * q / 1.8; if (w2 >= 1) continue;
+                const s = q * q < 1 && t > -1 && t < 1 ? (e < 0 ? Math.pow(-t, 2.1) : Math.pow(t, round)) + q * q : 1, o = ch * ((s < 1 ? Math.pow(1 - Math.pow(s, 1.15), e < 0 ? 0.72 - 0.5 * t : 0.72) : 0) * 0.78 + (1 - w2) * (1 - w2) * (e < 0 ? 0.24 - t * 0.12 : 0.24));     // a plump body on a wide, low skirt
+                v += o * o * o * o;       // they grow into one another
             }
-            if (!front) { ctx.fillStyle = INK; for (const [x, a, b] of cols) ctx.fillRect(x - 2, a - 2, 5, b - a + 4); }
-            else { ctx.fillStyle = C.deep; for (const [x, a, b] of cols) ctx.fillRect(x - 1, a - 1, 3, b - a); }
-            ctx.fillStyle = C.lo; for (const [x, a, b] of cols) ctx.fillRect(x, a, 1, b - a);
-            ctx.fillStyle = C.mid; for (const [x, a, b, n] of cols) ctx.fillRect(x, a, 1, Math.round((b - a) * 0.72) - n);
-            ctx.fillStyle = C.hi; for (const [x, a, b, n] of cols) ctx.fillRect(x, a, 1, Math.round((b - a) * 0.45) - n);
+            if (v <= 0) continue; v = Math.sqrt(Math.sqrt(v));
+            for (const [cx, ch, cl] of tops) { const e = (x - cx + cl * 0.42) / 0.42, q2 = (z - 0.5) / 0.3; v -= 0.26 * ch * Math.exp(-e * e - q2 * q2); }      // the wind has scooped it out under each crest
+            v = Math.max(0, v) * (0.92 + 0.16 * rough(x * 2.7 + d.seed, z * 3)) + Math.min(1, Math.max(0, v) * 4) * 0.05 * (rough(x * 1.8 + d.seed, z * 9 + x * 2) - 0.45);
+            d.whole[a * ROWS + j] = Math.max(0, v) * HUMP; if (v * HUMP > d.ridge[k]) d.ridge[k] = v * HUMP;
+        }
+        for (let q = 0; q < 4; q++) bit(d, d.whole, -0.45 + R() * 0.75, 0.3 + R() * 0.85, q ? R() * 2 | 0 : 2, false);      // crumbs at its foot
+        d.pic = sheetOf(w, d.high); d.raw = new Uint8Array(w * d.high);
+        drifts.set(key, d);
+        return d;
+    }
+    function bit(d, f, x, z, n, cut) { // one lump, x metres along and z deep, set down on f. cut: it is only there once he has been through
+        const a = LPAD + Math.round((x - z * SKEW) * PX), j = clamp(Math.round((NEAR - z) / DZ), 0, ROWS - 1), k = a + SHIFT[j];
+        if (a > 3 && a < d.w - 4) d.bits.push({ a, k, n, cut, y: Math.round(d.ground[k] - Math.max(0, f[a * ROWS + j]) * UP + z * DOWN) + d.oy });
+    }
+    // The same drift ploughed: a smooth floor, pressed just under the ground, a low bank along each side, and round lumps on both.
+    function trench(d) {
+        const { h, w, at, seed, ridge } = d, R = S.rng(seed * 7 + 1), n = ridge.length, len = h.b - h.a; d.ready = true;
+        let k0 = 0, k1 = n - 1; while (ridge[k0] < 0.06) k0++; while (ridge[k1] < 0.06) k1--;
+        const heap = tall => { const out = []; for (let x = -0.1 + R() * 0.3; x < len + 0.2; x += 0.34 + R() * 0.4) out.push([x, tall * (0.25 + 0.75 * R()), 0.5 + R() * 0.35]); return at => out.reduce((v, [x, h, r]) => { const u = 1 - (at - x) * (at - x) / r / r; return u > 0 ? Math.max(v, h * u * u) : v; }, 0); }, banks = [heap(0.2), heap(0.34)];      // clods thrown up side by side, high and low
+        for (let a = 0; a < w; a++) for (let j = 0; j < ROWS; j++) {
+            const k = a + SHIFT[j], x = at(k) - h.a, z = DEPTH[j], far = z < 0, ends = smooth(clamp((k - k0) / 16, 0, 1)) * smooth(clamp((k1 - k) / 20, 0, 1)), side = far ? -z : z, room = 0.3 + 0.1 * rough(x * 1.7 + 9, far ? 3 : 8); if (ends <= 0) continue;
+            if (side < room) { d.cut[a * ROWS + j] = -0.03; continue; }
+            const u = (side - room) / (far ? 0.68 : 0.62);
+            if (u < 1) d.cut[a * ROWS + j] = ends * (0.035 + banks[far ? 1 : 0](x + 0.12 * (rough(x * 2 + seed, z * 4) - 0.5))) * smooth(Math.min(1, u / 0.45)) * (u < 0.45 ? 1 : 1 - smooth((u - 0.45) / 0.55));
+        }
+        for (const side of [-1, 1]) for (let x = 0.12 + R() * 0.2; x < len - 0.05; x += 0.3 + R() * 0.34) bit(d, d.cut, x, side < 0 ? R() < 0.55 ? -0.34 : -0.76 : 0.44 + R() * 0.5, [1, 2, 3, 3, 2, 4, 1][R() * 7 | 0], true);      // at the edge of the floor or up on the bank
+    }
+    // Light on the shape, columns a0 to a1. Near to far, so that what stands in front hides what is behind.
+    // dark: how high the shadow reaches over each spot. Below the ground is the floor of a trench.
+    function light(d, f, dark, out, a0, a1, rows) {
+        const { w, high, ground, oy, seed } = d, [lx, ly, lz] = SUN;
+        for (let a = a0; a < a1; a++) {
+            for (let y = 0, p = a; y < high; y++, p += w) out[p] = 0;
+            let ymin = -1, pv = -1, ph = 0;
+            const l = Math.max(0, a - 2), r = Math.min(w - 1, a + 2), L = l * ROWS, M = a * ROWS, N = r * ROWS, T = Math.min(w - 1, a + 7) * ROWS;
+            for (let j = 0; j < rows; j++) {
+                const H = f[M + j], y = Math.round(ground[a + SHIFT[j]] - H * UP + DEPTH[j] * DOWN) + oy;
+                if (ymin < 0) ymin = y + 1;
+                if (y >= ymin) { pv = -1; ph = H; continue; }
+                const s = clamp((dark[M + j] - H) / 0.1, 0, 1);
+                if (H < 0.006) { // bare ground: only the shadow lies here
+                    for (let q = y; q < ymin; q++) { const b = BAYER[(q & 3) * 4 + (a & 3)] / 16, v = s * 1.1 - b * 0.55; if (H < -0.02) out[q * w + a] = TONES[j > MID + 1 + b * 2 ? 2 : 3]; else if (v > 0.1) out[q * w + a] = v > 0.42 ? DIM : DIMMER; }
+                    ymin = y; pv = -1; ph = H; continue;
+                }
+                const hx = (f[N + j] - f[L + j]) * PX / (r - l), dn = j ? f[M + j - 1] : H, up = j < rows - 1 ? f[M + j + 1] : H, hz = (dn - up) / (2 * DZ) - SKEW * hx, n = 1 / Math.sqrt(1 + hx * hx + hz * hz);
+                const dot = (ly - hx * lx - hz * lz) * n, under = clamp(f[T + j] - H - 0.05, 0, 0.45), v = 0.03 + 0.2 * n + (dot > 0 ? dot * 1.2 * (1 - 0.8 * s) : dot * 0.16) + Math.min(H, 0.9) * 0.1 - under * 0.5, from = pv < 0 ? v : pv, span = ymin - y;     // under: the crest towers over it, so it is darker still
+                for (let q = ymin - 1; q >= y; q--) {
+                    const st = streak[((q * 5 + seed & 63) << 9) + (a * 2 + seed & 511)] / 255, b = BAYER[(q & 3) * 4 + (a & 3)] / 16;
+                    const f1 = (ymin - q) / span; if (ph + (H - ph) * f1 < 0.06 * (0.6 * st + 0.4 * b)) { const g = s * 1.1 - b * 0.55; if (g > 0.1) out[q * w + a] = g > 0.42 ? DIM : DIMMER; continue; }
+                    const t = (from + (v - from) * f1) * 5.9 - 0.5 + (b - 0.47) * 0.6 + (st - 0.5) * 0.7;
+                    out[q * w + a] = TONES[t < -0.5 ? 0 : t > 5.7 ? 7 : t > 4.5 ? 6 : Math.round(t) + 1];
+                }
+                ymin = y; pv = v; ph = H;
+            }
+        }
+    }
+    function tidy(map, w, high, a0, a1) { // no loose specks: every bit of snow or shadow touches another of its kind
+        const kind = v => v ? v < OWN ? 1 : 2 : 0;
+        for (let y = 1; y < high - 1; y++) for (let p = y * w + Math.max(1, a0), e = y * w + Math.min(w - 1, a1); p < e; p++) { const k = kind(map[p]); if (k && kind(map[p - 1]) !== k && kind(map[p + 1]) !== k && kind(map[p - w]) !== k && kind(map[p + w]) !== k) map[p] = map[p - 1]; }
+    }
+    function stamp(map, w, b, a0, a1) {
+        const rows = LUMPS[b.n], x = b.a - (rows[0].length >> 1), y = b.y - rows.length + 2;
+        rows.forEach((row, q) => { for (let e = 0; e < row.length; e++) { const a = x + e, p = (y + q) * w + a; if (row[e] === '.' || a < a0 || a >= a1) continue; if (row[e] !== '_') map[p] = LUMP_TONE[row[e]]; else if (!map[p]) map[p] = DIM; } });
+    }
+    function refresh(d, a0, a1) { // the shape as it is now, its shadows, its light; then the crest curls over
+        const { w, high, whole, cut, now, dark, way, raw, ground, oy } = d, map = d.pic.map, tall = HUMP * UP;
+        for (let a = a0; a < a1; a++) for (let j = 0, o = a * ROWS; j < ROWS; j++, o++) { // whole and ploughed meet in a broken edge, not a slice
+            const s = way[a + SHIFT[j]] / PX, t = s > 0.8 ? 1 : s < -0.8 ? 0 : smooth(clamp((s + (rough(a * 0.09, j * 0.13) - 0.5) * 0.7 + 0.25) / 0.5, 0, 1));
+            now[o] = t ? whole[o] + (cut[o] - whole[o]) * t : whole[o];
+        }
+        for (let a = a1 - 1; a >= a0; a--) for (let j = 0, o = a * ROWS, q = Math.min(w - 1, a + 1) * ROWS; j < ROWS; j++) { // a shadow is handed on from the column next to it, on the sun's side
+            const e = Math.min(ROWS - 1, j + 1), s = a === w - 1 ? 0 : 0.4 * Math.max(now[q + j], dark[q + j]) + 0.6 * Math.max(now[q + e], dark[q + e]) - FALLS;
+            dark[o + j] = s > 0 ? s : 0;
+        }
+        light(d, now, dark, raw, a0, a1, ROWS);
+        const b0 = Math.max(0, a0 - CREST - 4), foot = a => Math.round(ground[a + LEAN]) + oy;
+        for (let a = b0; a < a1; a++) { // a little further at the end that meets you: a lip
+            const c = CREST * smooth(clamp(0.5 - way[a + LEAN + 4] / 24, 0, 1)), lip = c * 0.5 * (1 - smooth(clamp((a - LPAD - 12) / 18, 0, 1)));      // none where he has been through
+            for (let y = 0, p = a, f = foot(a); y < high; y++, p += w) { const t = (f - y) / tall, k = t > 0 ? Math.round(c * smooth(clamp((t - 0.34) / 0.44, 0, 1)) * (1 - 0.4 * smooth(clamp((t - 0.8) / 0.25, 0, 1))) + lip * smooth(clamp((t - 0.62) / 0.2, 0, 1))) : 0; map[p] = a + k < w ? raw[p + k] : 0; }
+        }
+        tidy(map, w, high, b0, a1);
+        // a thin blue line down the shaded side, and a broken, paler one behind the crest, to part white from white
+        for (let a = Math.max(1, b0); a < a1 - 1; a++) {
+            const f = foot(a); let top = 1; while (top < f && !snowy(map[top * w + a])) top++;
+            for (let y = top; y < f - 5; y++) { const p = y * w + a; if (snowy(map[p]) && !snowy(map[p - 1]) && !snowy(map[p + w - 1])) map[p] = NUM.wall; }
+            const t = (f - top) / tall, p = (top - 1) * w + a; if (t > 0.14 && !snowy(map[p + 1]) && speck[a * 3 + d.seed & 511 | (a >> 2 & 63) << 9] > (t > 0.34 ? 50 : 130)) map[p] = t > 0.42 ? NUM.powLo : NUM.lo;
+        }
+        for (const b of d.bits) if (b.cut ? way[b.k] > 8 : way[b.k] < -4) stamp(map, w, b, b0, a1);
+        return b0;
+    }
+    function colour(c, map, L, a0, a1) { // tint(), for some of the columns
+        const w = c.width, h = c.height;
+        if (!c.pen) { c.pen = c.getContext('2d'); c.im = c.pen.createImageData(w, h); c.out = new Uint32Array(c.im.data.buffer); }
+        if (c.lit !== L.i) { const s = pack(L.rgb.shadow) & 0xffffff; c.lit = L.i; c.lut = new Uint32Array(OWN + 4); NAMES.forEach((n, i) => { c.lut[i + 1] = L.px[n]; }); c.lut[DIM] = (180 << 24 | s) >>> 0; c.lut[DIMMER] = (105 << 24 | s) >>> 0; a0 = 0; a1 = w; }
+        const o = c.out, lut = c.lut;
+        for (let y = 0; y < h; y++) for (let p = y * w + a0, e = y * w + a1; p < e; p++) o[p] = lut[map[p]];
+        c.pen.putImageData(c.im, 0, 0, a0, 0, a1 - a0, h);
+    }
+    function keep(d, i, L) { // bring a drift up to date: who has been through it, and the hour
+        const r = G.race.riders[i], h = d.h, n = d.dug.length, first = d.fresh, t = G.trail[LANES[i]];
+        if (first) { d.dug.fill(0); d.past = false; d.lo = n; d.hi = -1; }
+        if (!d.past && r.sunk >> h.i & 1) { // only where he ploughed: a heap he cleared stays whole
+            for (let k = 0; k < n; k++) if (!d.dug[k]) { const x = d.at(k), c = cell(x); if ((t[c] | t[c + 1]) & 1 || r.deep && x > r.x && x < r.x + REACH) { d.dug[k] = 1; d.lo = Math.min(d.lo, k); d.hi = k; } }
+            d.past = r.x > h.b + 3;
+        }
+        const work = d.hi >= 0;
+        if (!d.ready && (work || !first && budget.snow-- > 0)) trench(d);     // made ready while nothing else is
+        if (first || work && (G.race.tick % 3 === i || !r.deep)) { // the three take turns
+            const way = d.way; let run = 99;       // how far each column is from the end of the ploughed part, in pixels, + inside it
+            for (let k = 0; k < n; k++) { run = k && d.dug[k] === d.dug[k - 1] ? run + 1 : k ? 1 : 99; way[k] = run; }
+            for (let k = n - 1, back = 99; k >= 0; k--) { back = k < n - 1 && d.dug[k] === d.dug[k + 1] ? back + 1 : k < n - 1 ? 1 : 99; way[k] = Math.min(way[k], back) * (d.dug[k] ? 1 : -1); }
+            const a1 = first ? d.w : Math.min(d.w, d.hi - LEAN + 32), a0 = first ? 0 : Math.max(0, d.lo - LEAN - 58), b0 = refresh(d, a0, a1);
+            d.fresh = false; d.lo = n; d.hi = -1; colour(d.pic, d.pic.map, L, b0, a1);
+        } else if (d.pic.lit !== L.i && (budget.all || budget.snow-- > 0)) colour(d.pic, d.pic.map, L, 0, d.w);
+    }
+    function heaps(i, L) {
+        const c = G.race.c;
+        for (const h of c.heaps) {
+            const z = laneZ(i, h.a, false), x = scrX(h.a, z) - LPAD, y = scrY(S.groundY(c, 'low', h.a), z);
+            if (x > W + 500 || x < -LPAD - RPAD - 160) continue;
+            const seen = x < W && x + (h.b - h.a) * PX + LPAD + RPAD > 0;
+            if (!seen && (drifts.has(c.id + '|' + h.i + '|' + i) || budget.snow-- <= 0)) continue;     // the next ones are made ready before they come into the picture
+            const d = drift(h, i); keep(d, i, L);
+            if (seen) { ctx.drawImage(d.pic, x, y - d.oy); if (!calm) glints(d, x, y - d.oy); }
+        }
+    }
+    function glints(d, x, y) { // now and then the crust catches the light, just under the crest
+        for (let k = 0; k < (d.h.long ? 4 : 2); k++) {
+            const u = G.t * 0.55 + k * 0.37 + d.seed * 0.13, t = u % 1; if (t > 0.2) continue;
+            const a = LPAD + Math.round((0.3 + ((Math.floor(u) * 0.618 + k * 0.29) % 1) * (d.h.b - d.h.a - 0.9)) * PX), map = d.pic.map; if (d.dug[a + LEAN]) continue;
+            let p = a; while (p < map.length && map[p] !== NUM.hi) p += d.w; if (p >= map.length) continue;
+            const b = y + (p / d.w | 0) + 2 + k % 2, n = t > 0.05 && t < 0.15 ? 2 : 1; rect(x + a - n, b, n * 2 + 1, 1, '#fff'); rect(x + a, b - n, 1, n * 2 + 1, '#fff');
+        }
+    }
+    // What he pushes up in front of himself while he is stuck: a long, low, crumbly mound from his boots
+    // to past his mittens. Drawn once, three times over so that it tumbles; WAIST is where his middle is.
+    const WAVE = 136, WAIST = 60, FOOT = 38; let waves = null;
+    const MOUND = [[-2, 0], [-1.35, 0.3], [-0.4, 0.46], [0.4, 0.46], [1.15, 0.56], [1.6, 0.4], [2.45, 0]];
+    function makeWaves() {
+        waves = [0, 1, 2].map(turn => {
+            const d = { w: WAVE, high: FOOT + 14, oy: FOOT - 7, seed: 60 + turn * 9, ground: new Float32Array(WAVE + LEAN * 2), bits: [] }, f = new Float32Array(WAVE * ROWS), dark = new Float32Array(WAVE * ROWS), R = S.rng(31), rows = 26;
+            const along = x => { let k = 0; while (k < MOUND.length - 2 && x > MOUND[k + 1][0]) k++; const [p, a] = MOUND[k], [q, b] = MOUND[k + 1]; return lerp(a, b, smooth(clamp((x - p) / (q - p), 0, 1))); };
+            for (let a = 0; a < WAVE; a++) for (let j = 0; j < rows; j++) {
+                const x = (a + SHIFT[j] - LEAN - WAIST) / PX, z = DEPTH[j], c = 0.36 + 0.14 * rough(x * 1.8, 7), v = z > c ? 1 - Math.pow((z - c) / (NEAR - 0.05 - c), 1.25) : 1 - Math.pow((c - z) / 0.36, 2);
+                const H = v > 0 ? along(x) * v * (0.7 + 0.5 * rough(x * 2.3 + turn * 0.35, z * 2.6)) : 0; f[a * ROWS + j] = H; if (H > 0.02) dark[a * ROWS + j] = H + 0.03 + 0.05 * smooth(clamp(x, 0, 1));      // half in the shade of the snow still ahead of him
+            }
+            d.pic = sheetOf(WAVE, d.high); const map = d.pic.map; light(d, f, dark, map, 0, WAVE, rows); tidy(map, WAVE, d.high, 0, WAVE);
+            const top = a => { let y = 0; while (y < d.high - 1 && !map[y * WAVE + a]) y++; return y; };
+            for (let a = 10; a < WAVE - 12; a += 5 + R() * 5 | 0) { const n = R() * 3 | 0; stamp(map, WAVE, { a: a + (turn * 2 + a) % 3 - 1, y: top(a) + 1 + (turn + a) % 2, n }, 0, WAVE); }      // the broken rim
+            for (const [a, up, n] of [[86, 1, 3], [93, 3, 4], [99, 0, 2], [104, 3, 3], [111, 1, 2], [118, 1, 1], [70, -9, 2], [40, -7, 1], [100, -9, 3], [52, -11, 1]]) stamp(map, WAVE, { a: a + (turn + n) % 3 - 1, y: top(a) - up + (turn * a) % 2, n }, 0, WAVE);      // and what tumbles off it before his mittens
+            d.crest = Uint8Array.from({ length: WAVE }, (_, a) => Math.max(1, FOOT - top(a)));
+            return d;
+        });
+    }
+    function pushed(r, s, L) {
+        const c = G.race.c, h = c.heaps.find(o => s.px > o.a - 1 && s.px < o.b + 2); if (!h) return;
+        if (!waves) makeWaves();
+        const d = waves[calm ? 0 : Math.floor(G.t * 8) % 3], chin = s.y + s.fr.fy + 11;
+        if (d.pic.lit !== L.i) colour(d.pic, d.pic.map, L, 0, WAVE);
+        for (let a = 0; a < WAVE; a += 4) { // in strips, so it lies along the slope, sinks away where the heap ends, and never comes over his chin
+            const q = a + 2 - WAIST, x = s.px + q / PX, y = riderY(S.groundY(c, 'low', x), s.z) + 7;
+            const f = Math.min(r.sag / SINK * smooth(clamp(Math.min((x - h.a + 0.9) / 0.9, (h.b + 1.6 - x) / 1.4), 0, 1)), (y - chin + Math.max(0, Math.abs(q - s.fr.fx) - 17) * 0.8) / Math.max(d.crest[a], d.crest[a + 3])); if (f < 0.06) continue;
+            const up = Math.round(FOOT * f); ctx.drawImage(d.pic, a, 0, 4, d.high, s.x - WAIST + a, y - up, 4, up + Math.round((d.high - FOOT) * f));
         }
     }
     const bankTop = x => x < 0 ? grade(x) + G.race.c.low[0] * 0.72 : bankH(S.groundY(G.race.c, 'low', x), grade(x));
@@ -533,9 +712,50 @@
             ctx.globalAlpha = dark * 0.3; rect(gx + w * a - 2, gy - h + h * b - 2, c2 + 4, 8, '#ffb347');
             ctx.globalAlpha = Math.min(1, dark * 1.6); rect(gx + w * a, gy - h + h * b, c2, 4, '#ffdf7a');
         }
-        ctx.globalAlpha = 0.6;
-        for (let i = 0; i < 6; i++) { const t = (G.t * 0.35 + i / 6 + seed) % 1; rect(gx + w * 0.5 + Math.sin(t * 5 + seed) * 3 + t * 7, gy - h - t * 26, 3 + t * 5, 3 + t * 4, L.css.bankHi); }
+        for (let i = 0; i < 7; i++) { const t = (G.t * 0.3 + i / 7 + seed) % 1; ctx.globalAlpha = 0.85 - 0.6 * t; clump(clumps(L, ''), 2 + t * 3.4 | 0, i % 3, t > 0.75 ? 1 : 0, gx + w * 0.5 + 2 + Math.sin(t * 5 + seed) * 3 + t * 7 | 0, gy - h + 1 - t * 28 | 0); }      // smoke from the chimney
         ctx.globalAlpha = 1;
+    }
+
+    // ── a level's own weather and lights ─────────────────────────────────────────────────────
+    function snowfall(px) { // looks only, and thin enough to see every heap through
+        const n = calm ? 40 : Math.round(G.scene.snow * W * 0.32), wind = G.scene.wind || 0.3; ctx.fillStyle = '#fff';
+        for (let k = 0; k < n; k++) {
+            const a = (k * 0.618034) % 1, b = (k * 0.754878) % 1, near = k % 3, v = 26 + near * -6 + 30 * a;
+            const x = (((a * W * 1.3 - (px + G.lap) * (10 + (2 - near) * 7) - G.t * wind * 60 + Math.sin(G.t * 1.3 + k) * 5) % (W + 8)) + W + 8) % (W + 8) - 4, y = (b * H + G.t * v * 1.6) % (H + 6) - 3;
+            const X = x | 0, Y = y | 0; ctx.globalAlpha = 0.5 + 0.4 * b;
+            if (near === 2) ctx.fillRect(X, Y, 1, 1);
+            else if (near === 1) { ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 1); ctx.fillRect(X, Y + 1, 1, 1); }      // round, not square: a little plus,
+            else { ctx.fillRect(X - 1, Y, 4, 2); ctx.fillRect(X, Y - 1, 2, 1); ctx.fillRect(X, Y + 2, 2, 1); }      // and a disc with its corners off
+        }
+        ctx.globalAlpha = 1;
+    }
+    function aurora() { // northern lights: slow curtains, green below and violet above
+        const y0 = bg.horizon * 0.2;
+        for (const [k, hue, al] of [[0, '#7dffc8', 0.2], [1, '#58e0ff', 0.14], [2, '#c79bff', 0.13]]) for (let x = 0; x < W; x += 3) {
+            const t = calm ? 0 : G.t * 0.25, w = Math.sin(x * 0.011 + k * 2 + t) + Math.sin(x * 0.027 - t * 1.4 + k), h = bg.horizon * (0.24 + 0.1 * Math.sin(x * 0.06 + k * 3 + t * 2)), y = y0 + w * 11 + k * 9;
+            ctx.fillStyle = hue; ctx.globalAlpha = al * (0.55 + 0.45 * Math.sin(x * 0.045 + k + t * 1.7)); ctx.fillRect(x, y | 0, 3, h | 0); ctx.globalAlpha *= 0.6; ctx.fillRect(x, (y + h) | 0, 3, 5);
+        }
+        ctx.globalAlpha = 1;
+    }
+    const BULBS = ['#ff5a4e', '#ffd84a', '#56d364', '#4fb7ff', '#ff8ad8'];
+    function lamp(o, L) { // a lamp post, and coloured bulbs on a string to the next
+        const x = scrX(o.x, o.z), y = scrY(bankTop(o.x) + 0.4, o.z), top = y - 58, dark = clamp((L.u - 0.3) / 0.5, 0, 1);
+        if (!o.last) {
+            const x2 = scrX(o.x + 13, o.z), y2 = scrY(bankTop(o.x + 13) + 0.4, o.z) - 58, n = 16;
+            for (let k = 1; k < n; k++) {
+                const t = k / n, bx = Math.round(lerp(x, x2, t)), by = Math.round(lerp(top, y2, t) + Math.sin(Math.PI * t) * 16), on = (k + Math.floor(G.t * 2)) % 3 > 0;
+                rect(bx - 12, by - 1, 24, 1, INK);
+                if (on && dark > 0.2) { ctx.globalAlpha = 0.3 * dark; rect(bx - 3, by - 1, 8, 8, BULBS[k % 5]); ctx.globalAlpha = 1; }
+                rect(bx - 1, by, 4, 5, INK); rect(bx, by + 1, 2, 3, BULBS[k % 5]);
+            }
+        }
+        rect(x - 2, top, 5, y - top + 2, INK); rect(x - 1, top, 3, y - top + 1, '#3d4a86');
+        if (dark > 0) for (const [r, al] of [[20, 0.1], [13, 0.18], [8, 0.3]]) { ctx.globalAlpha = al * dark; ctx.fillStyle = '#ffd27a'; for (let q = -r; q <= r; q++) { const hw = Math.sqrt(r * r - q * q) | 0; ctx.fillRect(x - hw, top - 5 + q, hw * 2 + 1, 1); } }
+        ctx.globalAlpha = 1; rect(x - 5, top - 11, 11, 13, INK); rect(x - 4, top - 10, 9, 11, dark > 0.15 ? '#ffe9a6' : '#e8d9b4'); rect(x - 6, top - 13, 13, 3, INK); rect(x - 5, top - 14, 11, 2, L.css.hi);
+    }
+    function fan(o) { // one of the family who isn't racing today
+        const p = rig.show(o.fan, Math.floor(G.t * 3 + o.beat * 9) % 2 ? ['cheer1', 'wave2'] : ['cheer2', 'wave1', 'cheer1']); if (!p) return;
+        ctx.drawImage(p.c, scrX(o.x, o.z) - p.ox, scrY(bankTop(o.x) + 0.35, o.z) - p.oy - (Math.sin(G.t * 9 + o.beat * 20) > 0.2 ? 3 : 0));
     }
 
     // ── snow in the air ──────────────────────────────────────────────────────────────────────
@@ -545,7 +765,7 @@
         for (let i = 0; i < n && puffs.length < 220; i++) {
             const a = RP();
             puffs.push({ x: x + (RP() - 0.5) * (o.w || 0.5), y: y + RP() * 0.15, z: z + (RP() - 0.5) * 0.5, vx: (o.vx || 0) + (RP() - 0.5) * (o.sp || 1.5),
-                vy: (o.vy || 1) * (0.4 + a), r: (o.r || 2) * (0.6 + a), t: 0, life: (o.life || 0.5) * (0.6 + RP() * 0.7), star: o.star });
+                vy: (o.vy || 1) * (0.4 + a), r: (o.r || 2) * (0.6 + a), kind: puffs.length % 3, col: o.col, t: 0, life: (o.life || 0.5) * (0.6 + RP() * 0.7), star: o.star });
         }
     }
     function stepPuffs(dt) {
@@ -555,20 +775,68 @@
             p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= p.star === 'wind' ? 0 : (p.star ? 2 : 5) * dt;
         }
     }
-    function drawPuffs(L, z0, z1) { // the snow thrown up in one lane, so it never lands on a nearer face
+    function drawPuffs(L, over, z0, z1) { // the snow thrown up in one lane, so it never lands on a nearer face
+        let snow = null;
         for (const p of puffs) {
-            if (p.z <= z0 || p.z > z1) continue;
-            const k = 1 - p.t / p.life, r = Math.max(1, Math.round(p.r * (0.5 + 0.5 * k))), x = scrX(p.x, p.z), y = scrY(p.y, p.z);
-            if (p.star === 'wind') { ctx.globalAlpha = 0.75 * k; rect(x, y, 14 * p.r, 1, '#fff'); ctx.globalAlpha = 1; continue; }
+            if (p.over !== over || p.z <= z0 || p.z > z1) continue;
+            const k = 1 - p.t / p.life, x = scrX(p.x, p.z), y = scrY(p.y, p.z);
+            if (p.star === 'wind') { ctx.globalAlpha = 0.75 * k; rect(x, y, 14 * p.r, 1, p.col || '#fff'); ctx.globalAlpha = 1; continue; }
             if (p.star) {
                 const a = k > 0.45 ? 3 : 2;
                 rect(x - a - 1, y - 1, a * 2 + 3, 3, INK); rect(x - 1, y - a - 1, 3, a * 2 + 3, INK);
                 rect(x - a, y, a * 2 + 1, 1, '#ffe100'); rect(x, y - a, 1, a * 2 + 1, '#ffe100'); rect(x, y, 1, 1, '#fff');
                 continue;
             }
-            if (r > 1) { rect(x - r, y - r + 1, r * 2 + 1, r * 2 - 1, L.css.deep); rect(x - r + 1, y - r, r * 2 - 1, r * 2 + 1, L.css.deep); }
-            rect(x - r + 1, y - r + 1, Math.max(1, r * 2 - 1), Math.max(1, r * 2 - 1), L.css.hi);
+            const n = Math.min(6, Math.round(p.r * (0.62 + 0.38 * k))), wear = k > 0.62 ? 0 : k > 0.4 ? 1 : k > 0.2 ? 2 : 3, pic = p.col ? clumps(L, p.col) : (snow = snow || clumps(L, ''));
+            clump(pic, n, p.kind, wear, x, y);
         }
+    }
+    const clump = (pic, n, kind, wear, x, y) => ctx.drawImage(pic, (kind + wear * 3) * CLUMP, n * CLUMP, CLUMP, CLUMP, x - 8, y - 8, CLUMP, CLUMP);
+    // The clumps themselves, drawn once: seven sizes, three of each, and four ages, from packed to a
+    // few loose grains. Each is a handful of little balls lit from the right, with no line round it.
+    const CLUMP = 17, clumpSheets = new Map();
+    function clumps(L, col) {
+        let c = clumpSheets.get(col);
+        if (c && c.lit === L.i) return c;
+        const mix = (a, b, f) => pack(a.map((v, j) => Math.round(lerp(v, b[j], f)))), tone = col && hex(col), own = col ? [pack(tone), mix(tone, L.rgb.lo, 0.6), mix(tone, L.rgb.deep, 0.75)] : [L.px.hi, L.px.lo, L.px.deep];
+        if (!c) {
+            c = document.createElement('canvas'); c.width = CLUMP * 12; c.height = CLUMP * 7; const o = c.map = new Uint8Array(c.width * c.height), R = S.rng(77);
+            for (let n = 0; n < 7; n++) for (let kind = 0; kind < 3; kind++) {
+                const balls = [[0, 0, n * 0.78 + 0.35]], fine = Array.from({ length: CLUMP * CLUMP }, () => R()), turn = R() * 6.3;
+                if (n > 1) for (let q = 0; q < 3; q++) { const a = turn + q * 2.1 + R() * 0.7; balls.push([Math.cos(a) * n * 0.55, Math.sin(a) * n * 0.45, n * (0.38 + R() * 0.2)]); }
+                for (let wear = 0; wear < 4; wear++) for (let y = 0; y < CLUMP; y++) for (let x = 0; x < CLUMP; x++) {
+                    const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy), f = fine[y * CLUMP + x]; let top = 0, lit = 0;
+                    for (const [bx, by, br] of balls) { const u = dx - bx, v = dy - by, q = br * br - u * u - v * v; if (q > 0 && Math.sqrt(q) + br * 0.4 > top) { top = Math.sqrt(q) + br * 0.4; lit = (u * 0.55 - v * 0.8) / br; } }
+                    let v = 0;
+                    if (n < 2) { const plus = Math.abs(dx) + Math.abs(dy); v = plus === 0 ? 1 : n && !wear && plus === 1 && (kind < 2 || dx > 0 || dy > 0) ? (dx > 0 || dy < 0 ? 1 : 2) : 0; }
+                    else if (top && wear < 3 && f > wear * 0.2 * (0.5 + d / n)) v = lit > -0.12 ? 1 : lit > -0.62 ? 2 : 3;
+                    if (n > 1 && wear > 1 && !v && d < n * 1.5 + 1 && f > (wear === 2 ? 0.95 : 0.88)) v = f > 0.965 ? 2 : 1;
+                    if (v) o[(n * CLUMP + y) * c.width + (kind + wear * 3) * CLUMP + x] = OWN + v - 1;
+                }
+            }
+            clumpSheets.set(col, c);
+        }
+        tint(c, c.map, L, own); c.lit = L.i;
+        return c;
+    }
+    // A faceful: lumps left on the hat, the cheek and the end of the nose, and a dusting between them.
+    // The eyes stay clear. It drops off again bit by bit.
+    const FACE = [
+        [[-11, -18, ['...111..', '.111111.', '111111112', '211111112', '.2221122.', '...3223..']], [5, 1, ['..11.', '.1111', '11112', '.2232']], [-10, 1, ['.11..', '1111.', '11111', '21112', '.323.']], [0, -12, ['.11.11.', '1111112', '.233.2.']], [-4, 6, ['.11.11.', '2111112', '.32.23.']]],
+        [[-7, -17, ['...111..', '.1111111', '111111112', '.22111112', '...22112.', '....323..']], [5, 2, ['.11..', '11111', '21112', '.323.']], [-11, 0, ['..11.', '.1111', '111112', '211112', '.3233.']], [-14, -11, ['.111.', '11112', '.2323']], [-3, 7, ['.111.', '21112', '.323.']]],
+    ], DUST = [[-9, -11], [3, -11], [8, -8], [-13, -2], [-10, 1], [-5, 4], [-7, 8], [2, 6], [9, 1], [4, 9], [-15, 7], [-1, -17], [-4, -10], [10, 6], [1, 3]];
+    const facefuls = new Map(), HALF = 24;
+    function faceful(L, i, left, turn) { // left: 2 all of it, 1 some, 0 only the dusting. turn: how far his head is tipped, in degrees
+        const key = turn * 10 + (i & 1) * 3 + left; let c = facefuls.get(key);
+        if (!c) {
+            c = document.createElement('canvas'); c.width = c.height = HALF * 2; facefuls.set(key, c);
+            const o = c.map = new Uint8Array(HALF * HALF * 4), cs = Math.cos(turn * Math.PI / 180), sn = Math.sin(turn * Math.PI / 180), at = (x, y) => [Math.round(x * cs + y * sn), Math.round(y * cs - x * sn)];
+            const dot = (x, y, v) => { const u = x * cs - y * sn, w = x * sn + y * cs; if (u > -5 && u < 14 && w > -6 && w < 1) return; const q = (y + HALF) * HALF * 2 + x + HALF; if (v < 2 || !o[q]) o[q] = OWN + v - 1; };      // never over the eyes
+            FACE[i & 1].forEach(([x, y, rows], n) => { if (left < 2 && (left === 0 || n % 2)) return; const w = rows[0].length >> 1, h = rows.length >> 1, [cx, cy] = at(x + w, y + h); rows.forEach((row, b) => { for (let a = 0; a < row.length; a++) if (row[a] !== '.') dot(cx - w + a, cy - h + b, +row[a]); }); });
+            DUST.forEach(([x, y], n) => { if (n % 3 === i) return; const [a, b] = at(x, y); dot(a, b, 1); if (n % 4 === 0) dot(a - 1, b, 2); });
+        }
+        if (c.lit !== L.i) { tint(c, c.map, L, [L.px.hi, L.px.lo, L.px.deep]); c.lit = L.i; }
+        return c;
     }
 
     // ── sound: a few synthesized noises, nothing the game depends on ─────────────────────────
@@ -623,28 +891,49 @@
     }
     const jingle = place => (place === 1 ? [523, 659, 784, 1047, 1319] : place === 2 ? [523, 659, 784, 659] : [440, 523, 440]).forEach((f, i) => note(f, i * 0.1, 0.22, 0.12));
 
+    // ── who races ────────────────────────────────────────────────────────────────────────────
+    // You pick who you are. Anybody but Ansel races Ansel and the snowman. Ansel races the snowman and
+    // one of the others, out of a hat: nobody comes twice until everybody has been.
+    const PEOPLE = ['ansel'].concat(S.FAMILY);
+    const me = () => PEOPLE.includes(opt.me) ? opt.me : 'ansel';
+    function draws() { // whose turn is it?
+        if (me() !== 'ansel') return 'ansel';
+        let bag = store.get('bag', []).filter(id => S.FAMILY.includes(id));
+        if (!bag.length) {
+            bag = S.FAMILY.slice();
+            for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
+            if (G.setup && bag[bag.length - 1] === G.setup.near) bag.reverse();        // a fresh bag doesn't begin with whoever was just here
+        }
+        const id = bag.pop(); store.set('bag', bag);
+        return id;
+    }
+
     // ── the game ─────────────────────────────────────────────────────────────────────────────
     // mode: 'title' (bots race behind the title, Ansel's hand shows the gesture), 'race', 'done'
-    const G = window.SnowRace = { mode: 'title', t: 0, hill: 0, acc: 0, ready: false, pressed: -9, held: false, race: null, L: null, last: null, replaying: null };
-    const tune = () => trial() ? {} : { wait: opt.wait };
+    const G = window.SnowRace = { scene: {}, mode: 'title', t: 0, hill: 0, acc: 0, ready: false, pressed: -9, held: false, race: null, L: null, last: null, replaying: null };
+    const tune = () => opt.game === 'now' ? { wait: opt.wait } : {};
     // for the comparison: how often each trial was raced, and how often AGAIN was picked over the other one
     const tally = what => { if (!trial() || G.test) return; const t = store.get('trials', {}), k = opt.game; t[k] = t[k] || {}; t[k][what] = (t[k][what] || 0) + 1; store.set('trials', t); };
     const AI = { sigma: 0.05 };                         // a good rider: 50 ms of timing error
-    // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise the other one of the family comes.
+    // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise somebody else comes.
     function begin(mode, again, rematch) {
         const was = G.setup, keep = again && was, seed = keep ? was.seed : (Math.random() * 1e9) >>> 0;
-        G.setup = keep ? was : { seed, near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa' };
+        const same = was && was.me === me();
+        G.setup = keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws() } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa' };
+        if (mode === 'race') G.coming = null;
         G.mode = mode; G.replaying = null; G.paused = false;
         G.hill %= hills().length;
-        G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, near: G.setup.near, far: 'snowman', tune: tune() });
+        G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune() });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
         G.pilot = mode === 'title' || opt.drive === 'ai' ? S.makeBot(AI, c, seed + 3) : null;
-        G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null;
-        G.lay = layout(c); G.light = lightCurve(c);
-        G.trail = [0, 1, 2].map(() => new Uint8Array(c.n));
+        G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null; G.gone = {}; G.gap = [];
+        G.scene = hills()[G.hill].scene || {}; G.lay = layout(c); G.light = lightCurve(c, G.scene.light);
+        G.trail = [0, 1, 2].map(() => new Uint8Array(c.n)); drifts.forEach((d, k) => { if (k.startsWith(c.id + '|')) d.fresh = true; else drifts.delete(k); });
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
         G.acc = 0; G.finishT = 0; G.flash = 0; G.slowed = false; puffs.length = 0;     // no countdown: the tap that starts the race is the first uppah
         G.spots = plant(c); G.jump = true;
+        const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
+        if (six() && mode === 'race' && !calm) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
         ui();
     }
     // Trees and cabins, always the same for a hill.
@@ -658,6 +947,9 @@
         for (const [x, s] of [[24, 0.1], [92, 0.5], [148, 0.8]]) out.push({ x, z: -7.2, cabin: s });
         out.push({ x: c.length + 2, z: -7.2, cabin: 0 });    // the village, which they slide through again and again
         for (const [x, z, s] of [[1, -6.4, 0.23], [7.5, -7.2, 0.46], [21, -6.6, 0.69]]) repeat({ x: end + x, z, cabin: s });
+        if (G.scene.lamps) for (let x = 6, k = 0; x < c.length + 14; x += 13, k++) out.push({ x, z: -4.55, lamp: k, last: x + 13 >= c.length + 14 });
+        // whoever isn't racing today cheers at the finish, and is still there each time round
+        if (six()) PEOPLE.filter(id => !G.race.ids.includes(id)).forEach((id, k) => repeat({ x: c.length + 4 + k * 3.1, z: -4.9 - (k % 2) * 0.5, fan: id, beat: k * 0.37 }));
         // no tree stands in front of a cabin
         const across = o => o.x - o.z * SKEW, wide = ART.boxes.cabin[2] / 2.6 / PX, huts = out.filter(o => o.cabin !== undefined);
         return out.filter(o => o.cabin !== undefined || !huts.some(h => o.z > h.z - 0.2 && across(o) > across(h) - 0.5 && across(o) < across(h) + wide + 0.5)).sort((a, b) => a.z - b.z);
@@ -681,7 +973,7 @@
             r.flopT = Math.max(0, (r.flopT || 0) - DT);
             slide(r);
             // the faster he goes, the bigger the rooster tail
-            if (r.deep && race.tick % 3 === i) puff(r.x + 1.1, r.y + 0.5, z + 0.2, 2, { w: 0.6, sp: 2.5, vx: v * 0.8 + 1, vy: 2.4, r: 2.8, life: 0.5 });      // shovelling
+            if (r.deep && race.tick % 3 === i) puff(r.x + 1.6, r.y + 0.1, z + 0.2, 2, { w: 0.6, sp: 2.5, vx: v * 0.8 + 1, vy: 2.4, r: 2.6, life: 0.5 });      // shovelling
             else if (c.play === 'wings' && r.held && !r.air && !r.done && race.tick % 2 === 0) { // heavy: two plumes going down, and a snow plough going up
                 const up = S.slopeAt(c, r.route, r.x) > 0.03;
                 if (up) puff(r.x + 1.2, r.y + 0.2, z + 0.2, 1, { w: 0.4, sp: 2, vx: v * 0.9, vy: 1.6, r: 2.6, life: 0.4 }); else puff(r.x - 0.7, r.y, z + 0.25, 1, { vx: v * 0.35, vy: 0.8 + v * 0.17, r: 2.4, life: 0.5 });
@@ -690,7 +982,8 @@
             if (!r.air) for (const b of c.bars) if (G.prev[i].x < b.x - 1 && r.x >= b.x - 1) puff(r.x + 1.1, r.y + 0.3, z, 7, { w: 0.5, sp: 3, vx: v * 0.5, vy: 1.8, r: 2.4, life: 0.5 });     // his mittens meet a bar before he does
             if (r.cheer === 1 && G.finishT < 10 && race.tick % 24 === i) puff(r.x + 0.4, r.y + 1.7, z, 2, { w: 2, sp: 2.5, vx: v, vy: 2, life: 0.8, star: true });      // stars over the winner
             // fast enough to hear it: streaks of wind hang in the air as he goes by
-            if (me && v > (trial() ? 8.8 : 10) && !calm && race.tick % 3 === 0) puff(r.x + 3, r.y + RP() * 1.9 - 0.1, z + 0.3, 1, { vx: 0, vy: 0, r: (v - 8) * 0.4, life: 0.4, star: 'wind' });
+            if (me && v > (c.play ? 8.8 : 10) && !calm && race.tick % 3 === 0) puff(r.x + 3, r.y + RP() * 1.9 - 0.1, z + 0.3, 1, { vx: 0, vy: 0, r: (v - 8) * 0.4, life: 0.4, star: 'wind' });
+            power(r, i, z, v, me);
             for (const e of r.events) {
                 if (e.type === 'uppah') {
                     puff(r.x - 0.3, r.y, z, me ? 12 + e.up * 8 | 0 : 6, { w: 1.6, sp: 4, vx: v * 0.35, vy: 2.2, r: 2.8, life: 0.55 });
@@ -711,7 +1004,7 @@
                         whoosh(420, 120, 0.22, clamp(e.hit * 0.08, 0.1, 0.4)); note(120, 0, 0.12, 0.1, 'sine', 60); }
                 }
                 if (e.type === 'heap') {
-                    puff(r.x + 1, r.y + 0.6, z, me ? 26 : 16, { w: 1.4, sp: 6, vx: 3, vy: 4, r: 3.8, life: 0.8 });
+                    puff(r.x + 1.7, r.y + 0.1, z, me ? 26 : 16, { w: 1.2, sp: 5, vx: 4, vy: 4, r: 3.6, life: 0.8 });      // low, and ahead of his face
                     if (me) { whoosh(700, 90, 0.35, 0.6); note(150, 0, 0.25, 0.16, 'sine', 50); G.shake = 0.18; }
                 }
                 if (e.type === 'brush') { puff(r.x + 0.4, r.y + 0.7, z, 16, { w: 0.9, sp: 4, vx: v * 0.5, vy: 2, r: 3, life: 0.7 }); if (me) { whoosh(1800, 500, 0.3, 0.5); G.shake = 0.18; } }
@@ -719,7 +1012,62 @@
             }
         });
         if (G.mode === 'race') passes();
-        if (G.mode === 'title' && race.player.x > c.length + 14) { G.hill = (G.hill + 1) % hills().length; begin('title'); }
+        if (G.mode === 'title' && race.player.x > c.length + 14) { if (!six()) G.hill = (G.hill + 1) % hills().length; begin('title'); }
+    }
+    // ── power-ups: what you see and hear ─────────────────────────────────────────────────────
+    const ICY = '#bfeaff', CREAM = '#fff0c2';
+    function power(r, i, z, v, me) {
+        const t = G.race.tick;
+        if (r.wind > 0 && !calm) { // Jack Frost at his back: long pale ribbons, and a glitter of ice
+            if (t % 2 === 0) puff(r.x - 2.6 + RP() * 2, r.y + RP() * 2.1 - 0.1, z + 0.2, 1, { vx: v * 0.75, vy: 0, r: 2.6, life: 0.35, star: 'wind', col: ICY });
+            if (t % 5 === i) puff(r.x - 1.2, r.y + 0.4, z + 0.2, 1, { w: 0.6, sp: 2, vx: v * 0.4, vy: 1.6, r: 2.2, life: 0.5, col: ICY });
+        } else if (r.nog > 0 && t % 3 === i) puff(r.x - 1.1, r.y + 0.3, z + 0.2, 1, { w: 0.5, sp: 1.5, vx: v * 0.45, vy: 1.4, r: 2.6, life: 0.5, col: CREAM });
+        for (const e of r.events) {
+            const say = { nog: 'nog', magic: 'magic', straw: 'straw' }[e.type];
+            if (say) G.gone[i + ':' + e.i] = say;
+            if (e.type === 'nog') {
+                puff(r.x + 0.8, r.y + 0.9, z, 12, { w: 0.8, sp: 4, vx: v * 0.8, vy: 2.4, r: 2.4, life: 0.5, col: CREAM });
+                if (me) { [262, 330, 392, 523].forEach((n, k) => note(n, k * 0.055, 0.1, 0.1, 'triangle')); whoosh(500, 2200, 0.5, 0.35); }
+            } else if (e.type === 'magic') {
+                puff(r.x + 0.4, r.y + 1.4, z, 10, { w: 1.6, sp: 4, vx: v, vy: 2.6, life: 0.8, star: true });
+                if (me) { [784, 988, 1175, 1568, 1976].forEach((n, k) => note(n, k * 0.06, 0.2, 0.07, 'triangle')); whoosh(300, 3200, 1.1, 0.6); G.bounce = 1; }
+            } else if (e.type === 'straw') {
+                puff(r.x, r.y + 0.8, z, 26, { w: 1.8, sp: 5, vx: v * 0.3, vy: 3.4, r: 4, life: 0.7 });
+                if (me) { whoosh(900, 120, 0.3, 0.6); note(392, 0, 0.12, 0.12, 'triangle', 262); note(262, 0.13, 0.2, 0.12, 'triangle', 165); G.shake = 0.18; }
+            } else if (e.type === 'shake') {
+                G.moods[i].jolt = 0.12; puff(r.x, r.y + 1.2, z + 0.3, 6, { w: 1.4, sp: 4, vy: 2.4, r: 2.6, life: 0.5 });
+                if (me) { whoosh(1500, 600, 0.09, 0.4); note(220 + 60 * (1.5 - r.pack), 0, 0.07, 0.1); }
+            } else if (e.type === 'free') {
+                puff(r.x, r.y + 1, z, 30, { w: 1.6, sp: 8, vx: 2, vy: 4.5, r: 3.6, life: 0.7 }); RIG.kick(G.moods[i]);
+                if (me) { whoosh(400, 1800, 0.25, 0.5); note(523, 0, 0.09, 0.11); note(784, 0.07, 0.16, 0.11); }
+            } else if (e.type === 'burst') puff(r.x + 0.8, r.y + 0.5, z, 24, { w: 1.4, sp: 7, vx: v, vy: 4, r: 3.4, life: 0.7 });
+        }
+    }
+    // The mugs and hats themselves. Everybody has their own; yours are big and glow, theirs are small.
+    function treats(i, L) {
+        const c = G.race.c, me = i === 1;
+        for (const p of c.picks) {
+            const z = laneZ(i, p.x, false), x = riderX(p.x, z); if (x < -40 || x > W + 40) continue;
+            const g = S.groundY(c, 'low', p.x), got = G.gone[i + ':' + p.i];
+            for (const [kind, high] of [[p.high, true], [p.low, false]]) {
+                if (!kind || got === kind) continue;
+                const a = rig.prop(kind === 'magic' ? 'tophat' : kind, me); if (!a) continue;
+                const bob = high ? Math.round(Math.sin(G.t * 3.2 + i) * 2) : 0, y = riderY(g + (high ? 1.75 : 0.05), z) + bob, tl = x - (a.w >> 1), tt = y - a.h;
+                ctx.globalAlpha = got ? 0.35 : me ? 1 : 0.75;
+                if (me && !got) { // a soft light behind yours
+                    const r = (a.w >> 1) + 7 + Math.round(Math.sin(G.t * 4) * 1.5), cy = y - (a.h >> 1);
+                    ctx.globalAlpha = 0.28; ctx.fillStyle = kind === 'straw' ? '#ffd9a0' : kind === 'magic' ? '#d8f4ff' : '#fff3c4';
+                    for (let q = -r; q <= r; q += 1) { const hw = Math.round(Math.sqrt(r * r - q * q)); ctx.fillRect(x - hw, cy + q, hw * 2, 1); }
+                    ctx.globalAlpha = 1;
+                }
+                ctx.drawImage(a.c, tl, tt);
+                if (kind === 'magic' && !got) for (let k = 0; k < (me ? 3 : 1); k++) { // it twinkles
+                    const n = Math.floor(G.t * 5 + k * 2.3) % 6, s = n < 3 && rig.prop('sparkle' + (n + 1)); if (!s) continue;
+                    const u = Math.floor((G.t * 5 + k * 2.3) / 6) * 2.4 + k * 2.1; ctx.drawImage(s.c, x + Math.round(Math.cos(u) * a.w * 0.55) - (s.w >> 1), y - (a.h >> 1) + Math.round(Math.sin(u) * a.h * 0.6) - (s.h >> 1));
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
     }
     // Going past somebody is an event: snow in their face, a bounce of the arrow, two notes up.
     // Being passed: they wave, two notes down.
@@ -733,10 +1081,12 @@
             else { r.wavT = 0.8; note(494, 0, 0.1, 0.07); note(370, 0.09, 0.18, 0.07); }
         });
     }
-    function slide(r) { // looks only: drift sideways toward the bridge or the brook
+    function slide(r) { // looks only: drift sideways toward the bridge or the brook, and down into a heap
         const c = G.race.c, high = r.route === 'high' || (r.air && S.onDeck(c, r.x) && r.y > S.groundY(c, 'high', r.x) - 0.3);
         const want = high || (r.air && c.forks.some(f => r.x > f.x0 && r.x < f.deck + 1)) ? 1 : 0;
         r.side = (r.side || 0) + clamp(want - (r.side || 0), -0.05, 0.05);
+        const h = !r.air && r.sunk && !(r.wind > 0) && c.heaps.find(o => r.sunk >> o.i & 1 && r.x >= o.a && r.x < o.b + 1.7);
+        r.sag = lerp(r.sag || 0, h ? SINK * Math.min(1, (h.b + 1.7 - r.x) / 1.2) : 0, 0.3);      // he sinks into a heap, and is not out of it until his boots are
     }
     // ── after the line ───────────────────────────────────────────────────────────────────────
     // Nobody stops. They slide on together, in the order they finished, over a loop of flat snow
@@ -777,19 +1127,20 @@
     }
     function finish() {
         G.mode = 'done'; G.finishT = 0; G.pressed = -9; G.flash = calm ? 0 : 1; G.coach = false;
-        const race = G.race, me = race.order().find(o => o.id === 'ansel');
+        const race = G.race, mine = race.order().find(o => o.r === race.player);
         if (!G.replaying) {
             tally('races');
             G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
-            const best = store.get('best2', {}), id = race.c.id, t = race.player.done;
+            const best = store.get('best3', {}), id = race.c.id, t = race.player.done;
             G.record = opt.drive === 'you' && !G.test && !G.slowed && (!best[id] || t < best[id]);      // your own, at full speed
-            if (G.record) { best[id] = Math.round(t * 100) / 100; store.set('best2', best); }
+            if (G.record) { best[id] = Math.round(t * 100) / 100; store.set('best3', best); }
         }
-        G.place = me.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.id === 'ansel' && o.place === 2 ? 2 : 0; });
+        G.place = mine.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === race.player && o.place === 2 ? 2 : 0; });
+        if (six() && !G.replaying) G.coming = draws();       // who is next: his face is on the button
         // a rival far out of the picture is brought to just outside it, or the winner's lap starts alone
         const p = race.player, edge = (W - cam.ax) / cam.S + 5;
         race.riders.filter(r => r !== p && r.done && !r.air).sort((a, b) => b.done - a.done).forEach((r, k) => { r.x = Math.min(r.x, p.x + edge + k * 3); G.prev[race.riders.indexOf(r)].x = r.x; });
-        jingle(me.place);
+        jingle(mine.place);
         ui();
     }
     // Same race, same inputs: compare cameras and light on an identical run.
@@ -797,7 +1148,7 @@
         const l = G.last; if (!l) return;
         opt.game = l.game; G.hill = l.hill; G.setup = Object.assign({}, l.setup);
         begin('race', true);
-        G.race = new S.Race({ hill: hills()[l.hill], seed: l.setup.seed, near: l.setup.near, far: 'snowman', tune: l.tune }); stretch(G.race.c);
+        G.race = new S.Race({ hill: hills()[l.hill], seed: l.setup.seed, me: l.setup.me, near: l.setup.near, far: 'snowman', tune: l.tune }); stretch(G.race.c);
         G.pilot = null; G.coach = false; G.moods = G.race.riders.map(r => RIG.fresh(r.id));
         G.replaying = S.replayer(l.edges);
         ui();
@@ -810,18 +1161,20 @@
         aim(px, pos[1].y);
         const u = opt.light === 'sunset' ? G.light(px) : opt.light === 'afternoon' ? 0 : 1;
         const L = G.L = lightAt(u);
-        budget.n = 1; budget.all = !!G.jump; G.jump = false;
+        budget.n = budget.snow = 1; budget.all = !!G.jump; G.jump = false;
         G.moods.forEach((m, i) => { const r = race.riders[i]; if (!G.paused) RIG.step(m, mood(r), clamp(G.t - (m.at === undefined ? G.t : m.at), 0, 0.05)); m.at = G.t; });
         paintBackground(L);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(bg.sky, 0, 0);
         if (G.shake > 0 && opt.camera === 'moving' && !calm) ctx.translate(0, Math.round(Math.abs(Math.sin(G.t * 45)) * 2)); // downward only, so no edge shows
+        if (G.scene.aurora) aurora();
         const lift = Math.round(G.rise * 2.5);
         for (const [im, par, y] of [[bg.far, 1.4, bg.horizon - 104], [bg.near, 5, bg.horizon - 74]]) {
             const o = -(Math.round((px + G.lap) * par) % STRIP);
             for (let x = o; x < W; x += STRIP) ctx.drawImage(im, x, y + lift);
             rect(0, y + lift + im.height - 1, W, H, im === bg.near ? bg.floor : L.css.haze);
         }
+        if (G.scene.mist) { ctx.fillStyle = L.css.bankHi; for (let q = 0; q < 6; q++) { ctx.globalAlpha = G.scene.mist * (0.1 + q * 0.07); ctx.fillRect(0, bg.horizon - 70 + q * 16 + lift, W, H); } ctx.globalAlpha = 1; }
         const left = cam.x - cam.ax / cam.S - 3, right = cam.x + (W - cam.ax) / cam.S + 3;
         paintHill(L);
         ctx.drawImage(terC, 0, 0);
@@ -829,6 +1182,8 @@
         for (const o of G.spots) {
             if (o.x < left - 3 || o.x > right + 5) continue;
             if (o.cabin !== undefined) { cabin(o.x, o.z, L, o.cabin); continue; }
+            if (o.lamp !== undefined) { lamp(o, L); continue; }
+            if (o.fan) { fan(o); continue; }
             const p = pine(L, o.size, o.kind);
             ctx.drawImage(p, scrX(o.x, o.z) - (p.width >> 1), bankY(o.x, o.z) - p.height + 2);
         }
@@ -855,14 +1210,21 @@
         if (paintShelf(L)) ctx.drawImage(shC, 0, 0);
         race.riders.forEach((r, i) => { if (!under(r, i) && S.onDeck(c, r.x)) shadow(r, i, spots[i], below(r)); });
         const cuts = [-LANE, 0, LANE, TRACK + 0.1];
+        // over: whose face it would cross, if anybody's
+        for (const p of puffs) { const x = scrX(p.x, p.z), y = scrY(p.y, p.z); p.over = p.star ? -1 : spots.findIndex(s => Math.abs(x - s.x - s.fr.fx) < 21 && y > s.y + s.fr.fy - 20 && y < s.y + s.fr.fy + 15); }
         ORDER.forEach((i, k) => {
             const r = race.riders[i];
-            if (c.heaps.length) { heaps(i, L, false); if (r.air && lump(i, pos[i].x)) shadow(r, i, spots[i], false); }
-            if (i === 1) ring(r, spots[1], below(r));
+            const down = r.sag > 0.7 && !r.air;      // down: stuck in a heap
+            const early = i === 1 && !down && (!r.air || [-1.4, 0, 1.4].some(q => lump(1, pos[1].x + q)));
+            if (early) ring(r, spots[1], below(r));      // a heap in his way, or under him, hides it; when he is down in one the arrow is enough
+            if (c.heaps.length) { heaps(i, L); if (r.air && lump(i, pos[i].x)) shadow(r, i, spots[i], false); }
+            if (c.picks.length) treats(i, L);
+            if (i === 1 && r.air && !early) ring(r, spots[1], below(r));
+            drawPuffs(L, i, -99, 99);      // what would cross his face flies behind his head
             if (!under(r, i)) rider(r, i, spots[i]);
             else if (room(r) < 2.3) { ctx.globalAlpha = 2.3 - room(r); rider(r, i, spots[i]); ctx.globalAlpha = 1; }      // where the bridge comes down he fades through it, not pops
-            if (r.deep) heaps(i, L, true);
-            drawPuffs(L, k ? spots[ORDER[k - 1]].z + 0.45 : -99, k < 2 ? spots[i].z + 0.45 : 99);
+            if (down) pushed(r, spots[i], L);
+            drawPuffs(L, -1, k ? spots[ORDER[k - 1]].z + 0.45 : -99, k < 2 ? spots[i].z + 0.45 : 99);
             bars.forEach(b => barSlice(b, cuts[k], cuts[k + 1], L, r.air ? 0 : clamp((1.7 - Math.abs(r.x - b.x)) / 0.4, 0, 1)));
         });
         bars.forEach(b => barPost(b, TRACK + 0.1));
@@ -870,9 +1232,11 @@
         if (0 > left - 3) flag(0, TRACK + 0.1, G.t + 0.4, '#e23b3b', 40);
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+        if (G.scene.snow) snowfall(px);
         G.at = spots[1];                            // where he is in the picture, for film strips
         arrow(spots);
         edgeFaces(spots);
+        if (six() && G.mode === 'race' && !G.replaying && race.tick < 150) versus(race);
         if (G.bubble > 0) bubble(spots[1]);
         if (G.mode === 'title' || opt.drive === 'ai' && G.mode === 'race') hand(G.shown, spots[1]);
         else if (G.mode === 'race' && !G.replaying && (opt.hand === true || opt.hand === 'first' && G.coach)) hand(G.hint, spots[1]);
@@ -880,7 +1244,6 @@
     }
     function place(r, i, p) { // where to draw a rider
         const z = lerp(laneZ(i, p.x, false), laneZ(i, p.x, true), smooth(r.side || 0));
-        r.sag = lerp(r.sag || 0, r.deep ? 5 : 0, 0.25);     // he sinks into a heap
         return { x: riderX(p.x, z), y: riderY(p.y, z) + Math.round(r.sag), z, fr: rig.draw(r.id, G.moods[i]), px: p.x, py: p.y };
     }
     function shadow(r, i, s, under) {
@@ -890,21 +1253,21 @@
         for (let q = -3; q <= 3; q++) { const hw = Math.round(w * Math.sqrt(1 - q * q / 12.5)); ctx.fillRect(s.x - hw, y + q, hw * 2, 1); }
         ctx.globalAlpha = 1;
     }
+    let snowed = null;
     function rider(r, i, s) {
-        ctx.drawImage(s.fr.c, s.x - s.fr.ox, s.y - s.fr.oy);
-        if (r.puffT > 0) { // a faceful of snow
-            const x = s.x + s.fr.fx, y = s.y + s.fr.fy;     // clumps on the hat, cheek and chin; the screwed-up eyes stay in view
-            for (const [a, b, q] of [[-7, 3, 3], [4, 5, 3], [-3, -8, 3], [5, -6, 2]]) {
-                rect(x + a - q, y + b - q + 1, q * 2 + 1, q * 2 - 1, G.L.css.deep); rect(x + a - q + 1, y + b - q, q * 2 - 1, q * 2 + 1, G.L.css.deep);
-                rect(x + a - q + 1, y + b - q + 1, q * 2 - 1, q * 2 - 1, '#fff');
-            }
-        }
+        const { c, ox, oy, fx, fy } = s.fr, w = c.width, h = c.height;
+        if (!(r.puffT > 0)) { ctx.drawImage(c, s.x - ox, s.y - oy); return; }
+        if (!snowed) snowed = document.createElement('canvas').getContext('2d');      // a faceful of snow, and none of it past his own outline
+        if (snowed.canvas.width < w || snowed.canvas.height < h) { snowed.canvas.width = Math.max(w, snowed.canvas.width); snowed.canvas.height = Math.max(h, snowed.canvas.height); }
+        snowed.globalCompositeOperation = 'copy'; snowed.drawImage(c, 0, 0); snowed.globalCompositeOperation = 'source-atop';
+        snowed.drawImage(faceful(G.L, i, r.puffT > 0.22 ? 2 : r.puffT > 0.1 ? 1 : 0, G.moods[i].turn || 0), ox + fx - HALF, oy + fy - HALF);
+        ctx.drawImage(snowed.canvas, 0, 0, w, h, s.x - ox, s.y - oy, w, h);
     }
     // Which one is you? A gold ring on the snow round Ansel, in the front lane where nobody can cover
     // it, and the yellow arrow over his hat.
     function ring(r, s, under) {
         const c = G.race.c, on = r.air ? (S.onDeck(c, r.x) && !under ? 'high' : 'low') : r.route;
-        const y = riderY(S.groundY(c, on, s.px) + (r.air ? lump(1, s.px) : 0), s.z) + 1, w = 41, h = 8;
+        const y = riderY(S.groundY(c, on, s.px), s.z) + 1, w = 41, h = 8;
         for (let q = -h; q <= h; q++) {
             const out = Math.round(w * Math.sqrt(1 - q * q / (h + 0.5) / (h + 0.5))), k = h - 2, inn = Math.abs(q) > k ? 0 : Math.round((w - 5) * Math.sqrt(1 - q * q / (k + 0.5) / (k + 0.5))), col = q > h - 1 ? '#c98a00' : '#ffe100';
             rect(s.x - out, y + q, out - inn, 1, col); rect(s.x + inn, y + q, out - inn, 1, col);
@@ -928,19 +1291,42 @@
         G.arrowA = lerp(G.arrowA === undefined ? 1 : G.arrowA, over ? 0.35 : 1, 0.15);
         ctx.globalAlpha = G.arrowA; ctx.drawImage(arrowPic, x - 11, y - 18); ctx.globalAlpha = 1;
     }
-    function edgeFaces(spots) { // a little portrait for a rival who has left the picture
+    // Somebody has left the picture: his face waits at the top on that side, with how far off he is. Big is
+    // just outside, small is far, for whoever can't read yet; the metres are for whoever can. It hops when
+    // the gap is closing, and wears what he is wearing: a top hat, or a snowman's straw one.
+    function portrait(id, x, y, n, stuck, hat) { // a framed face, n pixels square inside
+        rect(x - 1, y - 1, n + 6, n + 6, INK); rect(x, y, n + 4, n + 4, '#fff'); rect(x + 2, y + 2, n, n, '#9ec4f7');
+        const f = rig.face(id, 24, stuck, hat), b = ART.boxes[id];
+        if (f) ctx.drawImage(f[0], f[1], f[2], 24, 24, x + 2, y + 2, n, n);
+        else if (b) ctx.drawImage(sheet.im, b[0] + HEAD[0], b[1] + HEAD[1], HEAD[2], HEAD[3], x + 2, y + 2, n, n);
+    }
+    function edgeFaces(spots) {
+        if (G.mode === 'title') return;
+        const p = G.race.player;
         G.race.riders.forEach((r, i) => {
-            if (i === 1 || G.mode === 'title') return;
-            const s = spots[i], off = s.x > W + 16 ? 1 : s.x < -30 ? -1 : 0;
+            if (i === 1) return;
+            const s = spots[i], off = s.x > W + 16 ? 1 : s.x < -30 ? -1 : 0, g = G.gap[i] || (G.gap[i] = { was: r.x - p.x, at: G.t, near: 0 }), d = r.x - p.x;
+            if (G.t - g.at > 0.4) { g.near = Math.abs(d) < Math.abs(g.was) - 0.15 ? 1 : 0; g.was = d; g.at = G.t; }
             if (!off) return;
-            const x = off > 0 ? W - 34 - G.pad.r : 6 + G.pad.l, y = Math.round(H * 0.3) + (i ? 36 : 0), f = rig.face(r.id, 24), b = ART.boxes[r.id];
-            rect(x - 1, y - 1, 30, 30, INK); rect(x, y, 28, 28, '#fff'); rect(x + 2, y + 2, 24, 24, '#9ec4f7');
-            if (f) ctx.drawImage(f[0], f[1], f[2], 24, 24, x + 2, y + 2, 24, 24);
-            else ctx.drawImage(sheet.im, b[0] + HEAD[0], b[1] + HEAD[1], HEAD[2], HEAD[3], x + 3, y + 3, 23, 23);
-            for (let k = 0; k < 5; k++) rect(off > 0 ? x + 31 + k : x - 4 - k, y + 9 + k, 1, 10 - k * 2, '#fff');
+            const m = Math.max(1, Math.round(Math.abs(d))), past = (off > 0 ? s.x - W : -s.x) / PX, n = past < 5 ? 36 : past < 12 ? 30 : 24, w = n + 4, slot = i ? 0 : 58, corner = Math.round(60 * W / window.innerWidth);     // corner: the mute button's
+            const mid = off > 0 ? W - 32 - G.pad.r - corner - slot : 32 + G.pad.l + slot, x = mid - (w >> 1), y = 7 + (36 - n >> 1) - (g.near ? Math.round(Math.abs(Math.sin(G.t * 7)) * 3) : 0);
+            portrait(r.id, x, y, n, r.pack > 0, r.hat === 'magic' ? 'tophat' : '');
+            for (let k = 0; k < 7; k++) { rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 7 + k, 1, 15 - k * 2, INK); if (k < 6) rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 5 + k, 1, 11 - k * 2, '#fff'); }       // which way he is
+            digits(m + 'M', mid, y + w + 5, off > 0 ? '#ffd0c4' : '#c9f5c4');
         });
     }
-    const LETTERS = { U: '10001100011000110001100011000101110', P: '11110100011000111110100001000010000', A: '01110100011000111111100011000110001', H: '10001100011000111111100011000110001', '!': '00100001000010000100001000000000100' };
+    // Who is it today? Two faces slide in at the top as the race sets off, and out again. Nothing waits for it.
+    function versus(race) {
+        const t = race.tick * DT, k = smooth(Math.min(t / 0.25, (2.5 - t) / 0.3)), y = Math.round(lerp(-52, 8, k)), x = W >> 1;
+        portrait(race.ids[2], x - 46, y, 36); portrait(race.ids[0], x + 6, y, 36);
+    }
+    const FIGURES = { 0: '01110100011001110101110011000101110', 1: '00100011000010000100001000010001110', 2: '01110100010000100110010001000011111', 3: '11111000100010000010000011000101110', 4: '00010001100101010010111110001000010', 5: '11111100001111000001000011000101110', 6: '00110010001000011110100011000101110', 7: '11111000010001000100010000100001000', 8: '01110100011000101110100011000101110', 9: '01110100011000101111000010001001100', M: '10001110111010110101100011000110001' };
+    function digits(text, cx, y, col) { // red when he is ahead, green when he is behind, inked all round
+        const w = text.length * 12 - 2, x = clamp(cx - (w >> 1), 3, W - w - 3), dots = [];
+        [...text].forEach((ch, i) => { const f = FIGURES[ch]; if (f) for (let q = 0; q < 35; q++) if (f[q] === '1') dots.push([x + i * 12 + q % 5 * 2, y + (q / 5 | 0) * 2]); });
+        for (const [a, b] of dots) rect(a - 2, b - 2, 6, 6, INK);
+        for (const [a, b] of dots) rect(a, b, 2, 2, col);
+    }    const LETTERS = { U: '10001100011000110001100011000101110', P: '11110100011000111110100001000010000', A: '01110100011000111111100011000110001', H: '10001100011000111111100011000110001', '!': '00100001000010000100001000000000100' };
     function bubble(s) { // "UPPAH!" by his hat, as in the runner
         const big = G.bubble > 0.56 ? 0 : 1, w = 46, h = 15, x = Math.max(6, s.x - w - 12), y = Math.max(6, s.y + Math.round(G.arrowTop || -40) - 18 - (big ? 0 : -3));
         rect(x + 1, y - 1, w - 2, h + 2, INK); rect(x - 1, y + 1, w + 2, h - 2, INK); rect(x, y, w, h, INK);
@@ -1002,17 +1388,36 @@
         else if (!G.ready) G.ready = G.finishT > LATEST || G.finishT > SEEN && !G.held && G.finishT - G.pressed > QUIET;
         document.body.classList.toggle('ready', G.ready);
     }
-    const start = () => { panel.hidden = true; G.hill = 0; drop(); begin('race', false, true); };
+    // The first page is the family in a row. Touch one and you are off, as them. A tap anywhere else
+    // goes with whoever it was last time, so nobody is ever stuck on a page.
+    const cards = PEOPLE.map(id => {
+        const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), say = document.createElement('span');
+        b.type = 'button'; b.className = 'card'; b.dataset.id = id; n.textContent = NAMES_OF[id]; say.textContent = (S.CAST[id] || {}).caption || ''; c.width = 78; c.height = 66;
+        b.append(c, n, say); b.onclick = () => { audio(); opt.me = id; saveOpt(); start(); G.tap = true; };
+        $('who').append(b);
+        return { id, b, g: c.getContext('2d') };
+    });
+    function pose(g, w, h, id, poses) { // one picture, standing in the middle of a small canvas
+        const f = rig.show(id, poses); g.clearRect(0, 0, w, h);
+        if (f) g.drawImage(f.c, Math.round((w - f.c.width) / 2), h - f.c.height - 2);
+    }
+    function lineup() { // drawn again only when it changes: the one you were last time jumps for joy
+        const beat = calm ? 0 : Math.floor(G.t * 3.5) % 2, key = me() + beat; if (lineup.key === key) return; lineup.key = key;
+        for (const { id, b, g } of cards) { const on = id === me(); b.setAttribute('aria-pressed', String(on)); pose(g, 78, 66, id, on ? [beat ? 'cheer2' : 'cheer1', 'cheer1', 'slide'] : ['slide']); }
+    }
+    function head(canvas, id) { const f = rig.face(id, 24), g = canvas.getContext('2d'); g.clearRect(0, 0, 24, 24); if (f) g.drawImage(f[0], f[1], f[2], 24, 24, 0, 0, 24, 24); }
+    const start = () => { panel.hidden = true; G.hill = six() ? G.hill : 0; drop(); begin('race', false, true); };
     const again = () => { panel.hidden = true; audio(); drop(); tally('again'); begin('race', false, true); G.tap = true; }; // same hill, same rivals, off the line with an uppah
-    const next = () => { panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % HILLS.length; begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
+    const next = () => { panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % hills().length; if (six()) store.set('level', G.hill); begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
+    const change = () => { panel.hidden = true; audio(); drop(); begin('title'); };      // somebody else's turn
     function pause(on) { if (G.mode !== 'race' && on) return; G.paused = on; if (!on) audio(); ui(); }
     function setMute(m) { opt.mute = m; saveOpt(); if (snd.out) snd.out.gain.value = m ? 0 : 0.5; ui(); }
     function togglePanel(on) { panel.hidden = !on; drop(); G.paused = on; if (on) fill(); ui(); }
     const CHOICES = [
-        ['game', 'Which game', [['now', "Today's"], ['a', 'A: heaps'], ['b', 'B: wings']], 'A: press to go up, over the heap; hang on for a long one. B: hold to be heavy and fast downhill, let go on the way up to fly.', true],
+        ['game', 'Which game', [['six', 'Six levels'], ['now', 'First hills'], ['a', 'A: heaps'], ['b', 'B: wings']], 'Six levels: one for each of the family, with egg nog and two hats. A: press to go up, over the heap; hang on for a long one. B: hold to be heavy and fast downhill, let go on the way up to fly.', true],
         ['camera', 'Camera', [['moving', 'Moving'], ['fixed', 'Fixed']], 'The moving one rises and falls with you. Fixed only follows the hill.'],
         ['light', 'Light', [['sunset', 'Sunset'], ['afternoon', 'Afternoon'], ['night', 'Blue hour']], 'Sunset runs with your progress, not the clock.'],
-        ['drive', 'Who drives Ansel', [['you', 'You'], ['ai', 'The AI']], 'It plays by the same rule with 50 ms of timing error. The hand shows what it presses.', true],
+        ['drive', 'Who drives', [['you', 'You'], ['ai', 'The AI']], 'It plays by the same rule with 50 ms of timing error. The hand shows what it presses.', true],
         ['wait', 'Rivals wait', [[true, 'Yes'], [false, 'No']], 'Far ahead, they sit up and wave. Same body, same physics.', true],
         ['hand', 'Show the hand', [['first', 'First race'], [true, 'Always'], [false, 'Never']], 'It presses when a good rider would.'],
         ['slow', 'Speed', [[false, 'Full'], [true, 'Half']], ''],
@@ -1020,7 +1425,7 @@
     function fill() {
         const box = $('choices'); box.textContent = '';
         for (let [key, label, list, note, restart] of CHOICES) {
-            if (key === 'wait' && trial()) continue;        // nobody waits in the trials
+            if (key === 'wait' && opt.game !== 'now') continue;      // nobody waits in the others
             const row = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = label; row.append(lg);
             for (const [v, name] of list) {
                 const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(opt[key] === v));
@@ -1034,23 +1439,27 @@
         }
         $('replay').disabled = !G.last;
     }
+    const after = () => hills()[(G.hill + 1) % hills().length];
     function ui() {
         const done = G.mode === 'done';
         document.body.dataset.mode = G.mode; buttons();
-        $('how').textContent = HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : 'OTHER HILL';
+        $('how').textContent = HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : six() ? 'NEXT LEVEL' : 'OTHER HILL';
+        if (G.mode !== 'race') $('card').hidden = true;
+        if (G.mode === 'title') lineup.key = '';
         $('title').hidden = G.mode !== 'title'; $('end').hidden = !done; $('paused').hidden = !(G.paused && panel.hidden && G.mode === 'race');
         $('gear').hidden = G.mode === 'race' && !G.paused;  // a stray thumb must not stop the race and open a page of words
         $('mute').setAttribute('aria-pressed', String(opt.mute));
         if (done) {
-            const p = G.race.player, best = store.get('best2', {})[G.race.c.id];
+            const p = G.race.player, best = store.get('best3', {})[G.race.c.id];
             $('place').textContent = ['', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
             $('times').textContent = p.done.toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
             $('hillname').textContent = G.race.c.name;
-            $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : HILLS[(G.hill + 1) % HILLS.length].name;
+            head($('whoface'), me()); $('nextface').hidden = !six(); if (six()) head($('nextface'), G.coming || G.setup.near);
+            $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : after().name;
         }
     }
-    $('again').onclick = () => { if (G.ready) again(); }; $('next').onclick = () => { if (G.ready) next(); }; $('mute').onclick = () => setMute(!opt.mute);
+    $('again').onclick = () => { if (G.ready) again(); }; $('next').onclick = () => { if (G.ready) next(); }; $('change').onclick = () => { if (G.ready) change(); }; $('mute').onclick = () => setMute(!opt.mute);
     $('gear').onclick = () => togglePanel(panel.hidden); $('close').onclick = () => togglePanel(false);
     $('replay').onclick = () => { panel.hidden = true; G.paused = false; replay(); };
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
@@ -1079,7 +1488,7 @@
     function frame(now) {
         const dt = Math.min(0.1, (now - then) / 1000 || 0); then = now;
         const t0 = performance.now();
-        advance(dt); draw(clamp(G.acc / DT, 0, 1)); sizeSound();
+        advance(dt); draw(clamp(G.acc / DT, 0, 1)); sizeSound(); if (G.mode === 'title') lineup();
         G.work = performance.now() - t0;
         requestAnimationFrame(frame);
     }
@@ -1099,6 +1508,7 @@
         size: () => [W, H] };
     loadArt().then(() => {
         if (location.search.indexOf('film') > 0) { const s = document.createElement('script'); s.src = 'film.js'; document.body.append(s); }
+        const lv = /[?&]level=([1-6])/.exec(location.search); if (six()) G.hill = lv ? lv[1] - 1 : store.get('level', 0) | 0;
         resize(); pads(); begin('title'); requestAnimationFrame(t => { then = t; frame(t); }); })
         .catch(() => { $('title').textContent = 'Could not load the riders. Run make_art.py and pack_riders.py, then reload.'; });
 })();

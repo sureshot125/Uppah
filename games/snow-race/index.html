@@ -31,8 +31,12 @@
             text-shadow: -3px 0 var(--ink), 3px 0 var(--ink), 0 -3px var(--ink), 0 3px var(--ink), -3px -3px var(--ink), 3px -3px var(--ink), -3px 3px var(--ink), 3px 3px var(--ink), 0 7px var(--ink); }
         h1 { font-size: clamp(20px, calc((100vw - 250px) / 20), 44px); line-height: 1.25; }
         .how { white-space: pre-line; margin: 12px 0 0; font-size: clamp(10px, 1.7vw, 15px); color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink); }
-        .go { margin-top: auto; font-size: clamp(12px, 2vw, 18px); padding: 10px 16px; background: var(--red); color: #fff; border: 4px solid var(--ink); animation: beat 1s steps(2) infinite; }
-        @keyframes beat { 50% { transform: translateY(-4px); } }
+        #who { --n: 7; margin-top: auto; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 116px)); gap: 7px; justify-content: center; width: 100%; pointer-events: auto; }
+        .card { padding: 6px 2px 7px; border-width: 3px; display: grid; justify-items: center; align-content: start; gap: 5px; background: #cfe4ff; }
+        .card canvas { width: 100%; max-width: 104px; image-rendering: pixelated; }
+        .card b { font-weight: 400; font-size: clamp(9px, 1.45vw, 13px); line-height: 1.2; }
+        .card span { font-size: clamp(6px, 0.95vw, 8px); line-height: 1.45; min-height: 2.9em; color: #34407c; text-wrap: balance; }
+        .card[aria-pressed="true"] { background: var(--gold); }
 
         #end { justify-content: space-between; }
         #end .head { display: grid; gap: 10px; justify-items: center; }
@@ -45,9 +49,17 @@
         @keyframes ready { from { opacity: 0; transform: translateY(12px); } }
         .big { pointer-events: auto; min-width: 150px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 8px; font-size: 11px; }
         .big svg { width: 34px; height: 30px; display: block; }
+        .big div { display: flex; gap: 8px; align-items: center; }
+        .big canvas { width: 36px; height: 36px; image-rendering: pixelated; background: #9ec4f7; border: 3px solid var(--ink); }
+        #change { min-width: 0; background: #ffc9b0; }
         #again { background: var(--gold); }
         #next { background: #7fd7ff; }
         #paused { justify-content: center; pointer-events: auto; cursor: pointer; font-size: 18px; background: rgba(20, 26, 68, 0.45); }
+
+        #card { position: fixed; left: 0; right: 0; top: calc(17vh + var(--sat)); display: grid; gap: 6px; justify-items: center; pointer-events: none; text-align: center; animation: card 2.5s both; }
+        #card b, #card span { font-weight: 400; color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink); }
+        #card b { font-size: clamp(14px, 4.4vh, 26px); color: var(--gold); } #card span { font-size: clamp(9px, 2.6vh, 14px); }
+        @keyframes card { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
         .corner { position: fixed; top: calc(8px + var(--sat)); right: calc(8px + var(--sar)); display: flex; gap: 8px; }
         .corner button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; opacity: 0.82; }
@@ -71,10 +83,10 @@
         .acts { display: flex; flex-wrap: wrap; gap: 8px; border-top: 4px solid #2a3478; padding-top: 14px; }
         .acts button { font-size: 10px; min-height: 40px; }
         #panel a { color: #8fd8ff; display: inline-block; margin-top: 14px; }
-        @media (max-width: 660px) { #title { padding-top: calc(68px + var(--sat)); } }
+        @media (max-width: 660px) { #title { padding-top: calc(68px + var(--sat)); } #who { --n: 4; } .card b { font-size: 9px; } .card span { font-size: 7px; } }
         @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
-        @media (prefers-reduced-motion: reduce) { .go { animation: none; } @keyframes ready { from { opacity: 0; } } }
+        @media (prefers-reduced-motion: reduce) { @keyframes ready { from { opacity: 0; } } }
     </style>
 </head>
 <body>
@@ -84,7 +96,7 @@
         <h1>THE GREAT SNOW RACE</h1>
         <p class="how" id="how">TAP TO UPPAH! HOLD TO FLY.</p>
         <p class="turn">TURN YOUR PHONE SIDEWAYS</p>
-        <div class="go">TAP TO RACE</div>
+        <div id="who"></div>
     </div>
 
     <div id="end" hidden>
@@ -95,9 +107,11 @@
         </div>
         <div class="row">
             <button class="big" id="again" type="button"><svg viewBox="0 0 17 15" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M4 1h7v2H4zM2 3h2v2H2zM1 5h2v5H1zM2 10h2v2H2zM4 12h7v2H4zM11 10h2v2h-2zM12 7h2v3h-2zM11 3h2v2h-2zM13 0h2v7h-2zM9 5h6v2H9z"/></svg>AGAIN</button>
-            <button class="big" id="next" type="button"><svg viewBox="0 0 17 15" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M1 1h2v13H1zM3 3h2v9H3zM5 5h2v5H5zM7 6h1v3H7zM9 1h2v13H9zM11 3h2v9h-2zM13 5h2v5h-2zM15 6h1v3h-1z"/></svg><span id="nexthill">NEXT HILL</span></button>
+            <button class="big" id="next" type="button"><div><svg viewBox="0 0 17 15" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M1 1h2v13H1zM3 3h2v9H3zM5 5h2v5H5zM7 6h1v3H7zM9 1h2v13H9zM11 3h2v9h-2zM13 5h2v5h-2zM15 6h1v3h-1z"/></svg><canvas id="nextface" width="24" height="24" aria-hidden="true"></canvas></div><span id="nexthill">NEXT HILL</span></button>
+            <button class="big" id="change" type="button" aria-label="Be somebody else"><canvas id="whoface" width="24" height="24" aria-hidden="true"></canvas>WHO?</button>
         </div>
     </div>
+    <div id="card" hidden><b id="cardname"></b><span id="cardsay"></span></div>
     <div id="paused" hidden>TAP TO KEEP SLIDING</div>
 
     <div class="corner">

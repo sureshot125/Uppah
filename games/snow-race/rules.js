@@ -51,7 +51,14 @@
         heavy: 1, toil: 1,      // game B: how much harder a slope pulls with the finger down, going down and going up
         short: [1.8, 0], long: [3, 2], // a heap: from this far before the top of a rise to this far past it
         heapV: 2.5, heapK: 8, heapUp: 4.5, // ploughing through one: the speed you sink to, how fast, and the hop that gets you out
+        // power-ups, one to each lane. Over the top of a rise: off the snow by `reach` takes the high one, lower takes the low one
+        reach: 0.55, push: 3.5,                 // and how quickly a boost takes hold
+        nogT: 2, nogV: 10.5,                    // egg nog: this many seconds of being pushed up to this speed
+        windT: 3, windV: 12,                    // the magic hat: Jack Frost blows you along, and straight through any heap
+        packT: 1.5, shake: 0.25, packV: 6,      // the straw hat: packed into a snowman; each tap shakes off this much; the speed you pop out at
         slip: 0.3, slipAhead: 5, slipBehind: 5, slipMore: 0.75, // how often a rival muffs one; this far ahead, more often; this far behind, never
+        // the race director (rivals.js) leans on a rival a little, up (1) or down (-1), so that he keeps you company. Never on the player
+        aidA: 2.5, aidFly: 0.2,                 // on the snow, m/s each second; in the air, this share of his speed
     };
 
     // ── hills ────────────────────────────────────────────────────────────────────────────────
@@ -113,6 +120,17 @@
             ], tail: -14,
         },
     };
+    // ── six levels, one for each of the family ───────────────────────────────────────────────
+    // Game A's rules: Ansel, the snowman, and somebody different every time.
+    //   nog: a mug of egg nog, hanging in the 'air' over the top or lying on the 'snow'.
+    //   hats: [the one in the air, the one on the snow]. The magic one is a wind at your back; the straw one makes a snowman of you.
+    const SIX = Object.assign({}, TRIALS.a.tune, {});
+    const LEVELS = [
+        { rival: 'papa', name: 'FIRST SNOW', scene: { light: [0, 0.35], snow: 0.5, mist: 0.6 }, items: [{ type: 'flat', L: 12 }, { L: 21, A: 1.5, heap: 'short' }, { L: 21, A: 1.5, heap: 'short' }, { L: 20, A: 1.4, nog: 'air' }, { L: 21, A: 1.5, heap: 'short' }, { L: 24, A: 1.8, heap: 'long' }, { L: 18, A: 1.4, heap: 'short' }, { L: 40, A: 3.2, peak: 0.3, heap: 'long' }] },
+        { rival: 'gigi', name: 'TWO HATS', scene: { light: [0.8, 1], aurora: true, lamps: true, moon: true, snow: 0.25 }, items: [{ type: 'flat', L: 12 }, { L: 21, A: 1.5, heap: 'short' }, { L: 24, A: 1.8, heap: 'long' }, { L: 18, A: 1.4, heap: 'short' }, { L: 20, A: 1.2, hats: ['magic', 'straw'] }, { L: 28, A: 2 }, { L: 24, A: 1.8, heap: 'long' }, { L: 40, A: 3.2, peak: 0.3, heap: 'long' }] },
+    ];
+    LEVELS.forEach((l, i) => { l.id = 'level' + (i + 1); l.level = i + 1; l.play = 'heaps'; l.start = [7, 0, 3.6]; l.tail = -14; l.tune = SIX; });
+    const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario'];         // everybody Ansel can meet
     const tuned = (def, over) => Object.assign({}, TUNE, def.tune || {}, over || {});
 
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -142,7 +160,7 @@
         const base = x => -T.slope * Math.min(x, length + 6);
         const put = (arr, a, b, f) => { for (let i = Math.max(0, Math.ceil(a / STEP)); i <= Math.min(n - 1, b / STEP); i++) arr[i] = f(i * STEP); };
         put(low, 0, n * STEP, () => 0);
-        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, crests: [], bars: [], forks: [], heaps: [], play: def.play || '', start: def.start || [0, 0, 0] };
+        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, crests: [], bars: [], forks: [], heaps: [], picks: [], play: def.play || '', start: def.start || [0, 0, 0] };
         let x = 0;
         for (const it of def.items) {
             const a = x, A = (it.A || 0) * T.relief;
@@ -167,6 +185,7 @@
                 put(low, top, a + it.L, u => A * (1 - wave((u - top) / (a + it.L - top))));
                 c.crests.push({ x: top, a, end: a + it.L, A, bar: !!it.bar });
                 if (it.heap) c.heaps.push({ a: top - T[it.heap][0], b: top + T[it.heap][1], long: it.heap === 'long', i: c.heaps.length });
+                if (it.nog || it.hats) c.picks.push({ x: top, i: c.picks.length, high: it.hats ? it.hats[0] : it.nog === 'air' ? 'nog' : '', low: it.hats ? it.hats[1] : it.nog === 'snow' ? 'nog' : '' });
                 x = a + it.L;
             }
         }
@@ -208,6 +227,7 @@
     function makeRider(id, c, T, x0) {
         return { id, x: x0 || 0, y: groundY(c, 'low', x0 || 0), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
             held: false, tick: 0, asked: -99, hopAt: 0, hopX: 0, flapAt: 0, pace: 0, low: T.vMin, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
+            aid: 0, nog: 0, wind: 0, pack: 0, hat: '', took: [], // seconds left of each power-up; the hat he has on; what he picked up
             deep: false, sunk: 0, slip: -1, // in a heap; one bit for every heap he has ploughed; how often he muffs one just now
             flops: 0, brushes: 0, uppahs: 0, swooshes: 0, done: 0, events: [] };
     }
@@ -221,6 +241,7 @@
         r.held = held; r.tick++;
         r.puffT = Math.max(0, r.puffT - DT);
         r.landT += DT;
+        if (r.pack > 0) { packed(r, fresh, c, T); return; }
         if (!r.air && (r.tick - 1 - r.asked) * DT <= T.early) uppah(r, c, T, 1);                       // after the finish line too
         else if (held && !r.air && !r.done && T.again && climbing(r, c, T)) uppah(r, c, T, T.again);
         else if (fresh && r.air && !wings) { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }        // nothing to push off from: he only flaps
@@ -228,7 +249,7 @@
         if (r.air) {
             r.airT += DT;
             const sp = Math.hypot(r.vx, r.vy);
-            r.vx += (T.fly ? (T.fly - r.vx) * T.ease : T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
+            r.vx += (T.fly ? (Math.max(T.fly * (1 + T.aidFly * r.aid), pushed(r, T)) - r.vx) * T.ease : T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
             r.vy -= (held === wings ? T.drop : r.vy > 0 ? T.rise : T.glide) * DT;
             r.x += r.vx * DT; r.y += r.vy * DT;
             duck(r, x0, y0, c);
@@ -236,13 +257,17 @@
         } else {
             const s = slopeAt(c, r.route, r.x), cos = 1 / Math.sqrt(1 + s * s);
             r.ice = onIce(c, r.route, r.x);
-            const heap = heapAt(c, r.x), pull = wings ? (!held ? 1 : s < 0 ? T.heavy : T.toil) : s < 0 ? T.rush : 1;
+            let heap = heapAt(c, r.x); const pull = wings ? (!held ? 1 : s < 0 ? T.heavy : T.toil) : s < 0 ? T.rush : 1;
             // the snow holds on to you: nothing but an uppah takes you off it
             r.v += (-T.g * s * cos * pull - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
             if (r.done) r.v = Math.max(0, r.v - 5 * DT);
             if (r.wave) r.v -= T.waitDrag * DT;
+            if (r.aid && !r.done) r.v += T.aidA * r.aid * DT;
             r.slow = !r.done && !r.wave && r.v < T.vMin + 0.3;
             r.low = Math.min(r.wave ? Math.max(T.waitMin, r.pace) : T.vMin, r.low + T.waitRamp * DT); // after a wait he gets going again, he doesn't leap
+            const push = pushed(r, T);
+            if (push > r.v) r.v += (push - r.v) * Math.min(1, T.push * DT);
+            if (heap && r.wind > 0) { if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; say(r, { type: 'burst' }); } heap = null; }      // the wind takes him straight through
             if (heap && !r.done) {                          // whump: he sinks in, and ploughs out the other side by himself
                 if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; r.brushes++; r.streak = 0; say(r, { type: 'heap', long: heap.long, hit: r.v }); }
                 r.v += (T.heapV - r.v) * Math.min(1, T.heapK * DT); r.low = T.heapV; r.puffT = 0.35;
@@ -254,6 +279,8 @@
             r.y = groundY(c, r.route, r.x);
         }
 
+        for (const p of c.picks) if (x0 < p.x && r.x >= p.x && !r.done) take(r, r.y - groundY(c, 'low', r.x) > T.reach ? p.high : p.low, p, T);
+        if (r.nog > 0 || r.wind > 0) { r.nog = Math.max(0, r.nog - DT); r.wind = Math.max(0, r.wind - DT); if (!r.wind && r.hat === 'magic') { r.hat = ''; say(r, { type: 'calm' }); } }
         for (const b of c.bars) if (x0 < b.x && r.x >= b.x && r.y < b.hi) {
             r.brushes++; r.puffT = T.puff; r.streak = 0;
             if (r.air) r.vx *= T.brush; else r.v = Math.max(Math.min(r.low, T.vMin), r.v * T.brush);
@@ -262,6 +289,31 @@
         if (!r.done && r.x >= c.length) {                   // cross the line part-way through a tick
             r.done = (r.tick - 1 + (c.length - x0) / Math.max(1e-9, r.x - x0)) * DT;
             say(r, { type: 'finish' });
+        }
+    }
+    // the speed a power-up is pushing him towards, or 0
+    const pushed = (r, T) => r.done ? 0 : r.wind > 0 ? T.windV : r.nog > 0 ? T.nogV : 0;
+    function take(r, what, p, T) {
+        if (!what) return;
+        if (r.events) r.took.push(what);                    // not for a look ahead (ghost)
+        if (what === 'nog') r.nog = T.nogT;
+        else if (what === 'magic') { r.wind = T.windT; r.hat = 'magic'; }
+        else { r.pack = T.packT; r.hat = 'straw'; r.nog = r.wind = 0; r.deep = r.slow = false; r.streak = 0; }
+        say(r, { type: what, i: p.i });
+    }
+    // Packed into three snowballs under a straw hat. He drops to the snow, slides to a stop and stands
+    // there. It passes by itself; every tap shakes some of it off.
+    function packed(r, fresh, c, T) {
+        r.pack -= DT; r.asked = -99;
+        if (fresh) { r.pack -= T.shake; say(r, { type: 'shake' }); }
+        if (r.air) {
+            r.vx *= 0.88; r.vy = Math.min(r.vy, 1) - T.drop * DT; r.x += r.vx * DT; r.y += r.vy * DT;
+            const g = groundY(c, 'low', r.x);
+            if (r.y <= g) { r.y = g; r.air = false; r.route = 'low'; r.v = 0; r.landT = 0; say(r, { type: 'plop' }); }
+        } else { r.v *= 0.86; r.x += r.v * DT; r.y = groundY(c, 'low', r.x); }
+        if (r.pack <= 0) {
+            r.pack = r.air ? DT : 0;                        // not before he is down
+            if (!r.pack) { r.hat = ''; r.v = r.low = T.packV; say(r, { type: 'free' }); }
         }
     }
     // Uppah! Straight up, on top of what the slope gives: from a rise that is a big one.
@@ -331,9 +383,9 @@
     // where you come down if the finger stays as it is, and whether that is on the bridge
     function fall(r, held, c, T) {
         let x = r.x, y = r.y, vx = r.vx, vy = r.vy, deck = onDeck(c, x), over = deck && y > sample(c.high, c.n, x) - 0.35;
-        const h = 2 * DT, wings = c.play === 'wings';
+        const h = 2 * DT, wings = c.play === 'wings', to = pushed(r, T);
         for (let i = 0; i < 110; i++) {
-            if (T.fly) vx += (T.fly - vx) * T.ease * h;
+            if (T.fly) vx += (Math.max(T.fly * (1 + T.aidFly * r.aid), to) - vx) * T.ease * h;
             vy -= (held === wings ? T.drop : vy > 0 ? T.rise : T.glide) * h; x += vx * h; y += vy * h;
             const on = onDeck(c, x), d = on ? sample(c.high, c.n, x) : 0;
             if (on && !deck) over = y > d - 0.35;
@@ -366,8 +418,11 @@
     }
     // Game A: press a stride before the heap, hang on until letting go would bring you down past it.
     function wantsOver(r, c, T, o) {
+        if (r.pack > 0) return !r.held && r.tick % 14 === 0;               // tap, tap, tap: shake it off
         if (!r.air) {
             if (r.held) return false;
+            const p = c.picks.find(q => q.x > r.x);         // hop for the high one, or stay down for the low one
+            if (p && p.x < r.x + 2.3 && p.x > r.x + 0.9 && (o.high ? o.high(p, r) : p.high && p.high !== 'straw')) return true;
             const h = c.heaps.find(q => q.b > r.x);
             return !!h && !(o.skip && o.skip(h.i, r)) && (r.deep || r.x > h.a - (o.lead || 1.1) && r.x < h.a);
         }
@@ -393,6 +448,13 @@
         if (c.play) { // slip: how often he muffs a heap, or a rise, altogether; first: what he does at the very first one
             const lots = c.crests.map(() => R());
             plan.lead = o.lead; plan.lift = o.lift; plan.dive = o.dive;
+            const hats = c.picks.map(() => R());            // and which hat he goes for: mostly the right one, less often when he is well ahead
+            plan.high = (p, r) => {
+                if (p.high === 'nog') return hats[p.i] < (o.thirst === undefined ? 0.8 : o.thirst);
+                if (!p.high || !p.low) return false;
+                const fooled = r.slip > 0.6 ? Math.max(0.6, o.fooled || 0) : r.slip === 0 ? 0 : o.fooled === undefined ? 0.3 : o.fooled, right = p.high !== 'straw';
+                return hats[p.i] < fooled ? !right : right;
+            };
             plan.skip = (i, r) => i === 0 && o.first !== undefined ? o.first : lots[i] < (r.slip < 0 ? o.slip || 0 : r.slip);
         }
         const rests = [];
@@ -425,24 +487,34 @@
 
     // In the trials they show you the first one: the snowman does it right, the other one doesn't.
     const TRIAL_RIVALS = {
+        ansel: { sigma: 0.09, first: false },
         snowman: { sigma: 0.09, first: false },
         papa: { sigma: 0.09, first: true },
         gigi: { sigma: 0.11, first: true },
     };
 
     // ── a race ───────────────────────────────────────────────────────────────────────────────
-    // riders[1] is always the player, in the middle lane.
+    // riders[1] is always the player, in the middle lane, whoever they are (me). Anybody but Ansel races
+    // Ansel and the snowman; Ansel races the snowman and whoever turns up (near).
+    // director: { make(race) } gives { step(race) }, called once a tick before anybody moves. It may set slip
+    // and aid on the rivals and nothing else. rivals.js sets it; without one the old rule below holds.
+    const plug = { director: null };
     class Race {
         constructor(o) {
             this.T = tuned(o.hill, o.tune);
             this.c = makeCourse(o.hill, this.T);
             this.seed = o.seed >>> 0;
-            this.ids = [o.far || 'snowman', 'ansel', o.near || 'papa'];
-            this.riders = this.ids.map((id, i) => makeRider(id, this.c, this.T, this.c.start[i]));
-            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || this.c.play && TRIAL_RIVALS[id] || Object.assign({}, RIVALS[id], { rest: RIVALS[id].rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
+            this.me = o.me || 'ansel';
+            this.ids = [o.far || 'snowman', this.me, this.me !== 'ansel' ? 'ansel' : o.near || o.hill.rival || 'papa'];
+            const cast = o.hill.level ? CAST : {};          // in the six levels everybody is a little different
+            this.Ts = this.ids.map(id => cast[id] ? Object.assign({}, this.T, cast[id].body) : this.T);
+            this.tempers = this.ids.map(id => cast[id] && cast[id].slips || [this.T.slipMore, this.T.slip, 0]);
+            this.riders = this.ids.map((id, i) => makeRider(id, this.c, this.Ts[i], this.c.start[i]));
+            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || cast[id] && cast[id].habits || this.c.play && (TRIAL_RIVALS[id] || TRIAL_RIVALS.papa) || Object.assign({}, RIVALS[id] || RIVALS.gigi, { rest: (RIVALS[id] || RIVALS.gigi).rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
             this.tick = 0;
             this.edges = [];        // the player's presses and releases, [tick, held]
             this.last = false;
+            this.director = o.hill.level && plug.director ? plug.director.make(this) : null;
         }
         get player() { return this.riders[1]; }
         step(held) {
@@ -453,12 +525,15 @@
                 r.events.length = 0;
                 if (i === 1) return;
                 const lead = r.x - p.x;
-                r.slip = lead > T.slipAhead ? T.slipMore : lead < -T.slipBehind ? 0 : T.slip;
+                if (this.director) return;
+                const [more, even, less] = this.tempers[i], last = this.Ts[i] !== T && r.x > c.length - 45;     // no perfect riding from behind over the last stretch
+                r.slip = lead > T.slipAhead ? more : lead < -T.slipBehind && !last ? less : even;
                 // no waiting over the last stretch: a race to the line is a race
                 r.wave = T.wait && !r.done && r.x < c.length - T.waitStop && lead > (r.wave ? T.waitEnd + (i ? 0 : T.waitGap / 2) : T.waitLead + (i ? 0 : T.waitGap));
                 r.pace = lead < T.waitNear + (i ? 0 : T.waitGap) && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
             });
-            this.riders.forEach((r, i) => stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, T), c, T));
+            if (this.director) this.director.step(this);
+            this.riders.forEach((r, i) => stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, this.Ts[i]), c, this.Ts[i]));
             this.tick++;
         }
         get over() { return this.riders.every(r => r.done); }
@@ -479,6 +554,6 @@
         return tick => { while (i < edges.length && edges[i][0] <= tick) held = !!edges[i++][1]; return held; };
     }
 
-    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, RIVALS, tuned, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
+    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, LEVELS, CAST, FAMILY, RIVALS, plug, tuned, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
         ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
 });

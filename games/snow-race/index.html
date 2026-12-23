@@ -30,7 +30,7 @@
         h1, #place { margin: 0; font-weight: 400; color: var(--gold); letter-spacing: 1px;
             text-shadow: -3px 0 var(--ink), 3px 0 var(--ink), 0 -3px var(--ink), 0 3px var(--ink), -3px -3px var(--ink), 3px -3px var(--ink), -3px 3px var(--ink), 3px 3px var(--ink), 0 7px var(--ink); }
         h1 { font-size: clamp(20px, calc((100vw - 250px) / 20), 44px); line-height: 1.25; }
-        .how { margin: 12px 0 0; font-size: clamp(10px, 1.7vw, 15px); color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink); }
+        .how { white-space: pre-line; margin: 12px 0 0; font-size: clamp(10px, 1.7vw, 15px); color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink); }
         .go { margin-top: auto; font-size: clamp(12px, 2vw, 18px); padding: 10px 16px; background: var(--red); color: #fff; border: 4px solid var(--ink); animation: beat 1s steps(2) infinite; }
         @keyframes beat { 50% { transform: translateY(-4px); } }
 
@@ -82,7 +82,7 @@
 
     <div id="title">
         <h1>THE GREAT SNOW RACE</h1>
-        <p class="how">TAP TO UPPAH! HOLD TO FLY.</p>
+        <p class="how" id="how">TAP TO UPPAH! HOLD TO FLY.</p>
         <p class="turn">TURN YOUR PHONE SIDEWAYS</p>
         <div class="go">TAP TO RACE</div>
     </div>

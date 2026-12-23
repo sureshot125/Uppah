@@ -45,6 +45,13 @@
         // rivals well ahead sit up and wave until you have caught up; sitting up is slow
         wait: true, waitLead: 7, waitGap: 4, waitEnd: 0, waitStop: 60, waitDrag: 3, waitMin: 3.4,     // waitGap: the far one stops sooner, so two never wait in a heap
         waitIdle: 3, waitNear: 3.4, waitRamp: 15, // but passing takes an uppah: this long without one and they speed up, this many m/s each second, to slide along just in front
+        // only the trials below use these; at these values they change nothing
+        fly: 0, ease: 5,        // every hop settles to this speed, so the same press always carries as far; how quickly
+        rush: 1,                // how much harder a downhill pulls
+        heavy: 1, toil: 1,      // game B: how much harder a slope pulls with the finger down, going down and going up
+        short: [1.8, 0], long: [3, 2], // a heap: from this far before the top of a rise to this far past it
+        heapV: 2.5, heapK: 8, heapUp: 4.5, // ploughing through one: the speed you sink to, how fast, and the hop that gets you out
+        slip: 0.3, slipAhead: 5, slipBehind: 5, slipMore: 0.75, // how often a rival muffs one; this far ahead, more often; this far behind, never
     };
 
     // ── hills ────────────────────────────────────────────────────────────────────────────────
@@ -74,6 +81,40 @@
         },
     ];
 
+    // ── two trials ───────────────────────────────────────────────────────────────────────────
+    // The same riders on the same snow, with two answers to "what is the button for?"
+    //   A, heaps:  press and you go up, over the heap in your way; hang on for a long one.
+    //   B, wings:  hold and you are heavy, and shoot down the hill; let go on the way up and you fly.
+    // No bars, bridges, belly flops, speed for a clean landing or rivals who wait.
+    const PLAIN = { again: 0, flop: 9, swoosh: 0, wait: false, waitIdle: 1e9, waitRamp: 8 };
+    const TRIALS = {
+        a: {
+            id: 'heaps', name: 'GAME A', play: 'heaps', start: [7, 0, 3.6], // the rivals set off just ahead, so they meet each heap first
+            tune: Object.assign({}, PLAIN, { fly: 6.5, glide: 4.2, rush: 2.2, slip: 0.4, slipAhead: 2.5 }),
+            items: [
+                { type: 'flat', L: 12 },
+                { L: 21, A: 1.5, heap: 'short' }, { L: 21, A: 1.5, heap: 'short' },
+                { L: 24, A: 1.8, heap: 'long' }, { L: 24, A: 1.8, heap: 'long' },
+                { L: 18, A: 1.4, heap: 'short' }, { L: 18, A: 1.4, heap: 'short' },
+                { L: 24, A: 1.8, heap: 'long' },
+                { L: 40, A: 3.2, peak: 0.3, heap: 'long' },
+            ], tail: -14,
+        },
+        b: {
+            id: 'wings', name: 'GAME B', play: 'wings', start: [7, 0, 3.6],
+            tune: Object.assign({}, PLAIN, { heavy: 1.75, toil: 3.5, uppah: 5, rise: 9.3, glide: 7.6, drop: 31.6, k: 0.015, kAir: 0.02, vMin: 4.8, slip: 0.55, slipAhead: 2, slipMore: 0.8 }), // slips set so a beginner wins about a third of races in both games
+            items: [
+                { type: 'drop', L: 15, A: 2 },              // first of all, a hill to hold on down
+                { L: 26, A: 2.2, peak: 0.42 }, { L: 26, A: 2.2, peak: 0.42 },
+                { L: 26, A: 2.4, peak: 0.42 }, { L: 30, A: 3, peak: 0.42 },
+                { L: 22, A: 1.8, peak: 0.42 }, { L: 22, A: 1.8, peak: 0.42 },
+                { L: 30, A: 3, peak: 0.42 },
+                { L: 40, A: 3.4, peak: 0.32 },
+            ], tail: -14,
+        },
+    };
+    const tuned = (def, over) => Object.assign({}, TUNE, def.tune || {}, over || {});
+
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const lerp = (a, b, t) => a + (b - a) * t;
     const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -93,7 +134,7 @@
 
     // Turns a hill's list into sampled ground, crests, bars, ice and bridges.
     function makeCourse(def, tune) {
-        const T = tune || TUNE;
+        const T = tune || tuned(def);
         let length = def.tail || 16;
         for (const it of def.items) length += it.type === 'fork' ? it.L * (it.peak || PEAK) + it.len : it.L;
         const n = Math.ceil((length + RUNOUT) / STEP) + 2;
@@ -101,11 +142,12 @@
         const base = x => -T.slope * Math.min(x, length + 6);
         const put = (arr, a, b, f) => { for (let i = Math.max(0, Math.ceil(a / STEP)); i <= Math.min(n - 1, b / STEP); i++) arr[i] = f(i * STEP); };
         put(low, 0, n * STEP, () => 0);
-        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, crests: [], bars: [], forks: [] };
+        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, crests: [], bars: [], forks: [], heaps: [], play: def.play || '', start: def.start || [0, 0, 0] };
         let x = 0;
         for (const it of def.items) {
             const a = x, A = (it.A || 0) * T.relief;
             if (it.type === 'flat') { x += it.L; continue; }
+            if (it.type === 'drop') { put(low, a, a + it.L, u => A * (1 - wave((u - a) / it.L))); x += it.L; continue; }     // start at the top of a slope
             const top = a + it.L * (it.peak || PEAK);
             put(low, a, top, u => A * wave((u - a) / (top - a)));
             if (it.type === 'fork') {
@@ -124,6 +166,7 @@
             } else {
                 put(low, top, a + it.L, u => A * (1 - wave((u - top) / (a + it.L - top))));
                 c.crests.push({ x: top, a, end: a + it.L, A, bar: !!it.bar });
+                if (it.heap) c.heaps.push({ a: top - T[it.heap][0], b: top + T[it.heap][1], long: it.heap === 'long', i: c.heaps.length });
                 x = a + it.L;
             }
         }
@@ -158,44 +201,53 @@
         const arr = route === 'high' && onDeck(c, x) ? c.high : c.low;
         return (sample(arr, c.n, x + 0.1) - sample(arr, c.n, x - 0.1)) / 0.2;
     };
+    const heapAt = (c, x) => { for (const h of c.heaps) if (x >= h.a && x < h.b) return h; return null; };
     const onIce = (c, route, x) => !(route === 'high' && onDeck(c, x)) && c.ice[clamp(Math.round(x / STEP), 0, c.n - 1)] === 1;
 
     // ── one rider ────────────────────────────────────────────────────────────────────────────
     function makeRider(id, c, T, x0) {
         return { id, x: x0 || 0, y: groundY(c, 'low', x0 || 0), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
             held: false, tick: 0, asked: -99, hopAt: 0, hopX: 0, flapAt: 0, pace: 0, low: T.vMin, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
+            deep: false, sunk: 0, slip: -1, // in a heap; one bit for every heap he has ploughed; how often he muffs one just now
             flops: 0, brushes: 0, uppahs: 0, swooshes: 0, done: 0, events: [] };
     }
     const say = (r, e) => { if (r.events) r.events.push(e); };
 
     function stepRider(r, held, c, T) {
+        held = !!held;
         const x0 = r.x, y0 = r.y;
-        const fresh = held && !r.held;
-        if (fresh) r.asked = r.tick;                        // the press is what counts
+        const wings = c.play === 'wings', fresh = wings ? !held && r.held : held && !r.held;
+        if (fresh) r.asked = r.tick;                        // the press is what counts; in game B, letting go
         r.held = held; r.tick++;
         r.puffT = Math.max(0, r.puffT - DT);
         r.landT += DT;
         if (!r.air && (r.tick - 1 - r.asked) * DT <= T.early) uppah(r, c, T, 1);                       // after the finish line too
         else if (held && !r.air && !r.done && T.again && climbing(r, c, T)) uppah(r, c, T, T.again);
-        else if (fresh && r.air) { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }        // nothing to push off from: he only flaps
+        else if (fresh && r.air && !wings) { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }        // nothing to push off from: he only flaps
 
         if (r.air) {
             r.airT += DT;
             const sp = Math.hypot(r.vx, r.vy);
-            r.vx += (T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
-            r.vy -= (!held ? T.drop : r.vy > 0 ? T.rise : T.glide) * DT;
+            r.vx += (T.fly ? (T.fly - r.vx) * T.ease : T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
+            r.vy -= (held === wings ? T.drop : r.vy > 0 ? T.rise : T.glide) * DT;
             r.x += r.vx * DT; r.y += r.vy * DT;
             duck(r, x0, y0, c);
             touch(r, x0, y0, held, c, T);
         } else {
             const s = slopeAt(c, r.route, r.x), cos = 1 / Math.sqrt(1 + s * s);
             r.ice = onIce(c, r.route, r.x);
+            const heap = heapAt(c, r.x), pull = wings ? (!held ? 1 : s < 0 ? T.heavy : T.toil) : s < 0 ? T.rush : 1;
             // the snow holds on to you: nothing but an uppah takes you off it
-            r.v += (-T.g * s * cos - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
+            r.v += (-T.g * s * cos * pull - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
             if (r.done) r.v = Math.max(0, r.v - 5 * DT);
             if (r.wave) r.v -= T.waitDrag * DT;
             r.slow = !r.done && !r.wave && r.v < T.vMin + 0.3;
             r.low = Math.min(r.wave ? Math.max(T.waitMin, r.pace) : T.vMin, r.low + T.waitRamp * DT); // after a wait he gets going again, he doesn't leap
+            if (heap && !r.done) {                          // whump: he sinks in, and ploughs out the other side by himself
+                if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; r.brushes++; r.streak = 0; say(r, { type: 'heap', long: heap.long, hit: r.v }); }
+                r.v += (T.heapV - r.v) * Math.min(1, T.heapK * DT); r.low = T.heapV; r.puffT = 0.35;
+            }
+            r.deep = !!heap && !r.done;
             if (!r.done) r.v = Math.max(r.low, r.v);
             r.x += r.v * cos * DT;
             if (r.route === 'high' && !onDeck(c, r.x)) r.route = 'low';
@@ -216,7 +268,8 @@
     function uppah(r, c, T, size) {
         let s = 0;
         if (!r.air) { s = slopeAt(c, r.route, r.x); const cos = 1 / Math.sqrt(1 + s * s); r.vx = r.v * cos; r.vy = r.v * s * cos; }
-        r.vy = Math.max(r.vy, -1) + T.uppah * size;         // the same hop on the way down a slope as on the flat
+        r.vy = Math.max(r.vy, -1) + (r.deep ? T.heapUp : T.uppah) * size;         // the same hop on the way down a slope as on the flat
+        r.deep = false;
         r.air = true; r.airT = 0; r.asked = -99; r.hopAt = r.tick; r.hopX = r.x; r.flapAt = 0; r.uppahs++; r.over = size === 1 && s > T.climb;
         say(r, { type: 'uppah', up: clamp(s / 0.3, 0, 1), size });
     }
@@ -253,7 +306,9 @@
         // how square you meet the snow: 0 is right along the slope, 1 is flat on your belly
         const square = hit / Math.max(1, Math.hypot(r.vx, r.vy));
         let how = 'land';
-        if (land === 'high' && c.forks.some(f => r.hopX <= f.deck + 0.5 && r.x >= f.deck && r.x <= f.end)) { how = 'swoosh'; r.streak++; r.best = Math.max(r.best, r.streak); }  // over the gap and onto the bridge: always worth a cheer, never a flop
+        const over = c.heaps.length ? c.heaps.find(h => r.hopX < h.a && r.x >= h.b) : null;
+        if (c.heaps.length) { if (over) { how = 'swoosh'; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); } }    // stars for a heap cleared whole, and for nothing else
+        else if (land === 'high' && c.forks.some(f => r.hopX <= f.deck + 0.5 && r.x >= f.deck && r.x <= f.end)) { how = 'swoosh'; r.streak++; r.best = Math.max(r.best, r.streak); }  // over the gap and onto the bridge: always worth a cheer, never a flop
         else if (square > T.flop && flown > T.flopAir && land !== 'high') { how = 'flop'; r.v = Math.max(T.vMin, along * T.flopKeep); r.flops++; r.puffT = T.puff; r.streak = 0; }
         else if (flown > T.settle && square < T.clean && s < -0.1 && r.over && !(r.flapAt && (r.tick - r.flapAt) * DT > T.early)) { how = 'swoosh'; r.v += T.swoosh; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); }
         else if (flown > T.settle) r.streak = 0;
@@ -275,10 +330,11 @@
     }
     // where you come down if the finger stays as it is, and whether that is on the bridge
     function fall(r, held, c, T) {
-        let x = r.x, y = r.y, vy = r.vy, deck = onDeck(c, x), over = deck && y > sample(c.high, c.n, x) - 0.35;
-        const h = 2 * DT;
+        let x = r.x, y = r.y, vx = r.vx, vy = r.vy, deck = onDeck(c, x), over = deck && y > sample(c.high, c.n, x) - 0.35;
+        const h = 2 * DT, wings = c.play === 'wings';
         for (let i = 0; i < 110; i++) {
-            vy -= (!held ? T.drop : vy > 0 ? T.rise : T.glide) * h; x += r.vx * h; y += vy * h;
+            if (T.fly) vx += (T.fly - vx) * T.ease * h;
+            vy -= (held === wings ? T.drop : vy > 0 ? T.rise : T.glide) * h; x += vx * h; y += vy * h;
             const on = onDeck(c, x), d = on ? sample(c.high, c.n, x) : 0;
             if (on && !deck) over = y > d - 0.35;
             deck = on;
@@ -291,6 +347,7 @@
     // `at` this share of the way up a rise. In the air: hang on until letting go would bring them
     // down `far` this share of the way down the other side. low(crest): stay down for this one.
     function wants(r, c, T, o) {
+        if (c.play) return (c.play === 'heaps' ? wantsOver : wantsWings)(r, c, T, o);
         const at = o.at === undefined ? 0.45 : o.at, far = o.far === undefined ? 0.3 : o.far;
         if (!r.air) {
             if (r.held) return false;                       // a finger left down has to come up first
@@ -307,11 +364,37 @@
         if (was && r.x < was.end && (!k || to.x < k.a + 0.3 * (k.x - k.a))) k = was;     // already over the top
         return !k || to.x < k.x + far * (k.end - k.x);
     }
+    // Game A: press a stride before the heap, hang on until letting go would bring you down past it.
+    function wantsOver(r, c, T, o) {
+        if (!r.air) {
+            if (r.held) return false;
+            const h = c.heaps.find(q => q.b > r.x);
+            return !!h && !(o.skip && o.skip(h.i, r)) && (r.deep || r.x > h.a - (o.lead || 1.1) && r.x < h.a);
+        }
+        if (!r.held) return false;
+        const h = c.heaps.find(q => q.a > r.hopX && q.a < r.hopX + 5);
+        return !!h && fall(r, false, c, T).x < h.b + 0.4;
+    }
+    // Game B: heavy all the way down, let go a little way up the next rise, and fold up again as soon
+    // as that brings you down on the far side.
+    function wantsWings(r, c, T, o) {
+        const here = c.crests.findIndex(q => r.x + 2 < q.end);
+        if (o.skip && here >= 0 && r.x + 2 > c.crests[here].a && o.skip(here, r)) return false; // muffed: lets go before the rise has begun and forgets to tuck again
+        if (r.air) { const x = fall(r, true, c, T).x, k = c.crests.find(q => x < q.end); return !k || x > k.x + (o.dive || 0.06) * (k.end - k.x); }
+        const k = c.crests.find(q => r.x < q.end);
+        if (!k || r.x < k.a || r.x >= k.x) return true;
+        return (r.x - k.a) / (k.x - k.a) < (o.lift || 0.4);
+    }
     //   sigma: timing error in seconds; bias: habitually late (+) or early (-); miss: chance of not
     //   noticing a rise at all; rest: chance of just enjoying the ride for a while.
     function makeBot(o, c, seed) {
         const R = rng(seed), lead = 0.13, queue = [], picks = c.crests.map(k => o.high !== undefined && k.fork ? R() < o.high : true);
         const plan = { at: o.at, far: o.far, low: k => k.fork && !picks[c.crests.indexOf(k)] };
+        if (c.play) { // slip: how often he muffs a heap, or a rise, altogether; first: what he does at the very first one
+            const lots = c.crests.map(() => R());
+            plan.lead = o.lead; plan.lift = o.lift; plan.dive = o.dive;
+            plan.skip = (i, r) => i === 0 && o.first !== undefined ? o.first : lots[i] < (r.slip < 0 ? o.slip || 0 : r.slip);
+        }
         const rests = [];
         for (let x = 14; x < c.length - 6; x += 12) if (R() < (o.rest || 0)) rests.push([x, x + 5 + 5 * R()]);
         let want = false, now = false, skip = false;
@@ -340,16 +423,23 @@
         gigi: { sigma: 0.10, at: 0.65, far: 0.3, rest: 0.18, high: 0.6 },      // leaves it late
     };
 
+    // In the trials they show you the first one: the snowman does it right, the other one doesn't.
+    const TRIAL_RIVALS = {
+        snowman: { sigma: 0.09, first: false },
+        papa: { sigma: 0.09, first: true },
+        gigi: { sigma: 0.11, first: true },
+    };
+
     // ── a race ───────────────────────────────────────────────────────────────────────────────
     // riders[1] is always the player, in the middle lane.
     class Race {
         constructor(o) {
-            this.T = Object.assign({}, TUNE, o.tune || {});
+            this.T = tuned(o.hill, o.tune);
             this.c = makeCourse(o.hill, this.T);
             this.seed = o.seed >>> 0;
             this.ids = [o.far || 'snowman', 'ansel', o.near || 'papa'];
-            this.riders = this.ids.map(id => makeRider(id, this.c, this.T));
-            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || Object.assign({}, RIVALS[id], { rest: RIVALS[id].rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
+            this.riders = this.ids.map((id, i) => makeRider(id, this.c, this.T, this.c.start[i]));
+            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || this.c.play && TRIAL_RIVALS[id] || Object.assign({}, RIVALS[id], { rest: RIVALS[id].rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
             this.tick = 0;
             this.edges = [];        // the player's presses and releases, [tick, held]
             this.last = false;
@@ -363,6 +453,7 @@
                 r.events.length = 0;
                 if (i === 1) return;
                 const lead = r.x - p.x;
+                r.slip = lead > T.slipAhead ? T.slipMore : lead < -T.slipBehind ? 0 : T.slip;
                 // no waiting over the last stretch: a race to the line is a race
                 r.wave = T.wait && !r.done && r.x < c.length - T.waitStop && lead > (r.wave ? T.waitEnd + (i ? 0 : T.waitGap / 2) : T.waitLead + (i ? 0 : T.waitGap));
                 r.pace = lead < T.waitNear + (i ? 0 : T.waitGap) && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
@@ -388,6 +479,6 @@
         return tick => { while (i < edges.length && edges[i][0] <= tick) held = !!edges[i++][1]; return held; };
     }
 
-    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, RIVALS, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
+    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, RIVALS, tuned, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
         ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
 });

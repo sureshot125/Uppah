@@ -16,6 +16,30 @@ You are the one with the gold ring and the yellow arrow.
 
 After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter) or the next hill. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. AGAIN is a rematch with the same rivals. P or Escape pauses, M mutes. The gear opens **Try it**: camera, light, waiting rivals, the coaching hand, half speed, letting the AI drive, and *Replay last run*, which reruns your exact inputs.
 
+## Two games on trial
+
+Nobody could tell what today's button was *for*. So there are two other answers, on the same snow with the same riders. Switch in **Try it**, or open `index.html?game=a` or `?game=b`. On the finish card the second button swaps to the other one.
+
+- **Game A, heaps.** Press and you go up, over the snow heap in your way. Tap for a short one, hang on for a long one. Miss, and you plough through it.
+- **Game B, wings.** Hold and you are heavy, and shoot down the hill. Let go on the way up: Uppah! This is the Tiny Wings idea.
+
+Neither has bars, a bridge, belly flops, a speed bonus for landing, or rivals who wait. At the first rise the snowman shows how it's done and the other rival shows how it isn't. Rivals miss more when they lead and less when they trail, set so a beginner wins about as often in A as in B.
+
+`versus` in `sim.js` asks all three the same questions. 200 races for each kind of player:
+
+| | Today | A | B |
+| --- | --- | --- | --- |
+| Right move or none: metres apart after 1 s | 0.5 | 3.2 | 2.5 |
+| The same after 2 s | 2.4 | 9.5 | 6.5 |
+| Moments with the finger down when letting go shows within half a second | 41% | 41% | 96% |
+| The same, on the snow only | 11% | 0% | 100% |
+| A beginner wins | 31% | 29% | 29% |
+| Someone practised wins | 63% | 98% | 97% |
+| Tapping four times a second without looking wins | 1% | 1% | 17% |
+| The luckiest blind rhythm against a beginner | 1.3 s quicker | 1.9 s slower | 2.5 s quicker |
+
+Bots can say which rule shows and which rewards skill. They can't say which one is fun, or which one a child gets without being told. B's numbers were searched for; A's were mostly set by hand.
+
 ## Files
 
 - `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics, rivals and every tuning number (`TUNE`, `HILLS`).

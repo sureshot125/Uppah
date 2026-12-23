@@ -15,8 +15,8 @@
     'use strict';
     const isNode = typeof module === 'object' && module.exports;
     const S = isNode ? require('./rules.js') : root.SnowRules;
-    const { TUNE, HILLS, BODY, DT, makeCourse, makeRider, stepRider, makeBot, Race, slopeAt, groundY, clamp } = S;
-    const T0 = o => Object.assign({}, TUNE, o || {});
+    const { TUNE, HILLS, TRIALS, BODY, DT, makeCourse, makeRider, stepRider, makeBot, Race, slopeAt, groundY, clamp } = S;
+    const T0 = (o, hill) => S.tuned(hill || {}, o);
     const MAX = 60 * 90;
     const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), pct = v => Math.round(v * 100) + '%';
     const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
@@ -24,7 +24,7 @@
 
     // one rider alone on a hill
     function solo(hill, tune, ctl, o) {
-        const T = T0(tune), c = makeCourse(hill, T), r = makeRider('solo', c, T);
+        const T = T0(tune, hill), c = makeCourse(hill, T), r = makeRider('solo', c, T);
         const run = { edges: [], held: 0, air: 0, top: 0 };
         let h = false;
         while (r.tick < MAX && !r.done) {
@@ -45,7 +45,7 @@
         practised: { sigma: 0.08, rest: 0.03, at: 0.45, far: 0.3 },
         sharp: { sigma: 0.035, at: 0.45, far: 0.3 },
     };
-    const person = (name, hill, tune, seed) => { const T = T0(tune); return makeBot(typeof name === 'string' ? PEOPLE[name] : name, makeCourse(hill, T), seed); };
+    const person = (name, hill, tune, seed) => { const T = T0(tune, hill); return makeBot(typeof name === 'string' ? PEOPLE[name] : name, makeCourse(hill, T), seed); };
     // A steady rider who always presses the same share of the way up a rise: average time for each.
     const PLACES = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95];
     const pressAt = (hill, tune, n) => PLACES.map(at => mean(Array.from({ length: n || 4 }, (_, i) => solo(hill, tune, person({ sigma: 0.04, at }, hill, tune, i * 17 + 3)).t)));
@@ -55,7 +55,7 @@
     // THE FIRST QUESTION: does a press do anything you can see? From moments all over a normal run,
     // press or don't, and measure how far apart the two riders are a moment later.
     function press(hill, tune) {
-        const T = T0(tune), c = makeCourse(hill, T), from = [];
+        const T = T0(tune, hill), c = makeCourse(hill, T), from = [];
         solo(hill, tune, person('learner', hill, tune, 5), { trace: r => { if (r.tick % 9 === 0 && !r.air && !r.held && r.x < c.length - 15) from.push(Object.assign({}, r, { events: null })); } });
         const go = (r, f, secs) => { const g = Object.assign({}, r); for (let i = 0; i < Math.round(secs / DT); i++) stepRider(g, f(i * DT), c, T); return g; };
         const no = () => false, yes = () => true, tap = t => t < 0.1;
@@ -66,7 +66,7 @@
     // Every quarter of a metre of snow, ice and bridge, slow to fast, a tap and a hold: any spot where
     // a press leaves you on the ground is a broken promise. Returns those spots.
     function dead(hill, tune) {
-        const T = T0(tune), c = makeCourse(hill, T), bad = []; let n = 0;
+        const T = T0(tune, hill), c = makeCourse(hill, T), bad = []; let n = 0;
         for (const route of ['low', 'high']) for (let x = 0.5; x < c.length + 10; x += 0.25) {
             if (route === 'high' && !S.onDeck(c, x)) continue;
             for (const v of [5, 8, 11]) for (const secs of [0.1, 9]) {
@@ -87,7 +87,7 @@
 
     // The ceiling: a beam search over the button, a decision every 0.1 s.
     function planner(hill, tune, beam) {
-        const T = T0(tune), c = makeCourse(hill, T);
+        const T = T0(tune, hill), c = makeCourse(hill, T);
         let live = [{ r: Object.assign(makeRider('plan', c, T), { events: null }), path: null, h: false }], best = null;
         for (let d = 0; d < 900 && live.length && !best; d++) {
             const next = [];
@@ -120,9 +120,17 @@
         const a = r.air ? 1 : 0, up = r.air ? Math.min(2, r.y - groundY(c, 'low', r.x)) : 0;
         return [1, at(0) * (1 - a), at(0.25) * (1 - a), at(0.5) * (1 - a), a, a * up, a * at(0.35), a * at(0.6), a * r.vy * 0.3, near * (1 - a)];
     }
-    const policy = w => (r, T, c) => { const f = sees(r, c); let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * f[i]; return s > 0 && !(r.held && !r.air); };   // a new press needs the finger up first
-    function learner(hill, tune, seed, rounds, size) { // cross-entropy: try habits, keep the quick ones, vary them
-        const R = S.rng(seed), dim = 10, P = size || 16, m = new Array(dim).fill(0), sd = new Array(dim).fill(1);
+    const policy = w => (r, T, c) => { const f = w.length > 10 ? sees2(r, c) : sees(r, c); let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * f[i]; return s > 0 && !(r.held && !r.air && c.play !== 'wings'); };   // a new press needs the finger up first
+    // The same eyes for all three games when they are compared: slopes, height, falling, and something
+    // in the way (a bar or a heap), in front of him or underneath.
+    function sees2(r, c) {
+        const v = r.air ? r.vx : r.v, at = s => slopeAt(c, r.route, Math.min(r.x + v * s, c.length + 20)) * 3, a = r.air ? 1 : 0;
+        const block = c.heaps.find(h => h.b > r.x) || c.bars.map(b => ({ a: b.x, b: b.x + 0.5 })).find(b => b.b > r.x), gone = block ? block.a - r.x : 99;
+        return [1, at(0) * (1 - a), at(0.25) * (1 - a), at(0.5) * (1 - a), a, a * Math.min(2, r.y - groundY(c, 'low', r.x)), a * at(0.35), a * at(0.6), a * r.vy * 0.3,
+            (1 - a) * clamp(1 - gone / (v * 0.9), 0, 1), a * (block && gone < v * 0.35 ? 1 : 0)];
+    }
+    function learner(hill, tune, seed, rounds, size, eyes) { // cross-entropy: try habits, keep the quick ones, vary them
+        const R = S.rng(seed), dim = eyes || 10, P = size || 16, m = new Array(dim).fill(0), sd = new Array(dim).fill(1);
         const log = []; let races = 0, top = null;
         for (let g = 0; g < rounds; g++) {
             const pop = [];
@@ -199,6 +207,71 @@
             return { k, what, v: v[k], lo, hi, ok: off === 0 };
         });
         return { v, rows, lose, score: Math.max(0, 100 - lose * 12) };
+    }
+
+    // ── today's game, A and B, asked the same questions ──────────────────────────────────────
+    const GAMES = () => [['Today', HILLS[0]], ['A heaps', TRIALS.a], ['B wings', TRIALS.b]];
+    // Can you see it? A steady rider reaches a rise. From there he either does the right thing, or his
+    // finger stays where it was. How far apart are the two, one second and two seconds after they part?
+    function contrast(hill, tune) {
+        const T = T0(tune, hill), c = makeCourse(hill, T), out = { x1: [], y1: [], x2: [] };
+        for (const k of c.crests) {
+            const bot = makeBot({ sigma: 0, at: 0.35, far: 0.3 }, c, 3), r = Object.assign(makeRider('see', c, T), { events: null });
+            while (r.x < k.a - 1.5 && r.tick < MAX) stepRider(r, bot(r, T, c), c, T);
+            const good = Object.assign({}, r), lazy = Object.assign({}, r), was = r.held, sit = r.air ? null : was;
+            let since = -1, y1 = 0;
+            for (let i = 0; i < 420 && since < 120; i++) {
+                const h = bot(good, T, c);
+                if (since < 0 && h !== lazy.held && !good.air) since = 0;
+                stepRider(good, h, c, T); stepRider(lazy, since < 0 ? h : lazy.held, c, T);
+                if (since >= 0) { since++; if (since <= 60) y1 = Math.max(y1, Math.abs(good.y - lazy.y)); if (since === 60) out.x1.push(good.x - lazy.x); if (since === 120) out.x2.push(good.x - lazy.x); }
+            }
+            if (since >= 60) out.y1.push(y1);
+        }
+        return { x1: q(out.x1, 0.5), y1: q(out.y1, 0.5), x2: q(out.x2, 0.5), n: out.x1.length };
+    }
+    // Does the finger matter? Moments with the finger down, from people who hold too much: keep holding
+    // or let go, and half a second later is there a quarter of a metre between them, along or up?
+    function felt(hill, tune) {
+        const T = T0(tune, hill), c = makeCourse(hill, T); let n = 0, yes = 0, snow = 0, snowYes = 0;
+        for (const ctl of [hold, taps(48, 48), taps(48, 48, 24), taps(90, 20)]) solo(hill, tune, ctl, { trace: r => {
+            if (!r.held || r.tick % 7 || r.x > c.length - 12) return;
+            const a = Object.assign({}, r, { events: null }), b = Object.assign({}, a);
+            for (let i = 0; i < 30; i++) { stepRider(a, true, c, T); stepRider(b, false, c, T); }
+            const d = Math.abs(a.x - b.x) > 0.25 || Math.abs(a.y - b.y) > 0.25;
+            n++; yes += d; if (!r.air) { snow++; snowYes += d; }
+        } });
+        return { all: yes / n, snow: snowYes / snow };
+    }
+    // Races against the family: how often each kind of player comes first, and whether a beginner's
+    // better runs win more than their worse ones.
+    function wins(hill, make, n, tune) {
+        const runs = [];
+        for (let i = 0; i < n; i++) {
+            const race = new Race({ hill, seed: i + 1, near: i % 2 ? 'gigi' : 'papa', tune }), ctl = make(i * 13 + 7), p = race.player;
+            let lead = -1, swaps = 0, near = 0;
+            while (!p.done && race.tick < MAX) {
+                race.step(ctl(p, race.T, race.c));
+                const k = race.riders.filter(r => r.x > p.x).length; if (lead >= 0 && k !== lead) swaps++; lead = k;
+                near += race.riders.some(r => r !== p && Math.abs(r.x - p.x) < 7);
+            }
+            while (!race.over && race.tick < MAX) race.step(false);
+            runs.push({ t: p.done, place: race.order().find(e => e.r === p).place, swaps, near: near / (p.done / DT), sunk: p.brushes, stars: p.swooshes });
+        }
+        runs.sort((a, b) => a.t - b.t);
+        const f = n / 5 | 0;
+        return { t: mean(runs.map(r => r.t)), place: [1, 2, 3].map(k => runs.filter(r => r.place === k).length / n), fifths: [0, 1, 2, 3, 4].map(k => runs.slice(k * f, (k + 1) * f).filter(r => r.place === 1).length / f), swaps: mean(runs.map(r => r.swaps)), near: mean(runs.map(r => r.near)), sunk: mean(runs.map(r => r.sunk)), stars: mean(runs.map(r => r.stars)) };
+    }
+    // One column of the comparison. n: races for each kind of player.
+    function versus(hill, n, tune) {
+        n = n || 100;
+        const see = contrast(hill, tune), feel = felt(hill, tune), t = {}, first = {};
+        const kinds = { never: () => coast, held: () => hold, 'taps 1/s': s => taps(24, 36, s % 60), 'taps 2/s': s => taps(14, 16, s % 30), 'taps 4/s': s => taps(8, 7, s % 15) };
+        for (const p of Object.keys(PEOPLE)) kinds[p] = s => person(p, hill, tune, s);
+        let kid = null, pro = null;
+        for (const k of Object.keys(kinds)) { const w = wins(hill, kinds[k], k === 'never' || k === 'held' ? Math.min(n, 40) : n, tune); t[k] = w.t; first[k] = w.place; if (k === 'beginner') kid = w; if (k === 'practised') pro = w; }
+        const runs = [1, 2, 3, 4, 5].map(s => learner(hill, tune, s, 8, 12, 11)), until = goal => { const at = runs.map(r => (r.log.find(l => l.best < goal) || { races: Infinity }).races); return q(at, 0.5); };
+        return { see, feel, t, first, kid, pro, blind: mash(hill, tune).t, learns: until(t.never - 0.5), close: until(t.learner), top: Math.max(...[1, 2, 3].map(s => solo(hill, tune, person('sharp', hill, tune, s)).top)) };
     }
 
     // The inner loop: nudge the numbers, keep what scores better on every hill.
@@ -282,6 +355,27 @@
             }
             return table(['Hill', 'player', '1st', '2nd', '3rd', 'in front', 'passes a race', 'within 3 lengths', 'best rival ahead by, lengths'], rows);
         },
+        versus(n) {
+            const g = GAMES().map(([name, h]) => [name, versus(h, n || 40)]), row = (what, f) => [what, ...g.map(([, v]) => f(v))];
+            const three = p => p.map(pct).join(' / ');
+            return table(['', ...g.map(e => e[0])], [
+                row('CAN YOU SEE IT?  right move or none: metres apart after 1 s', v => f1(v.see.x1)),
+                row('   and up or down, at most, in that second, m', v => f1(v.see.y1)),
+                row('   metres apart after 2 s', v => f1(v.see.x2)),
+                row('DOES HOLDING MATTER?  moments where letting go shows', v => pct(v.feel.all)),
+                row('   the same, on the snow only', v => pct(v.feel.snow)),
+                row('DOES PRACTICE PAY?  beginner, s', v => f1(v.t.beginner)),
+                row('   learner', v => f1(v.t.learner)), row('   practised', v => f1(v.t.practised)), row('   sharp', v => f1(v.t.sharp)),
+                row('   a beginner comes 1st / 2nd / 3rd', v => three(v.first.beginner)), row('   practised', v => three(v.first.practised)),
+                row("   a beginner's wins, best fifth of runs to worst", v => v.kid.fifths.map(pct).join(' ')),
+                row('CAN YOU WIN WITHOUT THINKING?  never touching, s', v => f1(v.t.never)), row('   finger left down', v => f1(v.t.held)),
+                row('   tapping once a second', v => f1(v.t['taps 1/s'])), row('   twice', v => f1(v.t['taps 2/s'])), row('   four times', v => f1(v.t['taps 4/s'])),
+                row('   the luckiest blind rhythm', v => f1(v.blind)), row('   wins: held, 1/s, 2/s, 4/s', v => ['held', 'taps 1/s', 'taps 2/s', 'taps 4/s'].map(k => pct(v.first[k][0])).join(' ')),
+                row('CAN IT BE WORKED OUT?  never told: races to beat never touching', v => v.learns), row('   races to match a learner who was told', v => v.close),
+                row('IS IT A RACE?  places won and lost, beginner', v => f1(v.kid.swaps)), row('   time with someone close, beginner', v => pct(v.kid.near)),
+                row('   top speed, m/s', v => f1(v.top)),
+            ]);
+        },
         checks() {
             const out = [], ok = (name, v, note) => out.push((v ? 'PASS  ' : 'FAIL  ') + name + (note ? '  (' + note + ')' : ''));
             for (const hill of HILLS) {
@@ -305,7 +399,7 @@
                 for (const [n, ctl] of [['holding throughout', hold], ['never touching', coast], ['tapping every other tick', taps(1, 1)]]) {
                     const s = solo(hill, {}, ctl); ok(`${hill.name}: ${n} still finishes`, s.t < 90, f1(s.t) + ' s');
                 }
-                let lo = 99, hi = 0, bad = false; const c = makeCourse(hill, T0());
+                let lo = 99, hi = 0, bad = false; const c = makeCourse(hill, T0({}, hill));
                 for (const ctl of [hold, coast, person('sharp', hill, {}, 1), planner(hill).ctl]) solo(hill, {}, ctl, { trace: r => { const v = r.air ? r.vx : r.v; lo = Math.min(lo, v); hi = Math.max(hi, v); if (!isFinite(r.x + r.y + v) || r.y < groundY(c, 'low', r.x) - 0.05) bad = true; } });
                 ok(hill.name + ': nobody stops, runs away or sinks through the snow', !bad && lo > 1.5 && hi < 22, f1(lo) + ' to ' + f1(hi) + ' m/s');
                 const d = dead(hill); ok(hill.name + ': a press lifts you from every spot, snow, ice or bridge, tap or hold', !d.bad.length, d.n + ' presses, ' + d.bad.length + ' that do nothing' + (d.bad.length ? ', first at ' + d.bad[0].join(' ') : ''));
@@ -336,11 +430,35 @@
                     ok(`${hill.name}: nobody flies up through the bridge at ${Math.round(f.x0)} m`, tries > 0 && !through, tries + ' tries, ' + through + ' through');
                 }
             }
+            for (const hill of Object.values(TRIALS)) {
+                const T = T0({}, hill), c = makeCourse(hill, T), name = hill.name + ' ' + hill.id;
+                const run = ctl => { const race = new Race({ hill, seed: 42 }); while (!race.over && race.tick < MAX) race.step(ctl(race.tick)); return race; };
+                const R = S.rng(9); let h = false; const a = run(() => { if (R() < 0.05) h = !h; return h; }), b = run(S.replayer(a.edges));
+                ok(name + ': a recorded input list replays exactly', a.over && a.riders.every((r, i) => r.done === b.riders[i].done));
+                for (const [n, ctl] of [['holding throughout', hold], ['never touching', coast], ['tapping every other tick', taps(1, 1)]]) { const s = solo(hill, {}, ctl); ok(`${name}: ${n} still finishes`, s.t < 60, f1(s.t) + ' s'); }
+                let lo = 99, hi = 0, bad = false;
+                for (const ctl of [hold, coast, taps(8, 7), person('sharp', hill, {}, 1), person('beginner', hill, {}, 2)]) solo(hill, {}, ctl, { trace: r => { const v = r.air ? r.vx : r.v; lo = Math.min(lo, v); hi = Math.max(hi, v); if (!isFinite(r.x + r.y + v) || r.y < groundY(c, 'low', r.x) - 0.05) bad = true; } });
+                ok(name + ': nobody stops, runs away or sinks through the snow', !bad && lo > 1.5 && hi < 16, f1(lo) + ' to ' + f1(hi) + ' m/s');
+                const t = p => mean(Array.from({ length: 12 }, (_, i) => solo(hill, {}, person(p, hill, {}, i * 13 + 7)).t)), order = ['sharp', 'learner', 'beginner'].map(t).concat(solo(hill, {}, coast).t);
+                ok(name + ': better players are quicker, and anyone who tries beats never touching', order.every((v, i) => !i || v > order[i - 1]), order.map(f1).join(', '));
+                let shown = 0; for (let s = 1; s <= 10; s++) { const race = new Race({ hill, seed: s, near: s % 2 ? 'papa' : 'gigi' }), k = c.crests[0], seen = race.riders.map(() => 0); while (race.riders.some(r => r.x < k.x) && race.tick < 900) { race.step(false); race.riders.forEach((r, i) => { if (r.air && Math.abs(r.x - k.x) < 0.3) seen[i] = 1; }); } shown += seen[0] && !seen[2]; }
+                ok(name + ': at the first rise the snowman shows how, and the other rival shows how not to', shown === 10, shown + ' of 10');
+            }
+            { // game A: how much room there is to get a heap right, sliding in at the speed most people have there
+                const hill = TRIALS.a, T = T0({}, hill), c = makeCourse(hill, T);
+                const room = (long, secs) => q(c.heaps.filter(h => h.long === long && h.i).map(h => { let n = 0; for (let x = h.a - 7; x < h.a; x += 0.05) { const r = Object.assign(makeRider('room', c, T, x), { v: 7, y: groundY(c, 'low', x), events: null }); let k = 0; do stepRider(r, k++ * DT < secs, c, T); while (r.air && k < 240); if (r.x >= h.b && !r.brushes) n++; } return n * 0.05 / 7; }), 0.5);
+                const s = room(false, 0.1), l = room(true, 9), x = room(true, 0.1);
+                ok('GAME A heaps: a tap has time to clear a short heap, a hold a long one, and a tap is not enough for a long one', s > 0.3 && l > 0.3 && x < 0.1, 'room ' + f2(s) + ' s, ' + f2(l) + ' s, ' + f2(x) + ' s');
+            }
+            { // game B: what holding is for. Down a hill, finger down or up
+                const hill = TRIALS.b, T = T0({}, hill), c = makeCourse(hill, T), k = c.crests[1], go = held => { const r = Object.assign(makeRider('down', c, T, k.x), { v: 6, y: groundY(c, 'low', k.x), events: null, held }); let n = 0; while (r.x < k.end) { stepRider(r, held, c, T); n++; } return { t: n * DT, v: r.v }; }, d = go(true), u = go(false);
+                ok('GAME B wings: holding down a hill is plainly faster', d.v > u.v + 1.5, f1(d.v) + ' against ' + f1(u.v) + ' m/s at the bottom');
+            }
             return out.join('\n');
         },
     };
-    const TITLES = { checks: 'Must hold', score: 'Scorecard', players: 'Who is quick?', timing: 'What does a press do, and when?', learn: 'Can it be learned without being told?', family: 'Who wins a family race?' };
-    const api = { SECTIONS, TITLES, BANDS, PEOPLE, KNOBS, PLACES, solo, card, search, planner, learner, person, pressAt, press, dead, style, mash, hold, coast, taps, table };
+    const TITLES = { checks: 'Must hold', score: 'Scorecard', players: 'Who is quick?', timing: 'What does a press do, and when?', learn: 'Can it be learned without being told?', family: 'Who wins a family race?', versus: "Today's game, A or B? (takes a minute or two)" };
+    const api = { SECTIONS, TITLES, BANDS, PEOPLE, KNOBS, PLACES, solo, card, search, planner, learner, person, pressAt, press, dead, style, mash, contrast, felt, wins, versus, hold, coast, taps, table };
     if (isNode) {
         module.exports = api;
         if (require.main === module) for (const k of Object.keys(TITLES)) console.log(`\n== ${TITLES[k]}\n${SECTIONS[k]()}`);

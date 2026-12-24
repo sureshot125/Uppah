@@ -46,19 +46,46 @@
         wait: true, waitLead: 7, waitGap: 4, waitEnd: 0, waitStop: 60, waitDrag: 3, waitMin: 3.4,     // waitGap: the far one stops sooner, so two never wait in a heap
         waitIdle: 3, waitNear: 3.4, waitRamp: 15, // but passing takes an uppah: this long without one and they speed up, this many m/s each second, to slide along just in front
         // only the trials below use these; at these values they change nothing
-        fly: 0, ease: 5,        // every hop settles to this speed, so the same press always carries as far; how quickly
+        fly: 0, ease: 5,        // no hop is slower than this through the air; how quickly he gets there
+        sail: 1.2,              // above that only the wind slows him, so a hop for joy costs next to nothing. The hill's pull while he hangs on (pull: once he lets go)
         rush: 1,                // how much harder a downhill pulls
         heavy: 1, toil: 1,      // game B: how much harder a slope pulls with the finger down, going down and going up
-        short: [1.8, 0], long: [3, 2], // a heap: from this far before the top of a rise to this far past it
+        short: [1.8, 0], long: [2.9, 3.7], // a heap: from this far before the top of a rise to this far past it. A long one needs a real hold
         heapV: 2.5, heapK: 8, heapUp: 4.5, // ploughing through one: the speed you sink to, how fast, and the hop that gets you out
         // power-ups, one to each lane. Over the top of a rise: off the snow by `reach` takes the high one, lower takes the low one
         reach: 0.55, push: 3.5,                 // and how quickly a boost takes hold
+        before: 3, after: 1.5,                  // a good thing up there is yours if you are off the snow anywhere from this far before it to this far past it
         nogT: 2, nogV: 10.5,                    // egg nog: this many seconds of being pushed up to this speed
         windT: 3, windV: 12,                    // the magic hat: Jack Frost blows you along, and straight through any heap
-        packT: 1.5, shake: 0.25, packV: 6,      // the straw hat: packed into a snowman; each tap shakes off this much; the speed you pop out at
+        packT: 1.5, shake: 0.25, packV: 8,      // the straw hat: packed into a snowman; each tap shakes off this much; the speed you pop out at
         slip: 0.3, slipAhead: 5, slipBehind: 5, slipMore: 0.75, // how often a rival muffs one; this far ahead, more often; this far behind, never
         // the race director (rivals.js) leans on a rival a little, up (1) or down (-1), so that he keeps you company. Never on the player
         aidA: 2.5, aidFly: 0.2,                 // on the snow, m/s each second; in the air, this share of his speed
+        // bells: how near one you have to pass, up or down (on the snow, in the air along an arch), and how high it hangs over your path; metres between them along the snow and
+        // along an arch; the push each gives, up to a top speed; and the whoosh for a whole trail: seconds, and more for every bell in it, and speed (for a trail
+        // you have to hang on for: more)
+        ring: [0.45, 0.95], bellH: 0.4, lowGap: 2.2, arcGap: 1.2, bellV: 0.12, bellTop: 12, tuneT: [0.4, 0.1], tuneV: [11.5, 13],
+        // creek: how wide; or [the first floe, the others], and the gap before each: the first is a big one, for nobody comes at it at the same
+        // speed. A belly this far over the near edge is not in yet, and this close to the far one is out already
+        water: 7, floe: [4.8, 3.2], gap: [2.2, 1.8], edge: 0.35, brink: 0.5,
+        swimV: 4.2, swimK: 9, wetUp: 4.4, wetFly: 6,            // bobbing across; and a press in the water, a leap like a fish
+        climbT: 0.45, climbV: 4, wetT: 1.6,                    // climbing out: seconds and speed; and how long he drips
+        backT: 0.4, backV: 7.5,                                 // whatever stopped him, he shakes himself and is off again: a push, seconds and speed
+        floeV: 7.5, floeK: 12,                                  // a floe rocks and slows you to this, so the beat is the same for everybody
+        bank: 8, bankV: 9, bankK: 4,                            // and in the soft snow this far before the first one nobody goes faster than this, or he would fly right over it
+        most: 99,                                               // nobody goes faster than this, whatever he has picked up: he has to see what is coming
+        // ramp: from how far before the lip a press is the big one (and how long after it); the wedge's height; the throw with an uppah and
+        // without one; the least speed through the air for each; and the seconds of whoosh for coming down from a really long one
+        lip: 2.6, lipLate: 0.15, kick: 0.5, rampUp: 6.6, rampSelf: 2.4, rampV: 11, rampFly: 8, rampT: 0.8,
+        stripL: 6, stripT: 1, stripV: 13,                       // strip of ice: metres; the push, seconds and speed
+        boughL: 1.6, boughAt: 0.5, boughTop: 3.4, dumpT: 0.7, dumpV: 3.6, // bough: metres of track, from how high to how high; seconds under its snow, and the speed
+        // roller: its speed, and how near you are when it sets off. [half its length, how high is high enough, how tall]. Between those two heights he bounces off the top
+        rollV: 3, rollSee: 18, small: [0.7, 0.35, 1.3], big: [1.2, 0.7, 2], boing: 3.2,
+        rollT: 0.9, rollIn: 4.2, wriggle: 0.1, spitV: 8, spitUp: 3.6, // rolled up in it: seconds, speed, what a press saves; and how he comes out
+        behind: 9, burstT: 1.2, burstV: 11.5,                   // gifts: this many metres after the leader is well behind; what a burst of bells gives
+        // snowballs: winding up; how long he waits for a fair moment; speed, and the least and most time in the air; how far anyone throws; seconds of peace for the player after one
+        windup: 0.35, patience: 4, ballV: 14, ballMin: 1, ballMax: 1.5, ballFar: 28, peace: 12,
+        duck: 0.35, splatV: 0.6, splatMin: 4.5,                 // this high it goes under you; the speed you keep, but never less than this
     };
 
     // ── hills ────────────────────────────────────────────────────────────────────────────────
@@ -97,7 +124,7 @@
     const TRIALS = {
         a: {
             id: 'heaps', name: 'GAME A', play: 'heaps', start: [7, 0, 3.6], // the rivals set off just ahead, so they meet each heap first
-            tune: Object.assign({}, PLAIN, { fly: 6.5, glide: 4.2, rush: 2.2, slip: 0.4, slipAhead: 2.5 }),
+            tune: Object.assign({}, PLAIN, { fly: 6.4, k: 0.013, kAir: 0.016, sail: 1.4, glide: 5.3, rush: 1.7, vMin: 6, heapV: 4, most: 16, slip: 0.4, slipAhead: 2.5 }),
             items: [
                 { type: 'flat', L: 12 },
                 { L: 21, A: 1.5, heap: 'short' }, { L: 21, A: 1.5, heap: 'short' },
@@ -124,7 +151,15 @@
     // Game A's rules: Ansel, the snowman, and somebody different every time.
     //   nog: a mug of egg nog, hanging in the 'air' over the top or lying on the 'snow'.
     //   hats: [the one in the air, the one on the snow]. The magic one is a wind at your back; the straw one makes a snowman of you.
-    const SIX = Object.assign({}, TRIALS.a.tune, {});
+    // Each new thing asks the one button a different question. All but the creek and the fork are put on a rise or a flat with a key:
+    //   bells: 'low' stay down, 'hop' a tap, 'fly' a hold. They hang where a good rider really goes, whatever else is there.
+    //   strip: true. Polished ice: slide over it.          bough: true. A branch full of snow: stay under it.
+    //   ramp: true. A wedge at the top of a rise: uppah at the lip.     roller: 'small' (a tap) or 'big' (a hold). It sets off when you get near.
+    //   gift: true. Under a balloon over the top: hop for it.           creek: 6. That much water just past the top of a rise (8 past a ramp).
+    //   { type: 'creek', L: 22 } has a bank to jump from; floes: 1 to 3 makes stepping stones of it (L: 22, 27, 32).
+    //   { type: 'fork', high: 'bells' or 'gift' (bells and a gift), low: 'strip' (and bells) or 'bells' }: a treat on each road.
+    //   { type: 'drop', L: 20, A: 2 }: a longer way down, anywhere.
+    const SIX = Object.assign({}, TRIALS.a.tune);
     const LEVELS = [
         { rival: 'papa', name: 'FIRST SNOW', scene: { light: [0, 0.35], snow: 0.5, mist: 0.6 }, items: [{ type: 'flat', L: 12 }, { L: 21, A: 1.5, heap: 'short' }, { L: 21, A: 1.5, heap: 'short' }, { L: 20, A: 1.4, nog: 'air' }, { L: 21, A: 1.5, heap: 'short' }, { L: 24, A: 1.8, heap: 'long' }, { L: 18, A: 1.4, heap: 'short' }, { L: 40, A: 3.2, peak: 0.3, heap: 'long' }] },
         { rival: 'gigi', name: 'TWO HATS', scene: { light: [0.8, 1], aurora: true, lamps: true, moon: true, snow: 0.25 }, items: [{ type: 'flat', L: 12 }, { L: 21, A: 1.5, heap: 'short' }, { L: 24, A: 1.8, heap: 'long' }, { L: 18, A: 1.4, heap: 'short' }, { L: 20, A: 1.2, hats: ['magic', 'straw'] }, { L: 28, A: 2 }, { L: 24, A: 1.8, heap: 'long' }, { L: 40, A: 3.2, peak: 0.3, heap: 'long' }] },
@@ -132,6 +167,9 @@
     LEVELS.forEach((l, i) => { l.id = 'level' + (i + 1); l.level = i + 1; l.play = 'heaps'; l.start = [7, 0, 3.6]; l.tail = -14; l.tune = SIX; });
     const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario'];         // everybody Ansel can meet
     const tuned = (def, over) => Object.assign({}, TUNE, def.tune || {}, over || {});
+
+    // one of the family's own body: `body` gives numbers of his own, `times` makes some of the usual ones so many times as big (rush: 0.95)
+    const bodied = (T, who) => { const t = Object.assign({}, T, who.body); for (const k in who.times || {}) t[k] = T[k] * who.times[k]; return t; };
 
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const lerp = (a, b, t) => a + (b - a) * t;
@@ -150,50 +188,177 @@
     }
     const gauss = R => Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
 
-    // Turns a hill's list into sampled ground, crests, bars, ice and bridges.
+    // Turns a hill's list into sampled ground, crests, bars, ice and bridges, and everything that lies on it or hangs over it.
     function makeCourse(def, tune) {
         const T = tune || tuned(def);
         let length = def.tail || 16;
         for (const it of def.items) length += it.type === 'fork' ? it.L * (it.peak || PEAK) + it.len : it.L;
         const n = Math.ceil((length + RUNOUT) / STEP) + 2;
-        const low = new Float64Array(n), high = new Float64Array(n).fill(NaN), ice = new Uint8Array(n);
-        const base = x => -T.slope * Math.min(x, length + 6);
+        const low = new Float64Array(n), high = new Float64Array(n).fill(NaN), ice = new Uint8Array(n), base = new Float64Array(n);
         const put = (arr, a, b, f) => { for (let i = Math.max(0, Math.ceil(a / STEP)); i <= Math.min(n - 1, b / STEP); i++) arr[i] = f(i * STEP); };
-        put(low, 0, n * STEP, () => 0);
-        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, crests: [], bars: [], forks: [], heaps: [], picks: [], play: def.play || '', start: def.start || [0, 0, 0] };
-        let x = 0;
+        const c = { id: def.id, name: def.name, keen: def.keen === undefined ? 1 : def.keen, length, n, low, high, ice, base, crests: [], bars: [], forks: [], heaps: [], picks: [], play: def.play || '', start: def.start || [0, 0, 0],
+            bells: [], trails: [], creeks: [], ramps: [], strips: [], boughs: [], rollers: [], gifts: [], things: [] };
+        const spots = [], drop0 = def.items[0] && def.items[0].type === 'drop' ? def.items[0].A * T.relief : 0;
+        let x = 0, lvl = drop0;                             // lvl: how far a drop has taken the hill off its usual line
+        // A creek: down a bank to level water, a little bank on the far side, and then the longer way down.
+        const bed = (lip, H, w0, W, D0, end, floes) => {
+            const w1 = w0 + W, D1 = D0 + T.slope * W, out = w1 + 1.4, gaps = [], list = [];
+            put(low, lip, w0, u => lvl + H + (D0 - H) * wave((u - lip) / (w0 - lip)));
+            put(low, w0, w1, u => lvl + D0 + T.slope * (u - w0));
+            put(low, w1, out, u => lvl + D1 + 0.3 * wave((u - w1) / 1.4));
+            put(low, out, end, u => lvl + (D1 + 0.3) * (1 - wave((u - out) / (end - out))));
+            for (let k = 0, g = w0; k <= floes; k++) {
+                const b = floes ? g + T.gap[k ? 1 : 0] : w1, f = T.floe[k ? 1 : 0];
+                gaps.push({ a: g, b, k, wet: g + T.edge, dry: b - T.brink });
+                if (k < floes) list.push({ i: c.creeks.length, a: b, b: b + f, k });
+                g = b + f;
+            }
+            c.creeks.push({ i: c.creeks.length, a: w0, b: w1, lip, out, floes: list, gaps });
+        };
         for (const it of def.items) {
             const a = x, A = (it.A || 0) * T.relief;
-            if (it.type === 'flat') { x += it.L; continue; }
-            if (it.type === 'drop') { put(low, a, a + it.L, u => A * (1 - wave((u - a) / it.L))); x += it.L; continue; }     // start at the top of a slope
+            if (it.type === 'flat') { x += it.L; spots.push({ it, a, b: x, top: a + it.L / 2, flat: true }); continue; }
+            if (it.type === 'drop') {                       // a longer way down, and the rest of the hill lies that much lower
+                const from = lvl; x += it.L; lvl -= A;
+                put(low, a, x, u => from - A * wave((u - a) / it.L));
+                if (a > 0) { put(base, a, x, u => from - A * wave((u - a) / it.L)); put(base, x, n * STEP, () => lvl); }
+                put(low, x, n * STEP, () => lvl);
+                continue;
+            }
+            if (it.type === 'creek') {
+                const W = it.floes ? T.gap[0] + T.floe[0] + T.gap[1] + (it.floes - 1) * (T.floe[1] + T.gap[1]) : it.W || T.water, lip = a + clamp(it.L - W - 7.5, 3, 5.5), H = (it.A === undefined ? (it.floes ? 0.5 : 1) : it.A) * T.relief;
+                x += it.L;
+                put(low, a, lip, u => lvl + H * wave((u - a) / (lip - a)));
+                bed(lip, H, lip + 1.5, W, it.floes ? -0.5 : -0.4, x, it.floes || 0);
+                c.crests.push({ x: lip, a, end: x, A: H, creek: c.creeks.length - 1 });
+                spots.push({ it, a, b: x, top: lip, creek: c.creeks[c.creeks.length - 1] });
+                continue;
+            }
             const top = a + it.L * (it.peak || PEAK);
-            put(low, a, top, u => A * wave((u - a) / (top - a)));
+            put(low, a, top, u => lvl + A * wave((u - a) / (top - a)));
             if (it.type === 'fork') {
                 const end = top + it.len, D = 2, foot = top + 10, up = end - 9;
-                put(low, top, foot, u => A - (A + D) * wave((u - top) / 10));
+                put(low, top, foot, u => lvl + A - (A + D) * wave((u - top) / 10));
                 const n2 = Math.max(1, Math.round((up - foot) / 11)), bump = 0.55 * T.relief; // the brook has frozen in swells
-                put(low, foot, up, u => -D + bump * (0.5 - 0.5 * Math.cos(2 * Math.PI * n2 * (u - foot) / (up - foot))));
-                put(low, up, end, u => -D * (1 - wave((u - up) / 9)));
+                put(low, foot, up, u => lvl - D + bump * (0.5 - 0.5 * Math.cos(2 * Math.PI * n2 * (u - foot) / (up - foot))));
+                put(low, up, end, u => lvl - D * (1 - wave((u - up) / 9)));
                 const deck = top + 4, n3 = Math.max(1, Math.round((end - deck) / 14)); // and the bridge sways in as many
-                put(high, deck - 2 * STEP, end + 2 * STEP, u => { const t = (u - deck) / (end - deck); return (A - 0.5) * (1 - smooth((t - 0.25) / 0.75)) + 0.8 * T.relief * Math.sin(Math.PI * n3 * t) ** 2; });
+                put(high, deck - 2 * STEP, end + 2 * STEP, u => { const t = (u - deck) / (end - deck); return lvl + (A - 0.5) * (1 - smooth((t - 0.25) / 0.75)) + 0.8 * T.relief * Math.sin(Math.PI * n3 * t) ** 2; });
                 for (let i = Math.ceil((foot - 2) / STEP); i <= (up + 2) / STEP; i++) ice[i] = 1;
                 const fork = { x0: top, deck, foot, up, end };
                 c.forks.push(fork);
                 c.crests.push({ x: top, a, end, A, fork });
                 x = end;
+                spots.push({ it, a, b: end, top, fork });
             } else {
-                put(low, top, a + it.L, u => A * (1 - wave((u - top) / (a + it.L - top))));
-                c.crests.push({ x: top, a, end: a + it.L, A, bar: !!it.bar });
-                if (it.heap) c.heaps.push({ a: top - T[it.heap][0], b: top + T[it.heap][1], long: it.heap === 'long', i: c.heaps.length });
-                if (it.nog || it.hats) c.picks.push({ x: top, i: c.picks.length, high: it.hats ? it.hats[0] : it.nog === 'air' ? 'nog' : '', low: it.hats ? it.hats[1] : it.nog === 'snow' ? 'nog' : '' });
                 x = a + it.L;
+                if (it.creek) bed(top, A, top + (it.ramp ? 4 : 1.5), it.creek, A - (it.ramp ? 1.2 : 1), x, 0);
+                else put(low, top, x, u => lvl + A * (1 - wave((u - top) / (x - top))));
+                if (it.ramp) for (let i = Math.ceil((top - T.lip) / STEP); i <= (top + 0.6) / STEP; i++) { const u = i * STEP; low[i] += T.kick * Math.max(0, u <= top ? Math.max(0, (u - top) / T.lip + 1) ** 1.5 : 1 - (u - top) / 0.6); }
+                c.crests.push({ x: top, a, end: x, A, bar: !!it.bar });
+                spots.push({ it, a, b: x, top, creek: it.creek ? c.creeks[c.creeks.length - 1] : null });
             }
         }
-        for (let i = 0; i < n; i++) { const b = base(i * STEP); low[i] += b; high[i] += b; }
+        for (let i = 0; i < n; i++) { const b = -T.slope * Math.min(i * STEP, length + 6); low[i] += b; high[i] += b; base[i] += b; }
         for (const cr of c.crests) if (cr.bar) { const at = cr.x + T.barAt * (cr.end - cr.x), y = sample(low, n, at); c.bars.push({ x: at, y, hi: y + T.bar, crest: cr }); }
         c.rises = { low: rises(low, 0, length + 6), high: [] };
         for (const f of c.forks) c.rises.high.push(...rises(high, f.deck, f.end));
+        const trails = [];
+        for (const s of spots) furnish(c, T, s, trails);
+        plot(c, T);
+        if (trails.length) hang(c, T, trails, def);
         return c;
+    }
+    // Puts on a rise or a flat what its keys say. trails: where bells are wanted; they are hung last, when everything else is there.
+    function furnish(c, T, s, trails) {
+        const { it, a, b, top, flat, fork } = s, y = sample(c.low, c.n, top), add = (list, e) => { e.i = list.length; list.push(e); return e; };
+        const strip = (mid, len) => add(c.strips, { a: mid - len / 2, b: mid + len / 2, y: sample(c.low, c.n, mid) });
+        if (s.creek) s.creek.y = sample(c.low, c.n, s.creek.a + 0.2);
+        if (fork) {
+            if (it.low === 'strip') strip((fork.foot + fork.up) / 2, T.stripL);
+            if (it.high === 'gift') { const at = lerp(fork.deck, fork.end, 0.5); add(c.gifts, { x: at, y: sample(c.high, c.n, at), route: 'high' }); }
+            if (it.high) trails.push({ kind: 'low', route: 'high', a: fork.deck + 4, b: fork.end - 3 });
+            if (it.low) trails.push({ kind: 'low', route: 'low', a: fork.foot, b: fork.up + 3 });
+            return;
+        }
+        if (it.heap) add(c.heaps, { a: top - T[it.heap][0], b: top + T[it.heap][1], long: it.heap === 'long' });
+        if (it.nog || it.hats) add(c.picks, { x: top, high: it.hats ? it.hats[0] : it.nog === 'air' ? 'nog' : '', low: it.hats ? it.hats[1] : it.nog === 'snow' ? 'nog' : '' });
+        if (it.strip) strip(flat ? top : top + 0.8, it.strip === true ? T.stripL : it.strip);
+        if (it.bough) add(c.boughs, { x: top, a: top - T.boughL / 2, b: top + T.boughL / 2, y });
+        if (it.ramp) add(c.ramps, { x: top, a: top - T.lip, y: y, fly: it.bells === 'fly' });
+        // it sets off from the top of a rise, so he meets it on the way down, where a hop carries: never on the way up, where the snow comes up after him
+        if (it.roller) { const [w, clear, tall] = T[it.roller === 'big' ? 'big' : 'small']; add(c.rollers, { a: flat ? a : top - 2, b, w, clear, tall, big: it.roller === 'big' }); }
+        if (it.gift) add(c.gifts, { x: top, y, route: 'low' });
+        if (!it.bells) return;
+        const kind = it.roller ? 'low' : it.bells;          // a roller is never in the same place twice, so its bells stay on the snow
+        const own = it.heap || s.creek || it.ramp;          // these say themselves when to press
+        if (kind !== 'low' && !own) s.at = top - (flat ? kind === 'fly' ? 5 : 3 : 2.7);
+        if (s.at) c.things.push({ kind: 'arch', a: s.at, b: s.at + 2, long: kind === 'fly' });
+        trails.push({ kind, route: 'low', a: kind === 'low' ? a + 1.6 : a - 1, b: kind === 'low' ? b - 1.4 : b, at: s.at || top - 2.7, many: !!(s.creek && s.creek.floes.length) });
+    }
+    // Everything that asks for a decision, in the order he comes to it. The bots read this. k: its number, which is what they draw lots for.
+    function plot(c, T) {
+        const t = c.things;
+        for (const h of c.heaps) t.push({ kind: 'over', a: h.a, b: h.b, lead: 1.1, tail: 0.4, ref: h });
+        for (const w of c.creeks) for (const g of w.gaps) t.push({ kind: 'over', a: g.a, b: g.b, lead: g.k ? 1.7 : g.a - w.lip + 0.7, tail: 0.7, wet: true, ref: g });
+        for (const m of c.ramps) t.push({ kind: 'ramp', a: m.x - T.lip * 0.6, b: m.x, ref: m });
+        for (const p of c.picks) t.push({ kind: 'pick', a: p.x - 2.8, b: p.x - 0.4, ref: p });
+        for (const g of c.gifts) if (g.route === 'low') t.push({ kind: 'gift', a: g.x - 2.8, b: g.x - 0.4, ref: g });
+        for (const s of c.strips) t.push({ kind: 'down', a: s.a, b: s.b, ref: s });
+        for (const b of c.boughs) t.push({ kind: 'down', a: b.a, b: b.b, bough: true, ref: b });
+        for (const f of c.forks) t.push({ kind: 'fork', a: f.x0 - 1.8, b: f.x0 + 0.6, ref: f });
+        for (const b of c.rollers) t.push({ kind: 'roller', a: b.a, b: b.b, ref: b });
+        t.sort((p, q) => p.a - q.a || p.b - q.b);
+        t.forEach((p, k) => { p.k = k; if (p.ref) p.ref.k = k; });
+        c.next = new Int16Array(Math.ceil(c.length / 4) + 1);       // the first one still ahead, every 4 m: so nobody has to look through them all
+        for (let i = 0, k = 0; i < c.next.length; i++) { while (k < t.length && t[k].b <= i * 4 && t[k].kind !== 'roller') k++; c.next[i] = k; }
+    }
+    // The bells hang where a good rider really goes: one goes down first, and they are strung along his path. That way they are right
+    // for the speed he has there, whatever came before. The same hill is asked for again and again, so the answer is kept.
+    const HUNG = new Map();
+    function hang(c, T, trails, def) {
+        const key = JSON.stringify([def.items, def.tail, def.play, T]);
+        let done = HUNG.get(key);
+        if (!done) {
+            const hops = trails.some(t => t.kind !== 'low') ? guide(c, T) : [], bells = [], list = [];
+            for (const t of trails) {
+                const at = [], arr = c[t.route];
+                if (t.kind === 'low') { const m = Math.max(1, Math.round((t.b - t.a) / T.lowGap)); for (let k = 0; k <= m; k++) { const x = lerp(t.a, t.b, k / m); at.push([x, sample(arr, c.n, x)]); } }
+                else {
+                    let mine = hops.filter(h => h[0][0] >= t.a && h[0][0] < t.b); if (!mine.length) mine = [flight(c, T, t.at, t.kind === 'fly')];
+                    for (const h of t.many ? mine : mine.slice(0, 1)) {
+                        const x1 = h[0][0], len = h[h.length - 1][0] - x1, from = x1 + Math.min(1, len * 0.22), to = x1 + len * 0.84, m = t.many ? 2 : Math.max(2, Math.round((to - from) / T.arcGap));
+                        for (let k = 0; k <= m; k++) { const x = lerp(from, to, k / m), j = h.findIndex(p => p[0] >= x); at.push([x, h[Math.max(0, j)][1]]); }
+                    }
+                }
+                const trail = { i: list.length, kind: t.kind, route: t.route, n: at.length, a: at[0][0], b: at[at.length - 1][0] };
+                list.push(trail);
+                at.forEach(([x, y], k) => bells.push({ x, y: y + T.bellH, trail: trail.i, k, n: at.length, kind: t.kind, route: t.route }));
+            }
+            bells.sort((p, q) => p.x - q.x); bells.forEach((b, i) => { b.i = i; });
+            done = { bells, trails: list };
+            if (HUNG.size > 300) HUNG.clear();
+            HUNG.set(key, done);
+        }
+        c.bells = done.bells; c.trails = done.trails;
+    }
+    // every hop of somebody who does it all right: lists of [x, y], from take-off to landing
+    function guide(c, T) {
+        const r = Object.assign(makeRider('guide', c, T, 0), { events: null }), hops = [], plan = {}; let held = false, hop = null;
+        while (!r.done && r.tick < 9000) {
+            if (r.tick % 2 === 0) held = wants(r, c, T, plan);
+            const was = r.air, x = r.x, y = r.y;
+            stepRider(r, held, c, T);
+            if (r.air && !was) { hop = [[x, y]]; hops.push(hop); }
+            if (hop) hop.push([r.x, r.y]);
+            if (!r.air) hop = null;
+        }
+        return hops;
+    }
+    function flight(c, T, x, long) { // one hop from x at an everyday speed, for a place where the guide didn't make one
+        const r = Object.assign(makeRider('guide', c, T, x), { events: null, v: 8.5 }), hop = [[r.x, r.y]];
+        do { stepRider(r, long || r.tick < 5, c, T); hop.push([r.x, r.y]); } while (r.air && r.tick < 240);
+        return hop;
     }
     // every stretch that goes up, from its foot (a) to its top (x)
     function rises(arr, from, to) {
@@ -220,18 +385,42 @@
         const arr = route === 'high' && onDeck(c, x) ? c.high : c.low;
         return (sample(arr, c.n, x + 0.1) - sample(arr, c.n, x - 0.1)) / 0.2;
     };
+    const grade = (c, x) => sample(c.base, c.base.length, x);   // the hill's own line, under all the rises, wherever a drop has taken it
+    const waterAt = (c, x) => { for (const w of c.creeks) if (x >= w.a && x < w.b) { for (const g of w.gaps) if (x >= g.wet && x < g.dry) return g; return null; } return null; };       // the open water he is in; on a floe, and right at either edge, he is dry
+    const floeAt = (c, x) => { for (const w of c.creeks) if (x >= w.a && x < w.b) { for (const f of w.floes) if (x >= f.a - 0.5 && x < f.b + 0.35) return f; return null; } return null; };
+    const bankAt = (c, x, T) => { for (const w of c.creeks) if (w.floes.length && x >= w.a - T.bank && x < w.a) return true; return false; };
+    // where somebody's own snowball i is rolling just now, or null before it sets off and once it has gone. For the pictures
+    const rollerX = (c, T, r, i) => { const s = r.rolls[i]; return !s || s.gone ? null : c.rollers[i].a + T.rollV * (r.tick - s.from) * DT; };
     const heapAt = (c, x) => { for (const h of c.heaps) if (x >= h.a && x < h.b) return h; return null; };
     const onIce = (c, route, x) => !(route === 'high' && onDeck(c, x)) && c.ice[clamp(Math.round(x / STEP), 0, c.n - 1)] === 1;
 
     // ── one rider ────────────────────────────────────────────────────────────────────────────
+    const passed = (list, x, at) => { let i = 0; while (i < list.length && list[i][at] <= x) i++; return i; };
     function makeRider(id, c, T, x0) {
-        return { id, x: x0 || 0, y: groundY(c, 'low', x0 || 0), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
+        const x = x0 || 0;
+        return { id, x, y: groundY(c, 'low', x), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
             held: false, tick: 0, asked: -99, hopAt: 0, hopX: 0, flapAt: 0, pace: 0, low: T.vMin, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
             aid: 0, nog: 0, wind: 0, pack: 0, hat: '', took: [], // seconds left of each power-up; the hat he has on; what he picked up
             deep: false, sunk: 0, slip: -1, // in a heap; one bit for every heap he has ploughed; how often he muffs one just now
+            // which bell, treat, ramp... comes next for him, and the last place he was clearly off the snow. Plain numbers, so a look ahead costs little
+            bellI: passed(c.bells, x, 'x'), pickI: passed(c.picks, x, 'x'), giftI: passed(c.gifts, x, 'x'), rampI: passed(c.ramps, x, 'x'), stripI: passed(c.strips, x, 'b'), boughI: passed(c.boughs, x, 'b'), rollI: passed(c.rollers, x, 'b'), upX: -99,
+            fly: T.fly, zip: 0, zipV: 0,    // the least speed of this flight; a short push: seconds left, and to what speed
+            trail: -1, rung: 0,             // the trail of bells he is in, and how many of it he has rung
+            swim: false, wetK: -1, climb: 0, wet: 0, // in the water, and which water; seconds of climbing out; of dripping
+            zoomI: -1, big: false, lipT: 0, leapt: false,       // on the biggest flight; a moment after the lip when a press still makes it one; a roller went by under him
+            snowed: 0, rollFrom: -1, roll: 0, rolls: {}, // seconds under a bough's snow; when his roller set off; seconds of being rolled up in it; all his rollers, for the pictures
+            due: 'nog', armed: false, coming: 0, comingId: 0, splatT: 0,   // what a gift would hold for him now; a snowball to throw; seconds until one lands on him, and which; of a face full of it
+            muffs: 0,                       // how often something went wrong for him: a heap, a swim, a branch, a roller, a snowball
+            bells: 0, tunes: 0, dips: 0, flights: 0, zooms: 0, dumps: 0, spins: 0, gifts: 0, splats: 0,
             flops: 0, brushes: 0, uppahs: 0, swooshes: 0, done: 0, events: [] };
     }
     const say = (r, e) => { if (r.events) r.events.push(e); };
+    const less = (r, k) => { if (r[k] > 0) r[k] = Math.max(0, r[k] - DT); };
+    // How his speed through the air changes. No hop is slower than its least speed; above that only the wind slows him, as it does on the snow
+    function through(v, held, to, r, T) {
+        const least = Math.max(r.fly * (1 + T.aidFly * r.aid), to);
+        return v < least ? (least - v) * T.ease : (held ? T.sail : T.pull) * T.g * T.slope - T.kAir * v * v + T.aidFly * r.aid * v;
+    }
 
     function stepRider(r, held, c, T) {
         held = !!held;
@@ -241,22 +430,29 @@
         r.held = held; r.tick++;
         r.puffT = Math.max(0, r.puffT - DT);
         r.landT += DT;
-        if (r.pack > 0) { packed(r, fresh, c, T); return; }
-        if (!r.air && (r.tick - 1 - r.asked) * DT <= T.early) uppah(r, c, T, 1);                       // after the finish line too
+        less(r, 'zip'); less(r, 'wet'); less(r, 'snowed'); less(r, 'coming'); less(r, 'splatT'); less(r, 'lipT');
+        if (r.pack > 0) { packed(r, fresh, c, T); atLine(r, x0, c); return; }
+        if (r.roll > 0) { rolled(r, fresh, c, T); atLine(r, x0, c); return; }
+        if (!r.air && (r.tick - 1 - r.asked) * DT <= T.early) { const m = c.ramps[r.rampI]; if (m && r.x >= m.a && r.x < m.x && !(r.snowed > 0)) launch(r, m, true, c, T); else uppah(r, c, T, 1); }      // after the finish line too
         else if (held && !r.air && !r.done && T.again && climbing(r, c, T)) uppah(r, c, T, T.again);
-        else if (fresh && r.air && !wings) { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }        // nothing to push off from: he only flaps
+        else if (fresh && r.air && !wings) {
+            if (r.lipT > 0) launch(r, c.ramps[r.rampI - 1], true, c, T);                                // a moment late at the lip is still in time
+            else { r.flapAt = r.flapAt || r.tick; say(r, { type: 'flap' }); }                           // nothing to push off from: he only flaps
+        }
 
         if (r.air) {
             r.airT += DT;
             const sp = Math.hypot(r.vx, r.vy);
-            r.vx += (T.fly ? (Math.max(T.fly * (1 + T.aidFly * r.aid), pushed(r, T)) - r.vx) * T.ease : T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
+            r.vx += (T.fly ? through(r.vx, held, pushed(r, T), r, T) : T.pull * T.g * T.slope - T.kAir * sp * r.vx) * DT;
             r.vy -= (held === wings ? T.drop : r.vy > 0 ? T.rise : T.glide) * DT;
+            r.vx = Math.min(r.vx, T.most);
             r.x += r.vx * DT; r.y += r.vy * DT;
             duck(r, x0, y0, c);
             touch(r, x0, y0, held, c, T);
         } else {
             const s = slopeAt(c, r.route, r.x), cos = 1 / Math.sqrt(1 + s * s);
-            r.ice = onIce(c, r.route, r.x);
+            const water = c.creeks.length && !r.done ? waterAt(c, r.x) : null, floe = c.creeks.length && !water ? floeAt(c, r.x) : null;
+            r.ice = !!floe || onIce(c, r.route, r.x);
             let heap = heapAt(c, r.x); const pull = wings ? (!held ? 1 : s < 0 ? T.heavy : T.toil) : s < 0 ? T.rush : 1;
             // the snow holds on to you: nothing but an uppah takes you off it
             r.v += (-T.g * s * cos * pull - (r.ice ? T.muIce : T.mu) * T.g * cos - T.k * r.v * r.v) * DT;
@@ -265,41 +461,163 @@
             if (r.aid && !r.done) r.v += T.aidA * r.aid * DT;
             r.slow = !r.done && !r.wave && r.v < T.vMin + 0.3;
             r.low = Math.min(r.wave ? Math.max(T.waitMin, r.pace) : T.vMin, r.low + T.waitRamp * DT); // after a wait he gets going again, he doesn't leap
-            const push = pushed(r, T);
-            if (push > r.v) r.v += (push - r.v) * Math.min(1, T.push * DT);
-            if (heap && r.wind > 0) { if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; say(r, { type: 'burst' }); } heap = null; }      // the wind takes him straight through
+            const push = pushed(r, T), bank = c.creeks.length > 0 && !(r.wind > 0) && bankAt(c, r.x, T);
+            if (push > r.v && !(bank && push > T.bankV)) r.v += (push - r.v) * Math.min(1, T.push * DT);
+            if (heap && r.wind > 0) { if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; say(r, { type: 'burst', what: 'heap', i: heap.i }); } heap = null; }      // the wind takes him straight through
             if (heap && !r.done) {                          // whump: he sinks in, and ploughs out the other side by himself
-                if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; r.brushes++; r.streak = 0; say(r, { type: 'heap', long: heap.long, hit: r.v }); }
+                if (!(r.sunk >> heap.i & 1)) { r.sunk |= 1 << heap.i; r.brushes++; r.muffs++; r.streak = 0; say(r, { type: 'heap', long: heap.long, hit: r.v }); }
                 r.v += (T.heapV - r.v) * Math.min(1, T.heapK * DT); r.low = T.heapV; r.puffT = 0.35;
             }
+            if (r.deep && !heap) zip(r, T.backT, T.backV);
             r.deep = !!heap && !r.done;
-            if (!r.done) r.v = Math.max(r.low, r.v);
+            if (floe && !(r.wind > 0)) r.v += (T.floeV - r.v) * Math.min(1, T.floeK * DT);
+            else if (bank && r.v > T.bankV) r.v += (T.bankV - r.v) * Math.min(1, T.bankK * DT);
+            wade(r, water, T);
+            if (r.snowed > 0) { r.v += (T.dumpV - r.v) * Math.min(1, T.heapK * DT); r.low = T.dumpV; r.puffT = 0.35; if (r.snowed <= DT) zip(r, T.backT, T.backV); }
+            if (!r.done) r.v = clamp(r.v, r.low, T.most);
             r.x += r.v * cos * DT;
             if (r.route === 'high' && !onDeck(c, r.x)) r.route = 'low';
             r.y = groundY(c, r.route, r.x);
         }
 
-        for (const p of c.picks) if (x0 < p.x && r.x >= p.x && !r.done) take(r, r.y - groundY(c, 'low', r.x) > T.reach ? p.high : p.low, p, T);
+        if (!r.done) {
+            treats(r, x0, c, T);
+            if (c.things.length || c.bells.length) meet(r, x0, c, T);
+        }
         if (r.nog > 0 || r.wind > 0) { r.nog = Math.max(0, r.nog - DT); r.wind = Math.max(0, r.wind - DT); if (!r.wind && r.hat === 'magic') { r.hat = ''; say(r, { type: 'calm' }); } }
         for (const b of c.bars) if (x0 < b.x && r.x >= b.x && r.y < b.hi) {
             r.brushes++; r.puffT = T.puff; r.streak = 0;
             if (r.air) r.vx *= T.brush; else r.v = Math.max(Math.min(r.low, T.vMin), r.v * T.brush);
             say(r, { type: 'brush' });
         }
-        if (!r.done && r.x >= c.length) {                   // cross the line part-way through a tick
-            r.done = (r.tick - 1 + (c.length - x0) / Math.max(1e-9, r.x - x0)) * DT;
-            say(r, { type: 'finish' });
-        }
+        atLine(r, x0, c);
+    }
+    function atLine(r, x0, c) {
+        if (r.done || r.x < c.length) return;               // cross the line part-way through a tick
+        r.done = (r.tick - 1 + (c.length - x0) / Math.max(1e-9, r.x - x0)) * DT;
+        say(r, { type: 'finish' });
     }
     // the speed a power-up is pushing him towards, or 0
-    const pushed = (r, T) => r.done ? 0 : r.wind > 0 ? T.windV : r.nog > 0 ? T.nogV : 0;
+    const pushed = (r, T) => r.done ? 0 : Math.max(r.wind > 0 ? T.windV : 0, r.nog > 0 ? T.nogV : 0, r.zip > 0 ? r.zipV : 0);
+    const zip = (r, secs, v) => { if (r.zip > 0 && r.zipV > v) return; r.zip = Math.max(secs, r.zipV === v ? r.zip : 0); r.zipV = v; };     // a weaker push never spoils a stronger one
     function take(r, what, p, T) {
         if (!what) return;
         if (r.events) r.took.push(what);                    // not for a look ahead (ghost)
+        gain(r, what, T);
+        say(r, { type: what, i: p.i });
+    }
+    function gain(r, what, T) {
         if (what === 'nog') r.nog = T.nogT;
         else if (what === 'magic') { r.wind = T.windT; r.hat = 'magic'; }
-        else { r.pack = T.packT; r.hat = 'straw'; r.nog = r.wind = 0; r.deep = r.slow = false; r.streak = 0; }
-        say(r, { type: what, i: p.i });
+        else if (what === 'straw') { r.pack = T.packT; r.hat = 'straw'; r.nog = r.wind = r.zip = r.snowed = 0; r.deep = r.slow = r.swim = false; r.streak = 0; }
+        else if (what === 'bells') zip(r, T.burstT, T.burstV);
+        else if (what === 'snowball') r.armed = true;       // the race throws it for him
+    }
+    // Mugs, hats and gifts. A good one that hangs high is his if he was clearly off the snow anywhere near it. The straw hat has to be
+    // jumped into, right where it hangs.
+    function treats(r, x0, c, T) {
+        const p = c.picks[r.pickI], g = c.gifts[r.giftI];
+        if (!(p && r.x > p.x - T.before) && !(g && r.x > g.x - T.before)) return;
+        const up = r.y - groundY(c, 'low', r.x) > T.reach; if (up) r.upX = r.x;
+        if (p && r.x >= p.x) {
+            const good = p.high && p.high !== 'straw', mine = good ? r.upX >= p.x - T.before : up;
+            if (mine || !good || r.x >= p.x + T.after) { r.pickI++; if (r.x < p.x + T.after + 1) take(r, mine ? p.high : p.low, p, T); }
+        }
+        if (g && r.x >= g.x) {
+            const mine = g.route === 'high' ? r.y > g.y - 0.6 : r.upX >= g.x - T.before;       // on a bridge it hangs right in his way
+            if (mine || g.route === 'high' || r.x >= g.x + T.after) { r.giftI++; if (mine && r.x < g.x + T.after + 1) open(r, g, T); }
+        }
+    }
+    function open(r, g, T) {
+        if (!r.due) return;
+        r.gifts++; if (r.events && (r.due === 'nog' || r.due === 'magic')) r.took.push(r.due);
+        say(r, { type: 'gift', i: g.i, what: r.due });
+        gain(r, r.due, T);
+    }
+    // Everything else he may come to in this tick. Each of the lists is in order, so only the next one of each can matter.
+    function meet(r, x0, c, T) {
+        const bells = c.bells;
+        while (r.bellI < bells.length && bells[r.bellI].x <= r.x) { const b = bells[r.bellI++]; if (b.x > x0) ring(r, b, c, T); }
+        const m = c.ramps[r.rampI];
+        if (m && r.x >= m.x) { r.rampI++; if (!r.air && x0 < m.x) launch(r, m, false, c, T); }
+        const s = c.strips[r.stripI];
+        if (s && r.x >= s.a) {
+            if (r.x >= s.b) r.stripI++;
+            else if (!r.air && r.route === 'low') {         // the longer he is on it, the longer the push: coming down on its last metre is not worth much
+                if (r.zoomI !== s.i) { r.zoomI = s.i; r.zooms++; say(r, { type: 'zoom', i: s.i }); }
+                zip(r, Math.min(T.stripT, (r.zipV === T.stripV ? r.zip : 0) + DT * (1 + T.stripT * 9 / (s.b - s.a))), T.stripV);
+            }
+        }
+        const b = c.boughs[r.boughI];
+        if (b && r.x >= b.a) {
+            const h = r.air ? r.y - groundY(c, 'low', r.x) : 0;
+            if (r.x >= b.b) { r.boughI++; if (h < T.boughAt) say(r, { type: 'under', i: b.i }); }
+            else if (h > T.boughAt && h < T.boughTop) { r.boughI++; dump(r, b, T); }
+        }
+        if (c.rollers.length) tumble(r, c, T);
+    }
+    // Ding. Each one is a tiny push, and all of a trail a small whoosh.
+    function ring(r, b, c, T) {
+        const over = onDeck(c, r.x) && (r.route === 'high' || r.air && r.y > sample(c.high, c.n, r.x) - 0.35);
+        if (Math.abs(r.y + T.bellH - b.y) > T.ring[b.kind !== 'low' && r.air ? 1 : 0] || (b.route === 'high') !== over && onDeck(c, b.x)) return;
+        if (r.trail !== b.trail) { r.trail = b.trail; r.rung = 0; }
+        r.rung++; r.bells++;
+        if (r.air) r.vx = Math.max(r.vx, Math.min(T.bellTop, r.vx + T.bellV)); else r.v = Math.max(r.v, Math.min(T.bellTop, r.v + T.bellV));
+        say(r, { type: 'bell', i: b.i, trail: b.trail, k: b.k, n: b.n });
+        if (b.k === b.n - 1 && r.rung >= b.n * (b.kind === 'low' ? 1 : 0.8)) {     // one missed in a long arch is forgiven
+            r.tunes++; zip(r, T.tuneT[0] + T.tuneT[1] * b.n, T.tuneV[b.kind === 'fly' ? 1 : 0]); say(r, { type: 'tune', trail: b.trail, n: b.n });
+        }
+    }
+    // In the water he bobs along on his belly. A press is a leap like a fish. On the far side he climbs out slowly, dripping.
+    function wade(r, water, T) {
+        if (water && r.wind > 0) { if (r.wetK !== water.k) { r.wetK = water.k; say(r, { type: 'skim', x: r.x }); } return; }     // the wind takes him over it like a skipping stone
+        if (water) {
+            if (!r.swim) { r.swim = true; r.streak = 0; const again = r.wetK === water.k; if (!again) { r.dips++; r.muffs++; } say(r, { type: 'splash', hit: r.v, again }); r.wetK = water.k; }
+            r.v += (T.swimV - r.v) * Math.min(1, T.swimK * DT); r.low = T.swimV; r.climb = T.climbT; r.wet = T.wetT;
+        } else if (r.swim) { r.swim = false; say(r, { type: 'climb' }); }
+        if (!water && r.climb > 0) { r.climb = Math.max(0, r.climb - DT); r.v = Math.min(r.v, T.climbV); r.low = Math.min(r.low, T.climbV); if (!r.climb) zip(r, T.backT, T.backV); }
+    }
+    // Whump: the branch lets go of all its snow, on him.
+    function dump(r, b, T) {
+        if (r.wind > 0) { say(r, { type: 'burst', what: 'bough', i: b.i }); return; }
+        r.dumps++; r.muffs++; r.streak = 0; r.snowed = T.dumpT + 0.15;     // the first moment is the way down
+        r.vx *= 0.5; r.fly = Math.min(r.fly, 4.5); r.vy = Math.min(r.vy, -4); r.big = false;
+        say(r, { type: 'dump', i: b.i });
+    }
+    // His own giant snowball. It sets off when he gets near, so where he catches it up depends on how fast he comes.
+    function tumble(r, c, T) {
+        const b = c.rollers[r.rollI]; if (!b) return;
+        if (r.rollFrom < 0) {
+            if (r.x < b.a - T.rollSee) return;
+            r.rollFrom = r.tick; if (r.events) r.rolls[b.i] = { from: r.tick, gone: 0 };
+            say(r, { type: 'rumble', i: b.i });
+        }
+        const x = b.a + T.rollV * (r.tick - r.rollFrom) * DT, gap = x - r.x;
+        const next = gone => { r.rollI++; r.rollFrom = -1; if (gone && r.events && r.rolls[b.i]) r.rolls[b.i].gone = r.tick; };     // one he has hopped over goes on rolling behind him
+        if (x > b.b) { next(true); say(r, { type: 'poof', i: b.i, x }); return; }       // it got away, and fell to pieces
+        if (gap > b.w) return;
+        if (gap < -b.w) { next(false); if (r.air) r.leapt = true; return; }
+        const h = r.air ? r.y - groundY(c, 'low', r.x) : 0;
+        if (r.wind > 0 && h < b.tall) { next(true); say(r, { type: 'burst', what: 'roller', i: b.i }); return; }
+        if (h > b.clear) { if (r.vy < 1 && h < b.tall) { r.vy = T.boing; r.leapt = true; say(r, { type: 'boing', i: b.i }); } return; }
+        next(true); r.spins++; r.muffs++; r.streak = 0;
+        r.roll = T.rollT; r.air = r.swim = r.deep = r.slow = r.big = false; r.route = 'low'; r.v = T.rollIn; r.snowed = r.zip = 0;
+        say(r, { type: 'rolled', i: b.i });
+    }
+    // Rolled up in it: round he goes, once, and out he comes, still going the right way. A press is a wriggle.
+    function rolled(r, fresh, c, T) {
+        r.roll -= DT; r.asked = -99;
+        if (fresh) { r.roll -= T.wriggle; say(r, { type: 'wriggle' }); }
+        r.v = T.rollIn; r.x += r.v * DT; r.y = groundY(c, 'low', r.x);
+        if (r.roll > 0) return;
+        r.roll = 0; r.air = true; r.airT = 0; r.vx = r.fly = T.spitV; r.vy = T.spitUp; r.hopAt = r.tick; r.hopX = r.x; r.over = r.leapt = false; r.low = T.vMin;
+        say(r, { type: 'spat' });
+    }
+    // A snowball in the face: some speed gone, and he goes on.
+    function splat(r, T) {
+        r.splats++; r.muffs++; r.streak = 0; r.splatT = 0.7; r.puffT = T.puff;
+        if (r.air) r.vx = Math.max(T.splatMin, r.vx * T.splatV); else { r.v = Math.max(Math.min(r.v, T.splatMin), r.v * T.splatV); r.low = Math.min(r.low, T.splatMin); }
+        r.fly = Math.min(r.fly, T.fly);
     }
     // Packed into three snowballs under a straw hat. He drops to the snow, slides to a stop and stands
     // there. It passes by itself; every tap shakes some of it off.
@@ -320,10 +638,30 @@
     function uppah(r, c, T, size) {
         let s = 0;
         if (!r.air) { s = slopeAt(c, r.route, r.x); const cos = 1 / Math.sqrt(1 + s * s); r.vx = r.v * cos; r.vy = r.v * s * cos; }
-        r.vy = Math.max(r.vy, -1) + (r.deep ? T.heapUp : T.uppah) * size;         // the same hop on the way down a slope as on the flat
-        r.deep = false;
+        const from = r.swim ? 'water' : r.deep ? 'heap' : r.snowed > 0 ? 'snow' : '';
+        r.vy = Math.max(r.vy, -1) + (r.swim ? T.wetUp : from ? T.heapUp : T.uppah) * size;         // the same hop on the way down a slope as on the flat
+        if (r.air === false && r.x > 0 && c.creeks.length && floeAt(c, r.x)) r.vx = Math.min(r.vx, T.floeV);   // tap, tap, tap: always as far
+        r.fly = r.swim ? T.wetFly : r.snowed > 0 ? 4.5 : T.fly;
+        r.deep = r.swim = r.big = r.leapt = false; r.lipT = 0;
         r.air = true; r.airT = 0; r.asked = -99; r.hopAt = r.tick; r.hopX = r.x; r.flapAt = 0; r.uppahs++; r.over = size === 1 && s > T.climb;
-        say(r, { type: 'uppah', up: clamp(s / 0.3, 0, 1), size });
+        say(r, { type: 'uppah', up: clamp(s / 0.3, 0, 1), size, from });
+    }
+    // Off the lip of a ramp: a throw of its own, or with an uppah right there the biggest flight there is.
+    function launch(r, m, big, c, T) {
+        const late = r.air;                                 // he is up already: the press only just came
+        if (!late) { const s = slopeAt(c, 'low', Math.min(r.x, m.x - 0.2)), cos = 1 / Math.sqrt(1 + s * s); r.vx = r.v * cos; r.vy = Math.max(0, r.v * s * cos); r.y = Math.max(r.y, groundY(c, 'low', Math.min(r.x, m.x))); r.hopX = Math.min(r.x, m.x); r.airT = 0; r.leapt = false; }
+        r.vy += (big ? T.rampUp : T.rampSelf) - (late ? T.rampSelf : 0);
+        r.fly = big ? T.rampV : T.rampFly; r.big = big; r.lipT = big ? 0 : T.lipLate + DT;
+        r.air = true; r.asked = -99; r.hopAt = r.tick; r.flapAt = 0; r.over = big; r.deep = r.swim = false;
+        if (big) { r.uppahs++; r.flights++; say(r, { type: 'uppah', up: 1, size: 1, from: 'ramp' }); }
+        say(r, { type: 'launch', i: m.i, big });
+    }
+    // what this hop has carried him over from one side to the other: the word for it, or nothing
+    function cleared(r, c, T) {
+        if (r.big) return 'ramp';
+        for (const w of c.creeks) if (r.x >= w.a && r.hopX < w.b) for (const g of w.gaps) if (r.hopX < g.wet && r.x >= g.dry && r.x < w.b + 25) return 'creek';
+        for (const h of c.heaps) if (r.hopX < h.a && r.x >= h.b) return 'heap';
+        return r.leapt ? 'roller' : '';
     }
     // Is he just passing the spot, on this rise, where a finger left down hops him again?
     function climbing(r, c, T) {
@@ -353,18 +691,20 @@
         if (!land) return;
         const s = slopeAt(c, land, r.x), cos = 1 / Math.sqrt(1 + s * s);
         const along = (r.vx + r.vy * s) * cos, hit = Math.max(0, (r.vx * s - r.vy) * cos), flown = r.airT;
-        r.v = Math.max(Math.min(r.low, T.vMin), flown < 0.75 && along < r.vx ? lerp(along, r.vx, T.soft) : along);
+        r.v = clamp(flown < 0.75 && along < r.vx ? lerp(along, r.vx, T.soft) : along, Math.min(r.low, T.vMin), T.most);
         r.air = false; r.route = land; r.y = groundY(c, land, r.x); r.landT = 0;
         // how square you meet the snow: 0 is right along the slope, 1 is flat on your belly
         const square = hit / Math.max(1, Math.hypot(r.vx, r.vy));
         let how = 'land';
-        const over = c.heaps.length ? c.heaps.find(h => r.hopX < h.a && r.x >= h.b) : null;
-        if (c.heaps.length) { if (over) { how = 'swoosh'; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); } }    // stars for a heap cleared whole, and for nothing else
+        if (r.big && flown > 1.2) zip(r, T.rampT, T.stripV);
+        const over = c.play === 'heaps' && cleared(r, c, T);        // what he has just sailed over, whole
+        if (c.play === 'heaps') { if (over) { how = 'swoosh'; r.v += T.swoosh; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); } }    // stars for something cleared whole, and for nothing else
         else if (land === 'high' && c.forks.some(f => r.hopX <= f.deck + 0.5 && r.x >= f.deck && r.x <= f.end)) { how = 'swoosh'; r.streak++; r.best = Math.max(r.best, r.streak); }  // over the gap and onto the bridge: always worth a cheer, never a flop
         else if (square > T.flop && flown > T.flopAir && land !== 'high') { how = 'flop'; r.v = Math.max(T.vMin, along * T.flopKeep); r.flops++; r.puffT = T.puff; r.streak = 0; }
         else if (flown > T.settle && square < T.clean && s < -0.1 && r.over && !(r.flapAt && (r.tick - r.flapAt) * DT > T.early)) { how = 'swoosh'; r.v += T.swoosh; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); }
         else if (flown > T.settle) r.streak = 0;
-        say(r, { type: how, hit, square, flown, held, route: land, streak: r.streak });
+        say(r, { type: how, hit, square, flown, held, route: land, streak: r.streak, over: over || '' });
+        const floe = c.creeks.length && land === 'low' ? floeAt(c, r.x) : null; if (floe) say(r, { type: 'floe', i: floe.i, k: floe.k });
     }
 
     // ── bots ─────────────────────────────────────────────────────────────────────────────────
@@ -385,7 +725,7 @@
         let x = r.x, y = r.y, vx = r.vx, vy = r.vy, deck = onDeck(c, x), over = deck && y > sample(c.high, c.n, x) - 0.35;
         const h = 2 * DT, wings = c.play === 'wings', to = pushed(r, T);
         for (let i = 0; i < 110; i++) {
-            if (T.fly) vx += (Math.max(T.fly * (1 + T.aidFly * r.aid), to) - vx) * T.ease * h;
+            if (T.fly) vx += through(vx, held, to, r, T) * h;
             vy -= (held === wings ? T.drop : vy > 0 ? T.rise : T.glide) * h; x += vx * h; y += vy * h;
             const on = onDeck(c, x), d = on ? sample(c.high, c.n, x) : 0;
             if (on && !deck) over = y > d - 0.35;
@@ -416,19 +756,58 @@
         if (was && r.x < was.end && (!k || to.x < k.a + 0.3 * (k.x - k.a))) k = was;     // already over the top
         return !k || to.x < k.x + far * (k.end - k.x);
     }
-    // Game A: press a stride before the heap, hang on until letting go would bring you down past it.
+    // The heaps rules. On the snow: does something right ahead ask for a press? In the air: hang on until letting go would bring him
+    // down past it. o.skip(k): he muffs thing number k; o.itch(k): he hops where he should stay down.
     function wantsOver(r, c, T, o) {
-        if (r.pack > 0) return !r.held && r.tick % 14 === 0;               // tap, tap, tap: shake it off
-        if (!r.air) {
-            if (r.held) return false;
-            const p = c.picks.find(q => q.x > r.x);         // hop for the high one, or stay down for the low one
-            if (p && p.x < r.x + 2.3 && p.x > r.x + 0.9 && (o.high ? o.high(p, r) : p.high && p.high !== 'straw')) return true;
-            const h = c.heaps.find(q => q.b > r.x);
-            return !!h && !(o.skip && o.skip(h.i, r)) && (r.deep || r.x > h.a - (o.lead || 1.1) && r.x < h.a);
+        if (r.pack > 0 || r.roll > 0) return !r.held && r.tick % 14 === 0;       // tap, tap, tap: shake it off
+        if (!r.air) return !r.held && pressNow(r, c, T, o);
+        return r.held && hangOn(r, c, T, o);
+    }
+    const firstAt = (c, x) => c.next[clamp(Math.floor(x / 4), 0, c.next.length - 1)];
+    const rollerAhead = (r, c, T) => { const b = c.rollers[r.rollI]; return b && r.rollFrom >= 0 ? b.a + T.rollV * (r.tick - r.rollFrom) * DT - r.x : 1e9; };
+    function pressNow(r, c, T, o) {
+        const x = r.x, skip = k => !!o.skip && o.skip(k, r);
+        if (r.swim) return !skip(r.wetK);                   // out of the water like a fish
+        if (r.coming > 0.08 && r.coming < 0.32 && !(o.duck && !o.duck(r.comingId))) return true;       // a snowball: be in the air when it lands
+        const gap = rollerAhead(r, c, T);
+        if (gap < 9) { const b = c.rollers[r.rollI], t = (gap - b.w) / Math.max(0.5, r.v - T.rollV); if (t < (b.big ? 0.3 : 0.2) && t > -0.1 && !skip(b.k)) return true; }
+        for (let i = firstAt(c, x); i < c.things.length; i++) {
+            const t = c.things[i];
+            if (t.a > x + 4) break;
+            if (x >= t.b) continue;
+            if (t.kind === 'over') {
+                if (r.wind * T.windV > t.b - x) continue;   // the wind will take him through it, or over it
+                const lead = !t.wet && o.lead || t.lead;    // the quicker he comes, the sooner he presses
+                if ((r.deep && x >= t.a || x > t.a - lead * clamp(0.14 * r.v, 0.8, 2) && x < t.a + (t.wet ? 0.25 : 0)) && !skip(t.k)) return true;
+            } else if (t.kind === 'down') { if (o.itch && x > t.a - 2.4 && x < t.a - 0.8 && o.itch(t.k, r)) return true; }
+            else if (x < t.a) continue;
+            else if (t.kind === 'pick') { if (o.high ? o.high(t.ref, r) : t.ref.high && t.ref.high !== 'straw') return true; }        // hop for the high one, or stay down for the low one
+            else if (t.kind === 'gift') { if (!o.gift || o.gift(t.k)) return true; }
+            else if (t.kind === 'arch') { if (!skip(t.k) && (!o.bells || o.bells(t.k))) return true; }
+            else if (t.kind === 'ramp') { if (!skip(t.k)) return true; }
+            else if (t.kind === 'fork') { if (!stayLow(c, t.ref, o)) return true; }
         }
-        if (!r.held) return false;
-        const h = c.heaps.find(q => q.a > r.hopX && q.a < r.hopX + 5);
-        return !!h && fall(r, false, c, T).x < h.b + 0.4;
+        return false;
+    }
+    const stayLow = (c, f, o) => !!o.low && !!o.low(c.crests.find(k => k.fork === f));
+    function hangOn(r, c, T, o) {
+        const from = r.hopX, gap = rollerAhead(r, c, T), on = () => !awkward(c, fall(r, true, c, T).x) || awkward(c, fall(r, false, c, T).x);
+        if (gap < 5 && c.rollers[r.rollI].big) return true;
+        for (let i = firstAt(c, from); i < c.things.length; i++) {
+            const t = c.things[i];
+            if (t.a > from + 5) break;
+            if (t.kind === 'over') { if (t.a > from - (t.wet ? 0.4 : 0)) return fall(r, false, c, T).x < t.b + t.tail; }
+            else if (t.kind === 'ramp') { if (r.big && from >= t.a - 1) return on(); }
+            else if (from < t.a || from >= t.b) continue;
+            else if (t.kind === 'arch') return t.long && on();
+            else if (t.kind === 'fork') return !stayLow(c, t.ref, o) && !fall(r, false, c, T).high;
+        }
+        return false;
+    }
+    // would coming down at x mean a swim, a heap, or a branch in the face, or no time to hop the next one?
+    function awkward(c, x) {
+        for (let i = firstAt(c, x - 2); i < c.things.length; i++) { const t = c.things[i]; if (t.a > x + 4) return false; if ((t.kind === 'over' || t.bough) && x > t.a - (t.bough ? 1.5 : 4) && x < t.b + (t.bough ? 2 : 0)) return true; }
+        return false;
     }
     // Game B: heavy all the way down, let go a little way up the next rise, and fold up again as soon
     // as that brings you down on the far side.
@@ -445,17 +824,21 @@
     function makeBot(o, c, seed) {
         const R = rng(seed), lead = 0.13, queue = [], picks = c.crests.map(k => o.high !== undefined && k.fork ? R() < o.high : true);
         const plan = { at: o.at, far: o.far, low: k => k.fork && !picks[c.crests.indexOf(k)] };
-        if (c.play) { // slip: how often he muffs a heap, or a rise, altogether; first: what he does at the very first one
-            const lots = c.crests.map(() => R());
+        if (c.play) { // slip: how often he muffs a thing altogether; first: what he does at the very first one
+            const many = Math.max(c.crests.length, c.things.length), lots = Array.from({ length: many }, () => R()), more = Array.from({ length: many }, () => R());
             plan.lead = o.lead; plan.lift = o.lift; plan.dive = o.dive;
             const hats = c.picks.map(() => R());            // and which hat he goes for: mostly the right one, less often when he is well ahead
             plan.high = (p, r) => {
                 if (p.high === 'nog') return hats[p.i] < (o.thirst === undefined ? 0.8 : o.thirst);
                 if (!p.high || !p.low) return false;
-                const fooled = r.slip > 0.6 ? Math.max(0.6, o.fooled || 0) : r.slip === 0 ? 0 : o.fooled === undefined ? 0.3 : o.fooled, right = p.high !== 'straw';
+                const fooled = r.slip > 0.6 ? Math.max(r.slip, o.fooled || 0) : r.slip === 0 ? 0 : o.fooled === undefined ? 0.3 : o.fooled, right = p.high !== 'straw';
                 return hats[p.i] < fooled ? !right : right;
             };
-            plan.skip = (i, r) => i === 0 && o.first !== undefined ? o.first : lots[i] < (r.slip < 0 ? o.slip || 0 : r.slip);
+            plan.skip = (k, r) => k === 0 && o.first !== undefined ? o.first : lots[k] < (r.slip < 0 ? o.slip || 0 : r.slip);
+            plan.itch = (k, r) => k === 0 && o.first !== undefined ? o.first : lots[k] < (r.slip < 0 ? o.itch || 0 : r.slip * 0.6);        // a bough or a strip is easier to get right: do nothing
+            plan.gift = k => more[k] < (o.thirst === undefined ? 0.8 : o.thirst);
+            plan.bells = k => more[k] < (o.bells === undefined ? 0.8 : o.bells);
+            plan.duck = id => more[id % many] < (o.duck === undefined ? 0.6 : o.duck);
         }
         const rests = [];
         for (let x = 14; x < c.length - 6; x += 12) if (R() < (o.rest || 0)) rests.push([x, x + 5 + 5 * R()]);
@@ -507,7 +890,7 @@
             this.me = o.me || 'ansel';
             this.ids = [o.far || 'snowman', this.me, this.me !== 'ansel' ? 'ansel' : o.near || o.hill.rival || 'papa'];
             const cast = o.hill.level ? CAST : {};          // in the six levels everybody is a little different
-            this.Ts = this.ids.map(id => cast[id] ? Object.assign({}, this.T, cast[id].body) : this.T);
+            this.Ts = this.ids.map(id => cast[id] ? bodied(this.T, cast[id]) : this.T);
             this.tempers = this.ids.map(id => cast[id] && cast[id].slips || [this.T.slipMore, this.T.slip, 0]);
             this.riders = this.ids.map((id, i) => makeRider(id, this.c, this.Ts[i], this.c.start[i]));
             this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || cast[id] && cast[id].habits || this.c.play && (TRIAL_RIVALS[id] || TRIAL_RIVALS.papa) || Object.assign({}, RIVALS[id] || RIVALS.gigi, { rest: (RIVALS[id] || RIVALS.gigi).rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
@@ -515,6 +898,8 @@
             this.edges = [];        // the player's presses and releases, [tick, held]
             this.last = false;
             this.director = o.hill.level && plug.director ? plug.director.make(this) : null;
+            this.balls = [];        // snowballs in the air, and the ones about to be: { id, from, to, t, secs, x, y }, secs 0 while still in his hand
+            this.thrown = 0; this.hitAt = -1e9;     // how many so far; when the last one was meant for the player
         }
         get player() { return this.riders[1]; }
         step(held) {
@@ -533,9 +918,68 @@
                 r.pace = lead < T.waitNear + (i ? 0 : T.waitGap) && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
             });
             if (this.director) this.director.step(this);
+            this.riders.forEach((r, i) => { const g = c.gifts[r.giftI]; if (g && g.x - r.x < 6) r.due = this.wrap(i, g.i); });
             this.riders.forEach((r, i) => stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, this.Ts[i]), c, this.Ts[i]));
+            this.riders.forEach((r, i) => { if (r.armed) { r.armed = false; this.arm(i); } });
+            if (this.balls.length) this.throws();
             this.tick++;
         }
+        // What a gift holds goes by your place, as on a kart track: well behind, mostly the top hat; in the middle, egg nog or a
+        // snowball; in front, a snowball to fend them off or a burst of bells.
+        wrap(i, g) {
+            const r = this.riders[i], T = this.T, ahead = this.riders.filter(o => o.x > r.x).length, gap = Math.max(...this.riders.map(o => o.x)) - r.x;
+            const luck = rng(this.seed * 7919 + i * 101 + g * 13 + 1)();
+            if (ahead === 2 && gap > T.behind || gap > T.behind * 1.6) return luck < 0.75 ? 'magic' : 'nog';
+            const ball = this.target(i) >= 0;
+            if (ahead) return ball && luck < 0.45 ? 'snowball' : 'nog';
+            return ball && luck < 0.5 ? 'snowball' : 'bells';
+        }
+        // Whom to throw at: the nearest one ahead, or from the front the nearest behind. Not too often at the player, and never when he is last.
+        target(i) {
+            const T = this.T, me = this.riders[i], p = this.player, fair = (o, k) => k !== i && !o.done && Math.abs(o.x - me.x) < T.ballFar && !this.balls.some(b => b.to === k)
+                && (k !== 1 || (this.tick - this.hitAt) * DT >= T.peace && this.riders.some(q => q !== p && q.x < p.x));
+            let best = -1, near = 1e9;
+            this.riders.forEach((o, k) => { const d = o.x - me.x, far = d > 0 ? d : 1000 - d; if (fair(o, k) && far < near) { near = far; best = k; } });
+            return best;
+        }
+        arm(i) {
+            const to = this.target(i), r = this.riders[i];
+            if (to < 0) { gain(r, 'bells', this.T); return; }    // nobody to throw at after all
+            this.balls.push({ id: ++this.thrown, from: i, to, t: -this.T.windup, secs: 0, x: r.x + 0.9, y: r.y + 1.4, x0: 0, y0: 0 });
+            if (to === 1) this.hitAt = this.tick;
+            say(r, { type: 'throw', to, id: this.thrown });
+        }
+        throws() {
+            const T = this.T, c = this.c;
+            for (const b of this.balls) {
+                const a = this.riders[b.from], r = this.riders[b.to];
+                b.t += DT;
+                if (!b.secs) {                              // still in his hand: he waits for a fair moment. If none comes, he keeps it, and has a burst of bells instead
+                    b.x = a.x + 0.9; b.y = a.y + 1.4;
+                    if (b.t < 0) continue;
+                    if (b.to === 1 && !this.riders.some(q => q !== r && q.x < r.x) || r.done || b.t > T.patience) { b.over = true; gain(a, 'bells', T); say(a, { type: 'keep', id: b.id }); continue; }
+                    if (!this.fairTo(r)) continue;
+                    b.secs = clamp(Math.abs(r.x - a.x) / T.ballV, T.ballMin, T.ballMax); b.t = 0; b.x0 = b.x; b.y0 = b.y;
+                    r.coming = b.secs; r.comingId = b.id; if (b.to === 1) this.hitAt = this.tick;      // the peace is counted from the throw, not from when he picked it up
+                    say(r, { type: 'incoming', from: b.from, id: b.id, secs: b.secs });
+                    continue;
+                }
+                const u = Math.min(1, b.t / b.secs), ground = groundY(c, r.route, r.x);
+                b.x = lerp(b.x0, r.x + 0.6, u); b.y = lerp(b.y0, ground + 0.7, u) + 9 * u * (1 - u);
+                if (u < 1) continue;
+                b.over = true; r.coming = 0;
+                const how = r.done ? 'home' : r.wind > 0 ? 'wind' : r.pack > 0 || r.roll > 0 || r.swim ? 'busy' : r.air && r.y - ground > T.duck ? 'air' : '';
+                if (how) say(r, { type: 'dodge', from: b.from, id: b.id, how });
+                else { splat(r, T); say(r, { type: 'splat', from: b.from, id: b.id }); say(a, { type: 'hit', to: b.to, id: b.id }); }
+            }
+            this.balls = this.balls.filter(b => !b.over);
+        }
+        // Nobody should have to hop a snowball and stay under a bough at once, or be hit as he jumps a creek, or hop it into a heap.
+        fairTo(r) {
+            const c = this.c, x = r.x + (r.air ? r.vx : r.v) * 1.2, near = (a, b) => x > a - 5 && x < b + 4;
+            return !(c.boughs.some(b => near(b.a, b.b)) || c.heaps.some(h => x > h.a - 7 && x < h.a) || c.creeks.some(w => near(w.lip, w.b)) || c.ramps.some(m => near(m.a, m.x)) || c.rollers.some(b => near(b.a, b.b)) || r.pack > 0 || r.roll > 0 || r.swim);
+        }
+
         get over() { return this.riders.every(r => r.done); }
         // Finish order; still-racing riders rank by distance. Within 1/50 s is a tie.
         order() {
@@ -554,6 +998,6 @@
         return tick => { while (i < edges.length && edges[i][0] <= tick) held = !!edges[i++][1]; return held; };
     }
 
-    return { BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, LEVELS, CAST, FAMILY, RIVALS, plug, tuned, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
+    return { grade, rollerX, waterAt, floeAt, BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, LEVELS, CAST, FAMILY, RIVALS, plug, tuned, bodied, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
         ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
 });

@@ -122,14 +122,20 @@
             const g = dressed.getContext('2d'); g.clearRect(0, 0, dressed.width, dressed.height); g.drawImage(r.c, 0, 0); g.drawImage(h, x0 - 44, y0 - 44);
             return Object.assign({}, r, { c: dressed, top: Math.min(r.top, y0 - r.oy - 18) });
         }
-        // something from the props, on a canvas of its own; big: twice the size, corners rounded off
+        // something from the props, on a canvas of its own. big: twice the size, corners rounded off; or a number, for any size between
         function prop(name, big) {
-            const key = 'prop' + name + !!big, old = cache.get(key); if (old) return old;
+            const key = 'prop' + name + (+big || 0), old = cache.get(key); if (old) return old;
             const p = ART.props && ART.props[name]; if (!p) return null;
-            let a = cutOut(p), w = p[2], h = p[3], k = 1; if (big) { a = twice(a, w, h); w *= 2; h *= 2; k = 2; }
+            let a = cutOut(p), w = p[2], h = p[3], k = big === true ? 2 : big || 1;
+            if (k === 2) { a = twice(a, w, h); w *= 2; h *= 2; }
+            else if (k !== 1) { // four times as big, and single pixels picked back out of that
+                const b = twice(twice(a, w, h), w * 2, h * 2), W = Math.round(w * k), H = Math.round(h * k), o = new Uint32Array(W * H);
+                for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = b[Math.min(h * 4 - 1, (y + 0.5) * 4 / k | 0) * w * 4 + Math.min(w * 4 - 1, (x + 0.5) * 4 / k | 0)];
+                a = o; w = W; h = H;
+            }
             const c = document.createElement('canvas'); c.width = w; c.height = h;
             const g = c.getContext('2d'), im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(a); g.putImageData(im, 0, 0);
-            const pic = { c, w, h, ax: p[4] * k, ay: p[5] * k }; cache.set(key, pic);
+            const pic = { c, w, h, ax: Math.round(p[4] * k), ay: Math.round(p[5] * k) }; cache.set(key, pic);
             return pic;
         }
         function picture(id, pose, turn, hat) { // turn: degrees, up is +
@@ -170,7 +176,7 @@
             const f = frameOf(id, pose, pose === 'slide' ? hat || '' : ''), up = hat || pose !== 'slide' ? 8 : 4, x = Math.max(0, Math.min(f.w - n, f.fx - (n >> 1))), y = Math.max(0, Math.min(f.h - n, f.fy - (n >> 1) - up));
             return [picture(id, pose, 0, pose === 'slide' ? hat || '' : '').c, x, y];
         }
-        const show = (id, poses) => { const f = poses.find(q => has(id, q)); return f ? picture(id, f, 0) : null; };      // one picture, for somebody who isn't racing
+        const show = (id, poses, turn) => { const f = poses.find(q => has(id, q)); return f ? picture(id, f, turn || 0) : null; };      // one picture, for somebody who isn't racing, or is upside down
         return { draw, face, prop, show, ready };
     }
     root.SnowSprites = { load, step, fresh, kick };

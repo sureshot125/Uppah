@@ -26,6 +26,9 @@ AIR = ('uppah', 'soar', 'dive')        # nothing to lie on
 LEAN = {'slide': 17, 'slide2': 13, 'fast': 7, 'land': 20, 'flop': 2, 'push1': 5, 'push2': 5, 'cheer1': 0, 'cheer2': 0,
         'glance': 12, 'worry': 12, 'tease': 12, 'wave1': 11, 'wave2': 11, 'point': 11, 'stuck1': 0, 'stuck2': 0}     # degrees, downhill is +
 OWN = {('gigi', 'fast'): 10, ('ansel', 'slide'): 19}
+MEN = ('dada', 'domdom', 'mario')      # drawn from another sheet, lying flatter on the snow
+OWN.update({(m, p): d for m in MEN for p, d in {'slide': 14, 'slide2': 7, 'fast': 4, 'land': 9, 'push1': 2, 'glance': 4, 'worry': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})
+NUDGE = {('dada', 'slide2'): 4, ('domdom', 'slide2'): 4, ('mario', 'slide2'): 2}       # so his head stays put while he glides: the two frames are not equally long
 BACK = ('glance', 'tease', 'worry', 'wave1', 'wave2', 'point')         # he looks back up the hill, so a hat goes on the other way round
 
 
@@ -68,7 +71,7 @@ def read_png(path):
 def lie(w, h, rows, rider, pose):
     """The spot that touches the snow, under the middle of him, and the slope he was drawn on."""
     solid = [(x, y) for y in range(h) for x in range(w) if rows[y][x]]
-    cx = sum(p[0] for p in solid) / len(solid)
+    cx = sum(p[0] for p in solid) / len(solid) + NUDGE.get((rider, pose), 0)
     if pose in AIR:
         return round(cx), max(y for x, y in solid if abs(x - cx) < 6), 0
     lean = OWN.get((rider, pose), LEAN[pose])
@@ -80,6 +83,10 @@ def face(w, h, rows):
     if len(skin) < 60:
         return round(w * 0.68), round(h * 0.45)
     return round(sum(p[0] for p in skin) / len(skin)), round(sum(p[1] for p in skin) / len(skin))
+
+
+def under(at, rider):  # the men wear tan and cream, which look like skin to face(); their hat seats say where the head is
+    return round(at[0]) + 2, round(at[1]) + (12 if rider == 'mario' else 9)
 
 
 def hat(at, pose):
@@ -97,7 +104,7 @@ def main():
         if x0 + w > WIDE:
             x0, y0, row = 0, y0 + row, 0
         if rider:
-            frames.setdefault(rider, {})[pose] = [x0, y0, w, h, *lie(w, h, rows, rider, pose), *face(w, h, rows), *hat(hats.get(rider, {}).get(pose), pose)]
+            frames.setdefault(rider, {})[pose] = [x0, y0, w, h, *lie(w, h, rows, rider, pose), *(under(hats[rider][pose], rider) if rider in MEN and pose in hats.get(rider, {}) else face(w, h, rows)), *hat(hats.get(rider, {}).get(pose), pose)]
         else:
             at = sits.get(pose, [w // 2, h - 1])
             props[pose] = [x0, y0, w, h, *(at['brim'] + [at['head']] if isinstance(at, dict) else at[:2])]

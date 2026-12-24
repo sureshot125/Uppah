@@ -1540,7 +1540,7 @@
         });
     }
     // The whole hill as a thin line along the bottom, a dot for each rider and a flag at the end: how far still, and who is close
-    const COAT = { ansel: '#f33832', papa: '#2a64f2', gigi: '#b06ccd', mama: '#1c8a60', dada: '#fd9a38', domdom: '#81848f', mario: '#fcd22b', snowman: '#35b5ab' };
+    const COAT = { ansel: '#f33832', papa: '#2a64f2', gigi: '#b06ccd', mama: '#1c8a60', dada: '#fae6b8', domdom: '#484a5e', mario: '#fac030', snowman: '#35b5ab' };
     function course(race) {
         const w = Math.round(Math.min(W * 0.5, 260)), x0 = W - w >> 1, y = H - 16, at = r => x0 + Math.round(clamp(r.x / race.c.length, 0, 1) * w), dot = (x, r, col) => { for (let q = -r; q <= r; q++) { const h = Math.round(Math.sqrt((r + 0.4) * (r + 0.4) - q * q)); rect(x - h, y + q, h * 2 + 1, 1, col); } };
         ctx.globalAlpha = 0.85; rect(x0 - 3, y - 2, w + 6, 5, INK); rect(x0 - 2, y - 1, w + 4, 3, '#fff'); rect(x0 - 2, y - 1, at(race.player) - x0 + 2, 3, '#ffe100'); ctx.globalAlpha = 1;

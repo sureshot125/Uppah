@@ -13,7 +13,7 @@
     const TURN = 6;                                         // degrees: a tip has to be worth redrawing for
     const has = (id, pose) => !!(ART.frames[id] && ART.frames[id][pose]), drawn = id => has(id, 'slide');      // the snowman has only the two he is stuck in
 
-    const fresh = id => ({ id, ride: Math.random() * 6, tilt: 0, air: false, pose: 'light', since: 9, frame: 'slide', held: 9, turn: 0, bones: RIG.fresh() });
+    const fresh = id => ({ id, ride: Math.random() * 6, tilt: 0, air: false, pose: 'light', since: 9, frame: 'slide', held: 9, turn: 0, bones: Object.assign(RIG.fresh(), { id }) });
 
     // What he shows for each pose. since: how long he has been in it. The first name he has a drawing for wins.
     function pick(s, want) {
@@ -42,6 +42,7 @@
             s.stuck = want.pose === 'stuck' && has(s.id, 'stuck1');
             if (s.stuck) { s.frame = pick(s, want).find(p => has(s.id, p)); s.air = false; s.tilt = s.speed = 0; return s; }
         }
+        s.bones.hat = s.hat;
         if (!drawn(s.id)) return RIG.step(s.bones, want.pose === 'peek' ? Object.assign({}, want, { pose: 'light' }) : want, dt);     // he never looks back
         if (want.pose !== s.pose) { s.pose = want.pose; s.since = 0; }
         s.air = want.pose === 'uppah' || want.pose === 'soar' || want.pose === 'dive';
@@ -102,6 +103,25 @@
             }
             return worn[key] = { a: o, w: W, h: H, ax: ax + M, ay: ay + M, fx: fx + M, fy: fy + M };
         }
+        // the same for one who is still bones: the hat, tipped with his head, over the picture the rig made
+        const HEAD = 24;                                    // how wide the snowman is under the brim
+        let dressed = null;
+        function dress(r, hat) {
+            const p = ART.props[hat], [x0, y0, ang, side] = r.crown, key = 'tip' + hat + ang + side; let h = cache.get(key);
+            if (!h) {
+                const k = p[6] / HEAD, R = 44, b = cutOut(p), o = new Uint32Array(R * R * 4), cs = Math.cos(ang * RAD) * k, sn = Math.sin(ang * RAD) * k;
+                for (let y = -R; y < R; y++) for (let x = -R; x < R; x++) {
+                    const i = Math.round((x * cs - y * sn) * side + p[4]), j = Math.round(x * sn + y * cs + p[5]);
+                    if (i >= 0 && j >= 0 && i < p[2] && j < p[3]) o[(y + R) * R * 2 + x + R] = b[j * p[2] + i];
+                }
+                h = document.createElement('canvas'); h.width = h.height = R * 2;
+                const g = h.getContext('2d'), im = g.createImageData(R * 2, R * 2); new Uint32Array(im.data.buffer).set(o); g.putImageData(im, 0, 0);
+                cache.set(key, h);
+            }
+            if (!dressed) { dressed = document.createElement('canvas'); dressed.width = r.c.width; dressed.height = r.c.height; }
+            const g = dressed.getContext('2d'); g.clearRect(0, 0, dressed.width, dressed.height); g.drawImage(r.c, 0, 0); g.drawImage(h, x0 - 44, y0 - 44);
+            return Object.assign({}, r, { c: dressed, top: Math.min(r.top, y0 - r.oy - 18) });
+        }
         // something from the props, on a canvas of its own; big: twice the size, corners rounded off
         function prop(name, big) {
             const key = 'prop' + name + !!big, old = cache.get(key); if (old) return old;
@@ -135,7 +155,7 @@
             return pic;
         }
         function draw(id, s) {
-            if (!drawn(id)) return s.stuck ? picture(id, s.frame, 0) : rig.draw(id, s.bones);
+            if (!drawn(id)) { if (s.stuck) return picture(id, s.frame, 0); const r = rig.draw(id, s.bones); return s.hat && ART.props[s.hat] && r.crown ? dress(r, s.hat) : r; }
             if (!kit[id][s.frame]) s.frame = 'slide';
             const lean = kit[id][s.frame][6], want = s.frame.startsWith('stuck') ? 0 : s.air ? Math.max(-24, Math.min(24, s.tilt - NATURAL[s.frame])) || 0 : s.tilt + lean;
             if (s.shown !== s.frame || Math.abs(want - s.turn) > TURN * 0.75) { s.turn = Math.round(want / TURN) * TURN; s.shown = s.frame; }

@@ -56,7 +56,7 @@
             head: [[106, 42], [117, 29], [126, 22], [135, 16], [186, 20], [202, 40], [226, 54], [222, 72], [203, 80], [202, 90], [198, 99], [190, 108], [176, 113], [156, 112], [146, 110], [138, 106], [131, 100], [126, 92], [120, 84], [112, 80], [106, 75]],
             tail: [[0, 12], [50, 14], [78, 34], [94, 48], [106, 50], [106, 77], [98, 79], [78, 66], [56, 47], [0, 52]],
             gone: [[100, 92], [114, 92], [138, 102], [150, 97], [164, 98], [192, 102], [200, 94], [237, 84], [237, 128], [140, 128], [124, 118], [100, 107]],
-            legs: 38, neck: [130, 88], hat: [112, 32], ball: [112, 19], root: [108, 64], tip: [8, 32], shoulder: [-18, -15], shoulderF: [50, -12], arm: [24, 20, 0, 3.4, 3.2, 3], twig: true,
+            legs: 38, neck: [130, 88], hat: [112, 32], crown: [152, 50], ball: [112, 19], root: [108, 64], tip: [8, 32], shoulder: [-18, -15], shoulderF: [50, -12], arm: [24, 20, 0, 3.4, 3.2, 3], twig: true,
             own: { light: { near: -18, bend: 4, far: -10 }, uppah: { near: -24, bend: 30, far: 44, bendF: 20, reach: 26 }, soar: { far: -4 }, land: { reach: 14 }, flop: { near: -205, bend: 0, far: -176, bendF: 0, reach: 0, hy: -12 }, cheer: { far: -4, bendF: 46, reach: 6 }, wave: { near: -10, bend: 6, reach: 4 } },
             face: [[166.5, 68, 5.5, 7.5, 'dot'], [187.5, 63, 4, 4.5, 'peek']],
         },
@@ -243,7 +243,7 @@
             pal[INKS.s] = pal[skin]; pal[INKS.w] = 0xffffffff; pal[INKS.r] = 0xff3434dc;
             const eyes = D.face.map(e => { const p = at(e); return [p[0] - neck[0], p[1] - neck[1], e[4]]; });
             return {
-                D, pal, neck, hat: [hat[0] - neck[0], hat[1] - neck[1]], ball: [ball[0] - hat[0], ball[1] - hat[1]], root: at(D.root), tip: at(D.tip), knee: D.legs - D.belly[0],
+                D, pal, neck, hat: [hat[0] - neck[0], hat[1] - neck[1]], ball: [ball[0] - hat[0], ball[1] - hat[1]], crown: D.crown && at(D.crown).map((v, i) => v - neck[i]), root: at(D.root), tip: at(D.tip), knee: D.legs - D.belly[0],
                 body: Float32Array.from(lists[BODY]), fill: Float32Array.from(fill), tail: Float32Array.from(lists[TAIL]),
                 head: stiff(lists[HEAD], neck, 1), head2: stiff(lists[HEAD], neck, -1), pom: stiff(lists[POM], ball, 1), pom2: stiff(lists[POM], ball, -1),
                 eyes, eyes2: eyes.map(e => [-e[0], e[1], e[2]]),
@@ -469,7 +469,7 @@
             // the pom-pom swings about the top of the hat, but hardly rolls: it is a ball
             const side = s.back ? -1 : 1, hu = side * K.hat[0], hv = K.hat[1], sit = 1 - Math.min(0.4, Math.abs(ha) * 0.009), bu = side * K.ball[0] * sit, bv = K.ball[1] * sit, pr = hr + s.pom * RAD, pc = Math.cos(pr), ps = Math.sin(pr);
             const bx = B[0] + hu * hc + hv * hs + bu * pc + bv * ps, by = B[1] - hu * hs + hv * hc - bu * ps + bv * pc;
-            stamp(pic(K, 'pom' + two, q('pom', ha * 0.3, 6)), Math.floor(X(bx, by)), Math.floor(Y(bx, by)));
+            if (!s.hat) stamp(pic(K, 'pom' + two, q('pom', ha * 0.3, 6)), Math.floor(X(bx, by)), Math.floor(Y(bx, by)));       // under another hat it is squashed flat
             stamp(pic(K, 'head' + two, ha, s.face || 'open'), hx, hy);
             if (!back) arm('near', D.shoulder, s.near, s.bend, K.ink);
 
@@ -477,7 +477,8 @@
             K.x.putImageData(K.im, 0, 0);
             // where the face is, for snow
             const e = K['eyes' + two][0], u = e[0] + side * 4, v = e[1] + 10, fx = B[0] + u * hc + v * hs, fy = B[1] - u * hs + v * hc;
-            return { c: K.c, ox: OX, oy: OY, top: (top / W | 0) - OY, fx: Math.round(X(fx, fy)) - OX, fy: Math.round(Y(fx, fy)) - OY + sink };
+            const w = K.crown || [0, 0], wx = B[0] + side * w[0] * hc + w[1] * hs, wy = B[1] - side * w[0] * hs + w[1] * hc;
+            return { c: K.c, ox: OX, oy: OY, crown: [Math.floor(X(wx, wy)), Math.floor(Y(wx, wy)) + sink, ha, side], top: (top / W | 0) - OY, fx: Math.round(X(fx, fy)) - OX, fy: Math.round(Y(fx, fy)) - OY + sink };
         }
         return { draw, W, H, OX, OY };
     }

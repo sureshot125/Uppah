@@ -821,6 +821,14 @@
         ctx.drawImage(p.c, scrX(o.x, o.z) - p.ox, scrY(bankTop(o.x) + 0.35, o.z) - p.oy - (Math.sin(G.t * 9 + o.beat * 20) > 0.2 ? 3 : 0));
     }
 
+    function pal(o) { // he hops as somebody goes by, and they all jump with you when you go up
+        const p = G.race.player, d = G.race.riders.reduce((v, r) => { const q = r.x - o.x; return q > -0.7 && q < 2 ? q : v; }, 9), lag = 0.62 - G.bubble - o.beat * 0.22;
+        let k = d < 9 ? (d + 0.7) / 2.7 : 0; if (G.bubble > 0 && lag > 0 && lag < 0.3 && Math.abs(o.x - p.x) < 11) k = lag / 0.3;
+        const up = k ? Math.round(Math.sin(k * Math.PI) * 9) : 0, idle = calm ? 0 : Math.floor(G.t * 1.5 + o.beat * 5) & 1, x = scrX(o.x, o.z), y = scrY(bankTop(o.x) + (o.near ? 0.1 : 0.32), o.z);
+        ctx.globalAlpha = 0.5; ctx.fillStyle = G.L.css.shadow; ctx.fillRect(x - 6, y - 1, 14, 2); ctx.fillRect(x - 4, y + 1, 10, 1); ctx.globalAlpha = 1;
+        const a = rig.prop(up > 2 ? o.pal + 'hop' : o.pal === 'fox' ? 'fox1' : 'penguin' + (1 + idle)); if (a) ctx.drawImage(a.c, x - a.ax, y - a.ay - up);
+    }
+
     // ── snow in the air ──────────────────────────────────────────────────────────────────────
     const puffs = [];
     const RP = S.rng(99);
@@ -1026,6 +1034,10 @@
         if (G.scene.lamps) for (let x = 6, k = 0; x < c.length + 14; x += 13, k++) out.push({ x, z: -4.55, lamp: k, last: x + 13 >= c.length + 14 });
         // whoever isn't racing today cheers at the finish, and is still there each time round
         if (six()) PEOPLE.filter(id => !G.race.ids.includes(id)).forEach((id, k) => repeat({ x: c.length + 4 + k * 3.1, z: -4.9 - (k % 2) * 0.5, fan: id, beat: k * 0.37 }));
+        // penguins by the water and in little crowds along the way, and now and then a fox, on either side of the track
+        const Q = S.rng(c.length * 13 + 5), dry = x => x > 8 && x < c.length - 6 && !c.creeks.some(q => x > q.a - 1.2 && x < q.b + 1.2) && !c.boughs.some(q => Math.abs(x - q.x) < 3) && !c.ramps.some(q => x > q.a - 1 && x < q.x + 2);
+        const crowd = (x, n, near, fox) => { for (let k = 0; k < n; k++) { const at = x + k * (0.75 + Q() * 0.3); if (dry(at)) out.push({ x: at, z: near ? 5.3 + Q() * 0.5 : -4.35 - Q() * 0.5, pal: fox ? 'fox' : 'penguin', beat: Q(), near }); } };
+        if (six()) { for (const q of c.creeks) crowd(q.b + 1.6, 3, false); for (let x = 16 + Q() * 8, k = 0; x < c.length - 8; x += 21 + Q() * 17, k++) { const fox = k % 3 === 1; crowd(x, fox ? 1 : 2 + Q() * 3 | 0, k % 2 === 1, fox); } }
         // no tree stands in front of a cabin
         const across = o => o.x - o.z * SKEW, wide = ART.boxes.cabin[2] / 2.6 / PX, huts = out.filter(o => o.cabin !== undefined);
         return out.filter(o => o.cabin !== undefined || !huts.some(h => o.z > h.z - 0.2 && across(o) > across(h) - 0.5 && across(o) < across(h) + wide + 0.5)).sort((a, b) => a.z - b.z);
@@ -1372,6 +1384,7 @@
             if (o.cabin !== undefined) { cabin(o.x, o.z, L, o.cabin); continue; }
             if (o.lamp !== undefined) { lamp(o, L); continue; }
             if (o.fan) { fan(o); continue; }
+            if (o.pal) { if (!o.near) pal(o); continue; }
             const p = pine(L, o.size, o.kind);
             ctx.drawImage(p, scrX(o.x, o.z) - (p.width >> 1), bankY(o.x, o.z) - p.height + 2);
         }
@@ -1425,12 +1438,14 @@
         bars.forEach(b => barPost(b, TRACK + 0.1));
         for (const f of c.forks) if (f.x0 > left - 2 && f.x0 < right + 2) flag(f.x0, TRACK + 0.1, G.t + 0.3, '#ff7a1c');
         if (0 > left - 3) flag(0, TRACK + 0.1, G.t + 0.4, '#e23b3b', 40);
+        for (const o of G.spots) if (o.near && o.x > left - 1 && o.x < right + 3) pal(o);
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         if (G.scene.snow) snowfall(px);
         G.at = spots[1];                            // where he is in the picture, for film strips
         arrow(spots);
         edgeFaces(spots);
+        if (six() && G.mode === 'race' && !race.player.done) course(race);
         if (six() && G.mode === 'race' && !G.replaying && race.tick < 150) versus(race);
         if (G.bubble > 0) bubble(spots[1]);
         if (G.mode === 'title' || opt.drive === 'ai' && G.mode === 'race') hand(G.shown, spots[1]);
@@ -1522,6 +1537,14 @@
             for (let k = 0; k < 7; k++) { rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 7 + k, 1, 15 - k * 2, INK); if (k < 6) rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 5 + k, 1, 11 - k * 2, '#fff'); }       // which way he is
             digits(m + 'M', mid, y + w + 5, off > 0 ? '#ffd0c4' : '#c9f5c4');
         });
+    }
+    // The whole hill as a thin line along the bottom, a dot for each rider and a flag at the end: how far still, and who is close
+    const COAT = { ansel: '#f33832', papa: '#2a64f2', gigi: '#b06ccd', mama: '#1c8a60', dada: '#fd9a38', domdom: '#81848f', mario: '#fcd22b', snowman: '#35b5ab' };
+    function course(race) {
+        const w = Math.round(Math.min(W * 0.5, 260)), x0 = W - w >> 1, y = H - 16, at = r => x0 + Math.round(clamp(r.x / race.c.length, 0, 1) * w), dot = (x, r, col) => { for (let q = -r; q <= r; q++) { const h = Math.round(Math.sqrt((r + 0.4) * (r + 0.4) - q * q)); rect(x - h, y + q, h * 2 + 1, 1, col); } };
+        ctx.globalAlpha = 0.85; rect(x0 - 3, y - 2, w + 6, 5, INK); rect(x0 - 2, y - 1, w + 4, 3, '#fff'); rect(x0 - 2, y - 1, at(race.player) - x0 + 2, 3, '#ffe100'); ctx.globalAlpha = 1;
+        for (let q = 0; q < 3; q++) for (let k = 0; k < 3; k++) rect(x0 + w + 4 + q * 3, y - 11 + k * 3, 3, 3, q + k & 1 ? '#fff' : INK); rect(x0 + w + 2, y - 12, 2, 15, INK);
+        for (const i of [0, 2, 1]) { const r = race.riders[i], x = at(r); dot(x, i === 1 ? 5 : 4, INK); dot(x, i === 1 ? 4 : 3, COAT[r.id] || '#fff'); if (i === 1) { for (let k = 0; k < 6; k++) rect(x - 6 + k, y - 14 + k, 13 - k * 2, 1, INK); for (let k = 0; k < 4; k++) rect(x - 4 + k, y - 13 + k, 9 - k * 2, 1, '#ffe100'); } }
     }
     // Who is it today? Two faces slide in at the top as the race sets off, and out again. Nothing waits for it.
     function versus(race) {

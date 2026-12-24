@@ -966,7 +966,7 @@
         if (!AC) return;
         try {
             const ac = snd.ac = new AC(), out = snd.out = ac.createGain();
-            out.gain.value = opt.mute ? 0 : 0.5; out.connect(ac.destination);
+            out.gain.value = 0; out.connect(ac.destination); hush(); curtain();
             const buf = snd.buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = buf.getChannelData(0);
             for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
             const s = ac.createBufferSource(); s.buffer = buf; s.loop = true;
@@ -975,20 +975,39 @@
             s.connect(snd.f); snd.f.connect(snd.g); snd.g.connect(out); s.start();
         } catch (e) { snd.ac = null; }
     }
-    function whoosh(f0, f1, dur, vol) {
-        const ac = snd.ac; if (!ac) return;
-        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
-        s.buffer = snd.buf; f.type = 'bandpass'; f.Q.value = 1.2;
-        f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        s.connect(f); f.connect(g); g.connect(snd.out); s.start(t, Math.random() * 0.4, dur);
+    // No sound while it is switched off, in a pause, or behind the title, where the game races by itself. ui() asks every time
+    const hush = () => { if (snd.out) snd.out.gain.setTargetAtTime(opt.mute || G.paused || G.mode === 'title' ? 0 : 0.5, snd.ac.currentTime, 0.01); };
+    // What stands along the hill has a way out of its own (side): louder than its small numbers say, never more than four of
+    // them at once, and it is shut when a race begins, so that no cow goes on mooing on the next hill.
+    let beside = [];       // from when to when each of them sounds
+    function curtain() {
+        shouted = -9; const ac = snd.ac; if (!ac) return; if (snd.side) snd.side.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+        snd.side = ac.createGain(); snd.side.gain.value = 2.2; snd.side.connect(snd.out); beside = [];
     }
-    function note(freq, at, dur, vol, type, to) {
+    const aside = (make, when) => (...a) => { // when: which of the numbers says how much later
+        if (!snd.ac) return; const now = snd.ac.currentTime, from = now + (a[when] || 0), to = from + a[2], full = t => beside.filter(v => v[0] <= t && v[1] > t).length > 3;
+        beside = beside.filter(v => v[1] > now); if (full(from) || beside.some(v => v[0] > from && v[0] < to && full(v[0]))) return;
+        beside.push([from, to]); const g = make(...a); g.disconnect(); g.connect(snd.side);
+    };
+    // at: so much later; soft: how long it takes to swell up. Without it, it is there at once, but never with a click
+    function whoosh(f0, f1, dur, vol, at, soft) {
         const ac = snd.ac; if (!ac) return;
-        const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
-        o.type = type || 'square'; o.frequency.setValueAtTime(freq, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        o.connect(g); g.connect(snd.out); o.start(t); o.stop(t + dur + 0.02);
+        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + (at || 0);
+        s.buffer = snd.buf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
+        f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (soft || 0.006)); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        s.connect(f); f.connect(g); g.connect(snd.out); s.start(t, Math.random() * 0.4, dur); return g;
+    }
+    // to: where it glides, or a list of places on the way. Struck, it rings off. With soft it is a voice: it swells up so many
+    // seconds, keeps on and dies away; and a sawtooth then has a mouth, which takes the buzz off.
+    function note(freq, at, dur, vol, type, to, soft) {
+        const ac = snd.ac; if (!ac) return;
+        const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at, way = to ? [].concat(to) : [];
+        o.type = type || 'square'; o.frequency.setValueAtTime(freq, t); way.forEach((f, i) => o.frequency.exponentialRampToValueAtTime(f, t + dur * (i + 1) / way.length));
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (soft || 0.004));
+        if (soft) { g.gain.setValueAtTime(vol, t + Math.max(soft, dur * 0.6)); g.gain.linearRampToValueAtTime(0, t + dur); } else g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        if (soft && type === 'sawtooth') { const m = ac.createBiquadFilter(); m.type = 'lowpass'; m.frequency.value = Math.max(...way, freq) * 6; m.Q.value = 3; o.connect(m); m.connect(g); } else o.connect(g);
+        g.connect(snd.out); o.start(t); o.stop(t + dur + 0.02); return g;
     }
     // "Uppah!" in the runner's own voice: a buzzy "up", a stop for the p, then "pah" with a sparkle.
     // Again within a moment it is quieter, so tapping away doesn't wear it out.
@@ -1041,7 +1060,7 @@
         if (!same) G.coming = null;                         // whoever was next was next for somebody else: nobody races himself
         G.setup = keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws() } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa' };
         if (mode === 'race') G.coming = null;
-        G.mode = mode; G.replaying = null; G.paused = false;
+        G.mode = mode; G.replaying = null; G.paused = false; curtain();
         G.hill %= hills().length;
         G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune() });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
@@ -1062,7 +1081,7 @@
     // What the places along the hill get to see and to draw with (places.js says what is in it).
     let kit = null;
     function lend(c) {
-        if (!kit) kit = PLACES.kit({ ctx, calm, rng: S.rng, note, whoosh, since: type => G.lately[type] === undefined ? 99 : (G.race.tick - G.lately[type]) * DT,
+        if (!kit) kit = PLACES.kit({ ctx, calm, rng: S.rng, note: aside(note, 1), whoosh: aside(whoosh, 4), since: type => G.lately[type] === undefined ? 99 : (G.race.tick - G.lately[type]) * DT,
             X: (x, z) => scrX(x, z), Y: (x, z, high) => scrY(bankTop(x) + 0.4 + (high || 0), z), on: (x, z, high) => ({ x: scrX(x, z), y: scrY(S.groundY(G.race.c, 'low', x) + (high || 0), z) }), far: v => Math.round((kit.px + G.lap) * v) });
         const p = G.race.player;
         return Object.assign(kit, { c, race: G.race, me: p, px: p.x, py: p.y, t: G.t, W, H, L: G.L || lightAt(0), u: (G.L || lightAt(0)).u, up: G.hopT, n: G.hops, horizon: bg.horizon + Math.round((G.rise || 0) * 2.5), mode: G.mode });
@@ -1134,7 +1153,7 @@
                     RIG.kick(G.moods[i]); r.self = e.size < 1;      // the arms are half-way up in the very first frame
                     if (me) { if (e.size === 1) { shout(e.up); G.bubble = 0.62; } else { note(330, 0, 0.09, 0.07); note(440, 0.05, 0.12, 0.06); } G.bounce = 1; if (snd.g) snd.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.008); }
                 }
-                if (e.type === 'flap') { RIG.kick(G.moods[i]); if (me) whoosh(900, 1500, 0.09, 0.12); }       // a press in mid-air still gets an answer
+                if (e.type === 'flap') { RIG.kick(G.moods[i]); if (me) whoosh(900, 1500, 0.09, 0.24); }       // a press in mid-air still gets an answer
                 if (e.type === 'land' || e.type === 'swoosh' || e.type === 'flop') {
                     r.hit = e.hit;
                     if (e.flown > 0.12) puff(r.x, r.y, z, clamp(e.hit * 2.6 | 0, 3, 20), { w: 1.4, sp: 5, vx: v * 0.6, vy: 1.8, r: 2.6, life: 0.55 });
@@ -1243,10 +1262,16 @@
             pic('gift' + (1 + (Math.floor(G.t * 1.6 + i * 0.4) & 1)), x, y, me);
         }
         for (const b of c.rollers) { // it waits at the top until he is near
-            const at = S.rollerX(c, race.Ts[i], r, b.i), x = at === null ? r.rolls[b.i] || r.x > b.b ? null : b.a : at; if (x === null || !shown(x) || x > b.b + 0.4) continue;
+            const x = rollerAt(i, b, shown); if (x === null) continue;
             const z = laneZ(i, x, false), y = scrY(S.groundY(c, 'low', x), z), w = b.big ? 26 : 19; ctx.globalAlpha = 0.6; ctx.fillStyle = L.css.shadow; for (let q = -3; q <= 3; q++) { const hw = Math.round(w * Math.sqrt(1 - q * q / 12.5)); ctx.fillRect(scrX(x, z) - hw - 3, y + q, hw * 2, 1); } ctx.globalAlpha = 1;
-            pic('roller' + (1 + ((Math.floor(x / (b.big ? 0.72 : 0.54)) % 8) + 8) % 8), scrX(x, z), y + 2, b.big ? 1.34 : 0);
+            const heads = race.heads || (race.heads = {}), at = scrX(x, z), h = race.riders[heads[b.i]]; if (!h || (at < -24 || at > W + 24) && rollerAt(heads[b.i], b, shown) === null && !(h.roll > 0 && h.rollOf === b.i)) heads[b.i] = i;       // three balls make a snowman: the farthest one, on top, is his head and laughs all the way down. Another ball gets the face only before it comes into the picture, never in plain view
+            pic((heads[b.i] === i ? 'rollhead' : 'roller') + (1 + ((Math.floor(x / (b.big ? 0.72 : 0.54)) % 8) + 8) % 8), at, y + 2, b.big ? 1.34 : 0);
         }
+    }
+    // Where rider i's own snowball is, or null if there is none to be seen
+    function rollerAt(i, b, shown) {
+        const race = G.race, r = race.riders[i], at = S.rollerX(race.c, race.Ts[i], r, b.i), x = at === null ? r.rolls[b.i] || r.x > b.b ? null : b.a : at;
+        return x === null || !shown(x) || x > b.b + 0.4 ? null : x;
     }
     // The branch, in three pieces so that each lies over one rider's back and behind the next
     const PIECE = ['R', 'L', 'M'], LOWEST = 1.9;
@@ -1267,11 +1292,12 @@
         ctx.globalAlpha = 1;
     }
     const pennant = (m, z) => pic('rampflag' + (1 + (Math.floor(G.t * 6 + (z > 0 ? 0.5 : 0)) & 1)), scrX(m.x, z), scrY(S.groundY(G.race.c, 'low', m.x), z), true);
-    // Rolled up in it: round he goes, head and boots sticking out
+    // Rolled up in it: round he goes, head and boots sticking out. If it is the snowman's head that has caught him, it goes on laughing; on yours it is you one sees
     function tumbler(r, i, s) {
         const big = r.rollBig ? 1.6 : 1.3, up = r.rollBig ? 33 : 27, turn = -(Math.floor(r.x / 0.55) % 8 + 8) % 8 * 45, f = rig.show(r.id, ['uppah', 'stuck1'], turn); if (f) ctx.drawImage(f.c, s.x - (f.c.width >> 1), s.y - up - (f.c.height >> 1));
-        pic('roller' + (1 + ((Math.floor(r.x / 0.4) % 8) + 8) % 8), s.x, s.y + 3, big);
-        const g = rig.face(r.id, 24); if (g && Math.floor(r.x / 0.55) % 2 === 0) ctx.drawImage(g[0], g[1] + 2, g[2] + 3, 20, 19, s.x - 10, s.y - up - 9, 20, 19);
+        const head = i !== 1 && G.race.heads && G.race.heads[r.rollOf] === i;
+        pic((head ? 'rollhead' : 'roller') + (1 + ((Math.floor(r.x / 0.4) % 8) + 8) % 8), s.x, s.y + 3, big);
+        const g = rig.face(r.id, 24); if (g && !head && Math.floor(r.x / 0.55) % 2 === 0) ctx.drawImage(g[0], g[1] + 2, g[2] + 3, 20, 19, s.x - 10, s.y - up - 9, 20, 19);
     }
     function snowball(b) { // the one meant for you is big, and grows as it comes
         const from = laneZ(b.from, G.race.riders[b.from].x, false), to = laneZ(b.to, G.race.riders[b.to].x, false), u = b.secs ? clamp(b.t / b.secs, 0, 1) : 0, z = lerp(from, to, u), x = riderX(b.x, z), y = riderY(b.y, z), size = b.to === 1 && b.secs ? [1.5, 2, 2.5, 3][Math.min(3, u * 4 | 0)] : b.from === 1 ? 2 : 1.5;
@@ -1307,20 +1333,20 @@
         case 'dump':
             G.gone[i + 'dump' + e.i] = t; show('dump', 3, 11, c.boughs[e.i].x + 0.5, c.boughs[e.i].y, i, z, { stay: true }); puff(r.x + 0.4, r.y + 1, z, 26, { w: 1.8, sp: 5, vx: 2, vy: 2.4, r: 3.8, life: 0.7 });
             if (me) { whoosh(1400, 90, 0.4, 0.75); note(196, 0.05, 0.2, 0.14, 'sine', 60); G.shake = 0.24; } break;
-        case 'launch': puff(r.x - 0.6, r.y, z, e.big ? 22 : 9, { w: 1.4, sp: 5, vx: v * 0.3, vy: 3, r: 3.2, life: 0.6 }); if (e.big) puff(r.x, r.y + 0.4, z, me ? 8 : 3, { w: 1.6, sp: 5, vx: v * 0.7, vy: 3, life: 0.8, star: true }); if (me) whoosh(300, e.big ? 2400 : 900, e.big ? 0.8 : 0.3, 0.45); break;
+        case 'launch': puff(r.x - 0.6, r.y, z, e.big ? 22 : 9, { w: 1.4, sp: 5, vx: v * 0.3, vy: 3, r: 3.2, life: 0.6 }); if (e.big) puff(r.x, r.y + 0.4, z, me ? 8 : 3, { w: 1.6, sp: 5, vx: v * 0.7, vy: 3, life: 0.8, star: true }); if (me) whoosh(300, e.big ? 2400 : 900, e.big ? 0.8 : 0.3, 0.7); break;
         case 'splash':
             show('splash', 4, 11, r.x + 1, r.y - 0.05, i, z + 0.1, { big: !e.again }); puff(r.x + 0.8, r.y + 0.1, z, e.again ? 8 : 20, { w: 1.4, sp: 6, vx: v * 0.4, vy: 4.5, r: 2.8, life: 0.6, col: DROPS });
             if (me) { whoosh(1100, 260, 0.4, 0.7); note(300, 0, 0.22, 0.12, 'sine', 90); if (!e.again) G.shake = 0.14; } break;
-        case 'climb': puff(r.x + 0.4, r.y + 0.3, z, 10, { w: 1.4, sp: 3, vx: 2, vy: 2.4, r: 2, life: 0.5, col: DROPS }); if (me) whoosh(900, 1700, 0.18, 0.2); break;
+        case 'climb': puff(r.x + 0.4, r.y + 0.3, z, 10, { w: 1.4, sp: 3, vx: 2, vy: 2.4, r: 2, life: 0.5, col: DROPS }); if (me) whoosh(900, 1700, 0.18, 0.35); break;
         case 'skim': show('splash', 4, 14, r.x + 0.4, r.y, i, z + 0.1); if (me) ding(9, 0, 0.05); break;
-        case 'floe': { const f = c.creeks[e.i].floes[e.k]; G.rocks.push({ a: f.a, b: f.b, at: t }); puff(r.x + 0.8, r.y, z + 0.6, 6, { w: 2.2, sp: 2, vx: 0, vy: 2, r: 1.8, life: 0.4, col: DROPS }); if (me) { note(262 + 40 * e.k, 0, 0.12, 0.14, 'sine', 170); note(131, 0, 0.1, 0.12, 'triangle'); } break; }
-        case 'rumble': if (me) { whoosh(110, 80, 1, 0.8); note(65, 0, 0.7, 0.14, 'triangle', 50); } break;
+        case 'floe': { const f = c.creeks[e.i].floes[e.k]; G.rocks.push({ a: f.a, b: f.b, at: t }); puff(r.x + 0.8, r.y, z + 0.6, 6, { w: 2.2, sp: 2, vx: 0, vy: 2, r: 1.8, life: 0.4, col: DROPS }); if (me) { note(660 + 80 * e.k, 0, 0.14, 0.12, 'sine', 392); note(196, 0, 0.1, 0.12, 'triangle'); } break; }
+        case 'rumble': if (me) { whoosh(420, 200, 1.1, 1, 0, 0.12); note(92, 0, 1, 0.16, 'sawtooth', 62, 0.12); } break;       // not too deep for a phone
         case 'poof': puff(e.x, S.groundY(c, 'low', e.x) + 0.5, z, 26, { w: 1.6, sp: 5, vx: 2.5, vy: 3, r: 3.6, life: 0.7 }); if (me) whoosh(700, 160, 0.25, 0.35); break;
-        case 'boing': puff(r.x, r.y - 0.2, z, 4, { w: 1.4, sp: 4, vx: v * 0.8, vy: 2, life: 0.6, star: true }); if (me) { note(294, 0, 0.2, 0.13, 'sine', 740); G.bounce = 1; } break;
-        case 'rolled': r.rollBig = c.rollers[e.i].big; puff(r.x + 0.4, r.y + 0.6, z, 22, { w: 1.6, sp: 5, vx: 3, vy: 3, r: 3.4, life: 0.6 }); if (me) { whoosh(700, 120, 0.5, 0.65); [392, 349, 311, 262].forEach((n, k) => note(n, k * 0.09, 0.1, 0.09, 'triangle')); G.shake = 0.22; } break;
+        case 'boing': puff(r.x, r.y - 0.2, z, 4, { w: 1.4, sp: 4, vx: v * 0.8, vy: 2, life: 0.6, star: true }); if (me) { note(294, 0, 0.24, 0.1, 'sine', 740, 0.01); G.bounce = 1; } break;
+        case 'rolled': r.rollBig = c.rollers[e.i].big; r.rollOf = e.i; puff(r.x + 0.4, r.y + 0.6, z, 22, { w: 1.6, sp: 5, vx: 3, vy: 3, r: 3.4, life: 0.6 }); if (me) { whoosh(700, 120, 0.5, 0.65); [392, 349, 311, 262].forEach((n, k) => note(n, k * 0.09, 0.1, 0.09, 'triangle')); G.shake = 0.22; } break;
         case 'wriggle': puff(r.x, r.y + 1, z + 0.3, 4, { w: 1.6, sp: 4, vy: 2.4, r: 2.4, life: 0.4 }); if (me) whoosh(1500, 700, 0.09, 0.35); break;
         case 'spat': puff(r.x, r.y + 0.8, z, 28, { w: 1.6, sp: 7, vx: 3, vy: 4, r: 3.6, life: 0.7 }); RIG.kick(G.moods[i]); if (me) { whoosh(400, 1800, 0.25, 0.5); note(523, 0, 0.09, 0.1); note(784, 0.07, 0.16, 0.1); } break;
-        case 'incoming': if (me) note(1760, 0, e.secs, 0.06, 'sine', 520); break;
+        case 'incoming': if (me) note(1760, 0, e.secs, 0.07, 'sine', 520, 0.03); break;      // as long as it is on its way
         case 'dodge': if (me && (e.how === 'air' || e.how === 'wind')) { puff(r.x + 0.4, r.y + 0.6, z, 5, { w: 1.6, sp: 4, vx: v, vy: 2.6, life: 0.7, star: true }); note(784, 0, 0.09, 0.09); note(1175, 0.08, 0.18, 0.09); G.bounce = 1; } if (e.how !== 'home') puff(r.x + 0.5, S.groundY(c, r.route, r.x) + 0.2, z, 8, { w: 0.8, sp: 4, vx: 1, vy: 2.4, r: 2.6, life: 0.5 }); break;
         case 'splat': puff(r.x + 1, r.y + 0.9, z, me ? 18 : 12, { w: 0.8, sp: 6, vx: v * 0.5, vy: 2.6, r: 3, life: 0.6 }); if (me) { whoosh(1900, 240, 0.2, 0.8); note(220, 0, 0.14, 0.14, 'sine', 80); G.shake = 0.2; } break;
         case 'throw': if (me) { whoosh(500, 1500, 0.2, 0.3); note(440, 0, 0.12, 0.08, 'triangle', 660); } break;
@@ -1710,7 +1736,7 @@
     const next = () => { panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % hills().length; if (six()) store.set('level', G.hill); begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
     const change = () => { panel.hidden = true; audio(); drop(); begin('title'); };      // somebody else's turn
     function pause(on) { if (G.mode !== 'race' && on) return; G.paused = on; if (!on) audio(); ui(); }
-    function setMute(m) { opt.mute = m; saveOpt(); if (snd.out) snd.out.gain.value = m ? 0 : 0.5; ui(); }
+    function setMute(m) { opt.mute = m; saveOpt(); ui(); }
     function togglePanel(on) { panel.hidden = !on; drop(); G.paused = on; if (on) fill(); ui(); }
     const CHOICES = [
         ['game', 'Which game', [['six', 'Six levels'], ['now', 'First hills'], ['a', 'A: heaps'], ['b', 'B: wings']], 'Six levels: one for each of the family, with egg nog and two hats. A: press to go up, over the heap; hang on for a long one. B: hold to be heavy and fast downhill, let go on the way up to fly.', true],
@@ -1741,7 +1767,7 @@
     const after = () => hills()[(G.hill + 1) % hills().length];
     function ui() {
         const done = G.mode === 'done';
-        document.body.dataset.mode = G.mode; buttons();
+        document.body.dataset.mode = G.mode; buttons(); hush();
         $('how').textContent = HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : six() ? 'NEXT LEVEL' : 'OTHER HILL';
         if (G.mode !== 'race') $('card').hidden = true;
         if (G.mode === 'title') lineup.key = '';

@@ -73,7 +73,7 @@
     const place = o => Object.assign({ k: 0, beat: 0, nth: 0, hop(s, q) {
         if (turn !== s.n) { turn = s.n; voices = choose(s); }
         if (!seen(s, q)) return;
-        q.k++; const i = voices.findIndex(v => v && v.id === q.id); if (i >= 0) q.sound(s, 0.17 + 0.36 * i, q);      // after his own voice, and never on top of one another
+        q.k++; const i = voices.findIndex(v => v && v.id === q.id); if (i >= 0) q.sound(s, 0.2 + 0.36 * i, q);      // after his own voice, and never on top of one another
     } }, o);
     const way = { flip: false, high: undefined, lit: false };
     const show = (s, name, x, y, flip, lit) => { way.flip = !!flip; way.lit = !!lit; way.high = undefined; return s.put(name, x, y, way); };
@@ -121,7 +121,7 @@
     } }, o));
     const group = (...made) => x => made.map(m => m(x)).flat();
     // A fence is a sort of xylophone: one piece after the other hops up, away from you. name, how many metres, where
-    const tune = (s, at) => { s.note(784, at, 0.07, 0.04, 'triangle'); s.note(1047, at + 0.16, 0.1, 0.04, 'triangle'); };
+    const tune = (s, at) => { s.note(784, at, 0.16, 0.05, 'triangle'); s.note(1047, at + 0.16, 0.2, 0.05, 'triangle'); };
     const fence = (name, n, dx, z) => group(...Array.from({ length: n }, (_, i) => thing(name, dx - 0.5 + i, z, { wide: 1.2, half0: 15, up: 7, late: i * 0.045, sound: i ? undefined : tune })));
 
     // ═══ 1. BACK YARD ════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -129,7 +129,7 @@
     function line(what, long, more) {
         return x => {
             const list = what.map(([pic, at], i) => ({ pic, at, i })), z = -4.6;
-            return [bare(x, z, long + 2), place(Object.assign({ kind: 'line', rank: 2, x, z, wide: long + 1.4, half: long * 14.5 + 8, sound(s, at) { s.note(420, at, 0.05, 0.05, 'triangle', 300); s.note(560, at + 0.16, 0.05, 0.05, 'triangle', 380); },
+            return [bare(x, z, long + 2), place(Object.assign({ kind: 'line', rank: 2, x, z, wide: long + 1.4, half: long * 14.5 + 8, sound(s, at) { s.note(560, at, 0.1, 0.05, 'triangle', 380, 0.008); s.note(700, at + 0.16, 0.1, 0.05, 'triangle', 480, 0.008); },
                 draw(s, q) {
                     const xa = s.X(q.x - long / 2, z), xb = s.X(q.x + long / 2, z), ya = s.Y(q.x - long / 2, z), yb = s.Y(q.x + long / 2, z), w = xb - xa, tug = Math.round(s.wave(null, 0.5) * 2), itch = alone(s, q, 0.5);
                     if (q.under) q.under(s, q, lerp(xa, xb, q.sits), lerp(ya, yb, q.sits));
@@ -152,12 +152,12 @@
     // He sits under it and looks up at the red ones
     const leap = (s, q) => Math.round(arc(s, 0.02, 0.42) * (10 + 4 * Math.min(4, q.k)));
     const longing = { sits: 0.2, under(s, q, X, y) { const j = leap(s, q); if (j) shade(s, X, y, 13); show(s, j ? 'dogsithop' : 'dogsit', X, y - j); }, sound(s, at) { woof(s, at); } };
-    const woof = (s, at) => { s.note(310, at, 0.08, 0.06, 'sawtooth', 170); s.note(250, at + 0.16, 0.1, 0.06, 'sawtooth', 120); };
+    const woof = (s, at) => { s.note(300, at, 0.14, 0.05, 'sawtooth', [430, 190], 0.015); s.note(270, at + 0.24, 0.17, 0.05, 'sawtooth', [390, 160], 0.015); };
 
     // The house is asleep. Every uppah opens a shutter, and there is somebody behind each; at the next house they are up already, and the last to come is the cat
     const house = x => {
         const z = -5.6, at = [-52, -12, 54];
-        return [bare(x, z, 7), place({ kind: 'house', rank: 2, x, z, wide: 6.4, half: 80, sound(s, t) { s.note(190, t, 0.06, 0.07, 'square', 120); s.note(700, t + 0.17, 0.1, 0.04, 'sine', 900); },
+        return [bare(x, z, 7), place({ kind: 'house', rank: 2, x, z, wide: 6.4, half: 80, sound(s, t) { s.note(190, t, 0.08, 0.07, 'square', 120); s.note(700, t + 0.17, 0.16, 0.03, 'sine', 900, 0.02); },
             draw(s, q) {
                 const X = s.X(q.x, z), base = foot(s, q.x, z, 76), y = base - 9, n = q.nth + q.k, nod = alone(s, q, 0.6); smoke(s, X + 41, y - 98, 0.2); show(s, 'house', X, y);
                 for (let i = 0; i < 3; i++) {
@@ -172,7 +172,7 @@
     // The dog at home. First he looks out at the door; then he comes out at the top, with the roof on his head; and at the last one somebody else has moved in
     const kennel = x => {
         const z = -4.5, how = q => q.last ? 'gone' : q.nth < 2 ? 'door' : 'roof';
-        return [bare(x, z, 3), place({ kind: 'kennel', rank: 2, x, z, wide: 3, half: 34, sound(s, at, q) { if (how(q) === 'gone') s.note(900, at, 0.07, 0.05, 'sine', 1300); else woof(s, at); },
+        return [bare(x, z, 3), place({ kind: 'kennel', rank: 2, x, z, wide: 3, half: 34, sound(s, at, q) { if (how(q) === 'gone') s.note(900, at, 0.12, 0.028, 'sine', 1300, 0.015); else woof(s, at); },
             draw(s, q) {
                 const X = s.X(q.x, z), y = foot(s, q.x, z, 28), r = q.k || s.up < 0.7 ? pop(s, 0, 0.7) : 0, h = how(q), look = r ? 0 : alone(s, q, 0.9), dark = s.calm ? 1 : (s.t * 0.7 + q.x) % 1;
                 show(s, 'bowl', X + 46, Math.round(s.Y(q.x + 1.6, z)) - Math.round(arc(s, 0.06, 0.34) * 9));
@@ -191,7 +191,7 @@
     // The vegetable patch: at every uppah one more carrot goes DOWN, and up comes whoever has it. At the next one the first of them are there already
     const patch = x => {
         const z = -4.5, at = [-3, 15, 33];
-        return place({ kind: 'patch', x, z, wide: 5, half: 70, sound(s, t) { s.note(620, t, 0.09, 0.06, 'sine', 160); s.note(500, t + 0.2, 0.06, 0.04, 'sine', 900); },
+        return place({ kind: 'patch', x, z, wide: 5, half: 70, sound(s, t) { s.note(900, t, 0.14, 0.035, 'sine', 320, 0.01); s.note(500, t + 0.2, 0.12, 0.035, 'sine', 900, 0.01); },
             draw(s, q) {
                 const X = s.X(q.x, z), n = q.nth + q.k, twitch = Math.round(alone(s, q, 0.4) * 4); for (let i = 0; i < 4; i++) show(s, 'patch' + (i + 1), X - 49 + i * 33, Math.round(s.Y(q.x + (i - 1.5) * 33 / PX, z)) + 2);      // in four pieces, that it lies along the hill
                 at.forEach((d, i) => {
@@ -208,7 +208,7 @@
     // The cat sleeps on the trampoline, whatever happens; higher every time, until she does wake up
     const bounce = x => {
         const z = -4.5;
-        return place({ kind: 'bounce', x, z, wide: 3.4, half: 44, sound(s, at) { s.note(130, at, 0.28, 0.08, 'triangle', 420); },
+        return place({ kind: 'bounce', x, z, wide: 3.4, half: 44, sound(s, at) { s.note(200, at, 0.28, 0.06, 'triangle', 640, 0.01); },
             draw(s, q) {
                 const X = s.X(q.x, z), y = foot(s, q.x, z, 36), n = Math.max(q.k, Math.min(6, s.n >> 1), q.nth * 2), high = 22 + 9 * Math.min(6, n), secs = 0.62 + 0.04 * Math.min(6, n), a = q.k ? arc(s, 0.03, secs) : 0, dip = q.k && (s.up < 0.05 || s.up > secs && s.up < secs + 0.12);
                 show(s, 'tramp' + (dip ? 2 : a && s.up < 0.2 ? 3 : 1), X, y);
@@ -221,7 +221,7 @@
     const PILE = [[0, 0], [9, 0], [18, 0], [27, 0], [36, 0], [4, -6], [13, -6], [22, -6], [31, -6], [9, -12], [18, -12], [27, -12], [13, -18], [22, -18], [18, -24]];
     const hens = x => {
         const z = -4.5;
-        return [bare(x, z, 3), place({ kind: 'hens', x, z, wide: 3.6, half: 46, sound(s, at) { s.note(520, at, 0.05, 0.05, 'square', 700); s.note(760, at + 0.16, 0.12, 0.05, 'sine', 380); },
+        return [bare(x, z, 3), place({ kind: 'hens', x, z, wide: 3.6, half: 46, sound(s, at) { s.note(520, at, 0.08, 0.03, 'square', 700, 0.01); s.note(760, at + 0.16, 0.14, 0.035, 'sine', 380, 0.01); },
             draw(s, q) {
                 const X = s.X(q.x, z), y = foot(s, q.x - 0.5, z, 14), n = Math.min(PILE.length, Math.max(q.k, s.n >> 1)), j = Math.round(arc(s, 0, 0.4) * 17), t = q.k ? clamp((s.up - 0.08) / 0.3, 0, 1) : 1;
                 show(s, 'nest', X - 14, y); show(s, j ? 'hen2' : 'hen1', X - 16, y - 18 - j - Math.round(alone(s, q, 0.4) * 2));
@@ -235,7 +235,7 @@
     // Three red hats in the snow, and two eyes under each. Up they come, one after the other
     const gnomes = x => {
         const z = -4.4;
-        return place({ kind: 'gnomes', x, z, wide: 3.4, half: 46, sound(s, at) { [392, 494].forEach((f, i) => s.note(f, at + i * 0.17, 0.09, 0.05, 'triangle')); },
+        return place({ kind: 'gnomes', x, z, wide: 3.4, half: 46, sound(s, at) { [392, 494].forEach((f, i) => s.note(f, at + i * 0.17, 0.18, 0.07, 'triangle')); },
             draw(s, q) {
                 for (let i = 0; i < 3; i++) {
                     const gx = q.x + (i - 1) * 1.15, X = s.X(gx, z), y = Math.round(s.Y(gx, z)) + (i === 1 ? 4 : 0), t = s.up - i * 0.08, a = q.k ? arc(s, i * 0.08, 0.6) : 0, all = s.size('gnomehop').ay + 1;
@@ -253,20 +253,20 @@
     const SEATS = [[-12, -36], [12, -36], [0, -63], [-24, 0], [22, 0], [30, 0], [-32, 0]];
     const robins = x => {
         const z = -4.8;
-        return [bare(x, z, 2), place({ kind: 'robins', x, z, wide: 2, half: 34, sound(s, at) { s.note(1500, at, 0.05, 0.03, 'sine', 2100); s.note(1700, at + 0.16, 0.06, 0.03, 'sine', 2300); },
+        return [bare(x, z, 2), place({ kind: 'robins', x, z, wide: 2, half: 34, sound(s, at) { s.note(1500, at, 0.09, 0.03, 'sine', 2100, 0.01); s.note(1700, at + 0.16, 0.1, 0.03, 'sine', 2300, 0.01); },
             draw(s, q) {
                 const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)); show(s, 'birdhouse', X, y);
                 for (let i = 0; i < Math.min(SEATS.length, 2 + q.nth + q.k); i++) { const [a, b] = SEATS[i], j = Math.max(arc(s, i * 0.03, 0.7), i === 1 ? alone(s, q, 0.5) * 0.3 : 0), side = a < 0 ? -1 : 1; show(s, j ? 'robin2' : 'robin1', X + a + side * j * 9, y + b - Math.round(j * (22 + i * 3)), side < 0); }
             } })];
     };
     // Somebody has gone to sleep in the clean washing: the cat; the cat, with a sock for a nightcap; and then, because it is so warm, the dog
-    const napper = x => { const z = -4.5; return place({ kind: 'napper', x, z, wide: 2.2, sound(s, at, q) { if (q.nth > 1) woof(s, at); else s.note(700, at, 0.12, 0.05, 'triangle', 1050); }, draw(s, q) {
+    const napper = x => { const z = -4.5; return place({ kind: 'napper', x, z, wide: 2.2, sound(s, at, q) { if (q.nth > 1) woof(s, at); else s.note(700, at, 0.42, 0.028, 'triangle', [1050, 980, 640], 0.06); }, draw(s, q) {
         const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)), j = q.k ? arc(s, 0.02, 0.5) : 0, h = Math.round(j * (18 + 5 * Math.min(6, q.k + q.nth))), nap = alone(s, q, 0.8);
         if (q.nth > 1) { show(s, j ? 'dogpop' : 'doghead', X, y - 11 - h - Math.round(nap * 4)); if (j) show(s, 'cat3', X + 26, y - 16 - h); } else show(s, j ? 'cat3' : q.nth ? 'cat4' : 'cat1', X, y - 12 - h);
         show(s, 'basket', X, y); if (j) show(s, 'sock1', X + 14 + Math.round(j * 10), y - 30 - Math.round(j * 26));
     } }); };
     // A swing, and a bear who would like it higher. h is how far out, and it comes to rest by itself
-    const swing = x => { const z = -4.6; return place({ kind: 'swing', x, z, wide: 2.6, half: 40, sound(s, at) { s.note(620, at, 0.12, 0.04, 'triangle', 760); s.note(560, at + 0.18, 0.12, 0.04, 'triangle', 700); }, draw(s, q) {
+    const swing = x => { const z = -4.6; return place({ kind: 'swing', x, z, wide: 2.6, half: 40, sound(s, at) { s.note(620, at, 0.16, 0.035, 'triangle', 760, 0.04); s.note(560, at + 0.18, 0.16, 0.035, 'triangle', 700, 0.04); }, draw(s, q) {
         const X = s.X(q.x, z), y = foot(s, q.x, z, 27), t = s.up, out = q.k && t < 3 ? Math.sin(t * 5.2) * Math.min(1.25, 0.62 + 0.16 * (q.k + q.nth)) * Math.max(0, 1 - t / 3) : 0, h = s.calm ? out * 0.4 : out + Math.sin(s.t * 2) * 0.06;
         const sx = X + Math.round(Math.sin(h) * 46), sy = y - 66 + Math.round(Math.cos(h) * 46); show(s, 'swing', X, y);
         for (let i = 1; i < 12; i++) { const u = i / 12; s.rect(lerp(X, sx - 11, u), lerp(y - 65, sy, u), 2, 4, '#4e4a62'); s.rect(lerp(X, sx + 11, u), lerp(y - 65, sy, u), 2, 4, '#4e4a62'); }
@@ -277,7 +277,7 @@
     // Breakfast. Every uppah somebody lifts a mug to you, and one more sits down to the table; at the next window they are there already
     const kitchen = x => {
         const z = -5.4, who = ['nan', 'pop', 'kid'], at = [-24, 5, 29];
-        return [bare(x, z, 6), place({ kind: 'kitchen', rank: 2, x, z, wide: 5.6, half: 70, sound(s, t) { s.note(1180, t, 0.16, 0.05, 'sine'); s.note(1480, t + 0.16, 0.2, 0.04, 'sine'); },
+        return [bare(x, z, 6), place({ kind: 'kitchen', rank: 2, x, z, wide: 5.6, half: 70, sound(s, t) { s.note(1180, t, 0.16, 0.04, 'sine'); s.note(1480, t + 0.16, 0.2, 0.035, 'sine'); },
             draw(s, q) {
                 const X = s.X(q.x, z), base = foot(s, q.x, z, 68), y = base - 9, n = Math.min(3, q.nth + q.k), hello = alone(s, q, 1);
                 show(s, 'chimney', X - 40, y - 82); smoke(s, X - 40, y - 111, 0.6); show(s, 'kitchen', X, y);
@@ -307,7 +307,7 @@
     }
     function shed(m, c) {
         const z = -4.35, x = m.x - 0.3;
-        return [bare(x - 2, z, 6), place({ x, z, wide: 1, rank: 2, half: 90, sound(s, at) { s.note(240, at, 0.05, 0.07, 'square', 160); s.whoosh(500, 1500, 0.3, 0.06); },
+        return [bare(x - 2, z, 6), place({ x, z, wide: 1, rank: 2, half: 90, sound(s, at) { s.note(240, at, 0.09, 0.08, 'square', 160); s.whoosh(500, 1500, 0.4, 0.25, at + 0.03); },
             draw(s, q) {
                 const X = s.X(q.x, z), y = Math.round(s.Y(q.x - 1, z)) + 3, t = burst ? (s.race.tick - burst) / 60 : -1, walk = s.calm ? 0.4 : Math.abs((s.t * 0.16 + q.x) % 2 - 1);
                 show(s, 'shed', X, y); if (q.k && !burst && s.px > m.x - 9) burst = s.race.tick;
@@ -396,13 +396,19 @@
         back: street,
     };
     // ═══ 2. MOO HILL ═════════════════════════════════════════════════════════════════════════════════════════════════════════
-    const moo = (s, at, deep) => s.note(deep ? 128 : 165, at, 0.34, 0.06, 'sawtooth', deep ? 92 : 112);
+    // Mm-ooo-oh: more than a second of it, and one other may join in. Whoever hops again soon gets a short muh, or it would be one long drone
+    let mooed = -9, two = false;
+    const moo = (s, at, deep) => {
+        const t = s.t + at, fresh = t > mooed + 4 || t < mooed - 1, long = fresh || t < mooed + 0.5 && !two; if (fresh) mooed = t; if (long) two = !fresh;
+        if (long) s.note(deep ? 98 : 125, at, deep ? 1.25 : 1.1, 0.055, 'sawtooth', deep ? [132, 126, 90] : [172, 164, 112], 0.16); else s.note(deep ? 112 : 142, at, 0.28, 0.045, 'sawtooth', deep ? [124, 92] : [160, 118], 0.04);
+        return long;
+    };
     const COWS = ['cowa', 'cowb', 'cowc', 'cowa', 'cowb'];
     // Along the fence, all looking at you. An uppah runs down the row; each time one more of them has something to say about it.
     // At every third herd the dog from next door has got in among them. First he says WOOF. But he is learning
     const herd = x => {
         const z = -4.5, gap = 2.95;
-        return [...Array.from({ length: 15 }, (_, i) => thing('rail', i - 7, -5.5, { wide: 1.2 })(x)), bare(x, z, 14), place({ kind: 'herd', rank: 2, moo: true, x, z, wide: 8.4, half: 205, sound(s, at, q) { moo(s, at, q.nth % 2); moo(s, at + 0.18, !(q.nth % 2)); },
+        return [...Array.from({ length: 15 }, (_, i) => thing('rail', i - 7, -5.5, { wide: 1.2 })(x)), bare(x, z, 14), place({ kind: 'herd', rank: 2, moo: true, x, z, wide: 8.4, half: 205, sound(s, at, q) { if (moo(s, at, q.nth % 2)) moo(s, at + 0.4, !(q.nth % 2)); },
             draw(s, q) {
                 const guest = q.nth % 3 === 1 ? 2 + q.nth % 2 : -1, talk = Math.min(5, Math.max(q.k, 1 + (s.n >> 1))), high = 13 + 3 * Math.min(6, q.k), bored = alone(s, q, 0.9) > 0.3 ? Math.floor(s.t / 2.4 + q.id) % 5 : -1;
                 for (let i = 0; i < 5; i++) {
@@ -423,10 +429,10 @@
     } });
 
     // The churns: the lids jump, higher and higher. And at the next ones it turns out what is in them
-    const churns = x => { const z = -4.5; return place({ kind: 'churns', x, z, wide: 2.4, sound(s, at) { s.note(1250, at, 0.07, 0.04, 'triangle', 900); s.note(1500, at + 0.17, 0.07, 0.03, 'triangle', 1100); },
+    const churns = x => { const z = -4.5; return place({ kind: 'churns', x, z, wide: 2.4, sound(s, at) { s.note(1250, at, 0.12, 0.05, 'triangle', 900); s.note(1500, at + 0.17, 0.12, 0.04, 'triangle', 1100); },
         draw(s, q) { for (let i = 0; i < 3; i++) { const cx = q.x + (i - 1) * 0.85, X = s.X(cx, z), y = Math.round(s.Y(cx, z)) + (i === 1 ? 5 : 0), j = Math.max(q.k ? arc(s, i * 0.07, 0.55) * (18 + 6 * Math.min(6, q.k + q.nth)) : 0, i === 1 ? alone(s, q, 0.5) * 6 : 0); if (j > 9 && (q.nth > 1 || q.nth && i === 1)) show(s, 'chick', X, y - 23); show(s, 'churn', X, y); show(s, 'churnlid', X + (j > 4 ? i - 1 : 0) * 3, y - 24 - Math.round(j)); } } }); };
     // Somebody lives in the haystack: a pig; two of them; and the farmer, who only wanted to lie down for a moment
-    const stack = x => { const z = -4.9; return [bare(x, z, 3), place({ kind: 'stack', x, z, wide: 2.6, half: 36, sound(s, at, q) { if (q.nth > 1) s.note(170, at, 0.22, 0.05, 'sawtooth', 300); else s.note(300, at, 0.12, 0.05, 'square', 420); },
+    const stack = x => { const z = -4.9; return [bare(x, z, 3), place({ kind: 'stack', x, z, wide: 2.6, half: 36, sound(s, at, q) { if (q.nth > 1) s.note(170, at, 0.34, 0.05, 'sawtooth', 300, 0.05); else s.note(300, at, 0.2, 0.03, 'square', [420, 330], 0.015); },
         draw(s, q) {
             const X = s.X(q.x, z), y = foot(s, q.x, z, 28), r = q.k ? pop(s, 0.02, 0.75) : 0, peep = alone(s, q, 0.9), up = r || peep * 0.35, out = Math.round(30 * up);
             if (q.nth > 1) { if (r) show(s, 'farmer1', X, y + 4 - out, false, true); }
@@ -437,16 +443,16 @@
     // Bath time: every uppah another duck in the trough, side by side, until it is full
     const bath = x => { const z = -4.5; return place({ kind: 'bath', x, z, wide: 3.4, half: 46, sound(s, at) { quack(s, at); },
         draw(s, q) { const X = s.X(q.x, z), y = foot(s, q.x, z, 38), n = Math.min(3, 1 + q.nth + q.k); for (let i = 0; i < n; i++) { const j = arc(s, i * 0.07, 0.42), fresh = q.k && i === q.nth + q.k ? 1 - pop(s, 0.02, 99) : 0; show(s, j ? 'duck2' : 'duck1', X + [-1, -27, 25][i], y - 11 + Math.round(fresh * 16) - Math.round(j * (18 + i * 4)) + (s.calm ? 0 : Math.round(Math.sin(s.t * 3 + i * 2) * 0.8))); } show(s, 'trough', X, y); if (q.k) bits(s, X, y - 14, s.up, 9, 5); } }); };
-    const quack = (s, at) => { s.note(520, at, 0.07, 0.05, 'sawtooth', 380); s.note(500, at + 0.16, 0.08, 0.05, 'sawtooth', 340); };
+    const quack = (s, at) => { s.note(430, at, 0.13, 0.05, 'sawtooth', [480, 330], 0.012); s.note(410, at + 0.2, 0.16, 0.05, 'sawtooth', [460, 300], 0.012); };
     // The tractor would like to go too, and the hen has the key. Then her children have a ride on the bonnet; and then it is the pig's turn
-    const tractor = x => { const z = -4.8; return [bare(x, z, 3), place({ kind: 'tractor', x, z, wide: 3, half: 42, sound(s, at) { s.note(75, at, 0.08, 0.08, 'square', 60); s.note(80, at + 0.16, 0.08, 0.08, 'square', 60); },
+    const tractor = x => { const z = -4.8; return [bare(x, z, 3), place({ kind: 'tractor', x, z, wide: 3, half: 42, sound(s, at) { s.note(105, at, 0.1, 0.09, 'square', 80); s.note(110, at + 0.16, 0.1, 0.09, 'square', 80); },
         draw(s, q) { const X = s.X(q.x, z), y = foot(s, q.x, z, 32), on = q.k && s.up < 0.9, shake = on && !s.calm ? Math.floor(s.t * 22) & 1 : 0, j = Math.round(arc(s, 0, 0.3) * 6), h = Math.round(Math.max(arc(s, 0.04, 0.34) * 7, alone(s, q, 0.5) * 3)); show(s, 'tractor', X, y - j - shake);
             if (q.nth > 1) { show(s, 'pig1', X - 22, y - 31 - j - shake); show(s, on ? 'hen2' : 'hen1', X - 22, y - 71 - j - h); } else { show(s, h ? 'hen2' : 'hen1', X - 22, y - 32 - j - h - shake); if (q.nth) for (let i = 0; i < 3; i++) show(s, 'chick', X + [1, 17, 25][i], y - 35 - j - Math.round(arc(s, 0.06 + i * 0.06, 0.34) * 9)); }
             if (q.k) for (let i = 0; i < 4; i++) { const t = (s.up - i * 0.13) / 0.8; if (t > 0 && t < 1) { const r = 2 + Math.round(t * 5); s.disc(X + 9 + Math.round(t * 16), y - 50 - Math.round(t * 34), r, '#787694'); s.disc(X + 10 + Math.round(t * 16), y - 51 - Math.round(t * 34), r - 1, '#cfdcfa'); } } bed(s, q.x - 0.15, z, 36, y + 1); } })]; };
     // Nobody is afraid of him. He puts up his arms, his hat goes up, and his friends with it
-    const crow = x => { const z = -4.7; return place({ kind: 'crow', x, z, wide: 2, half: 30, sound(s, at) { s.note(1500, at, 0.05, 0.03, 'sine', 2100); },
+    const crow = x => { const z = -4.7; return place({ kind: 'crow', x, z, wide: 2, half: 30, sound(s, at) { s.note(1500, at, 0.1, 0.03, 'sine', 2100, 0.01); },
         draw(s, q) { const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)), up = q.k && s.up < 0.7; show(s, up ? 'scare1' : 'scare0', X, y); for (let i = 0; i < Math.min(4, 1 + q.nth + q.k); i++) { const side = i % 2 ? 1 : -1, j = Math.max(arc(s, i * 0.04, 0.75), i ? 0 : alone(s, q, 0.6) * 0.3); show(s, j ? 'robin2' : 'robin1', X + side * (17 + (i >> 1) * 9 + j * 12), y - 42 - Math.round(j * 26), side < 0); } } }); };
-    const sign = x => place({ x, z: -4.6, wide: 1.6, sound(s, at) { s.note(900, at, 0.05, 0.04, 'triangle', 600); }, draw(s, q) { show(s, 'cowsign' + (q.k & 1), s.X(q.x, q.z), Math.round(s.Y(q.x, q.z)) - Math.round(arc(s, 0, 0.3) * 5)); } });      // the cow on it lands on her back, and the next time on her feet
+    const sign = x => place({ x, z: -4.6, wide: 1.6, sound(s, at) { s.note(900, at, 0.12, 0.05, 'triangle', 600); }, draw(s, q) { show(s, 'cowsign' + (q.k & 1), s.X(q.x, q.z), Math.round(s.Y(q.x, q.z)) - Math.round(arc(s, 0, 0.3) * 5)); } });      // the cow on it lands on her back, and the next time on her feet
     const bales = group(thing('bale', -0.75, -4.6, { up: 9, wide: 1.6, lip: 17 }), thing('bale', 0.75, -4.6, { up: 9, late: 0.05, wide: 1.6, lip: 17 }));
     const reeds = dx => x => place({ x: x + dx, z: -4.8, wide: 1, draw(s, q) { show(s, 'reeds', s.X(q.x, q.z) + Math.round(s.wave(null, 0.5) * 3), Math.round(s.Y(q.x, q.z))); } });
 
@@ -455,7 +461,7 @@
     // It stands at the edge, on the side where no ramp is. An uppah gives the wheel a turn: it tips out a bucketful, and down come the ducks
     function mill(c, q, had) {
         const left = !c.ramps.some(m => m.x > q.a - 9 && m.x < q.a + 1), z = -5.3, x = left ? q.a - 1.75 : q.b + 1.75, way = left ? 1 : -1, wide = (q.b - q.a) * PX;
-        return [bare(x, z, 6), place({ rank: 2, x, z, wide: 9, half: 122, sound(s, at) { s.note(500, at, 0.16, 0.06, 'sine', 210); s.note(520, at + 0.18, 0.09, 0.05, 'sawtooth', 360); },
+        return [bare(x, z, 6), place({ rank: 2, x, z, wide: 9, half: 122, sound(s, at) { s.note(700, at, 0.18, 0.035, 'sine', 260, 0.01); s.note(430, at + 0.2, 0.16, 0.05, 'sawtooth', [480, 330], 0.012); },
             draw(s, o) {
                 const X = s.X(x, z), y = foot(s, x, z, 50), w = wetY(s, c, q, z), ax = X + way * 86, ay = w - 33, ducks = Math.min(6, had + o.k * 2), t = s.up;
                 const spun = o.k ? Math.floor(28 * s.smooth(clamp(t / 1.1, 0, 1))) : 0, idle = s.calm ? 0 : Math.floor(s.t * 2.5), f = ((spun + idle) * way % 4 + 4) % 4;
@@ -482,7 +488,7 @@
     // ── the barn. Every uppah the doors bang open: the farmer with his lantern, and one more of his friends. joke: he has been with them too long
     const barn = x => {
         const z = -5.5;
-        return [bare(x, z, 7), place({ kind: 'barn', rank: 2, x, z, wide: 6, half: 74, sound(s, at, q) { s.note(95, at, 0.1, 0.08, 'square', 60); if (q.last) moo(s, at + 0.2, true); else s.note(420, at + 0.2, 0.16, 0.05, 'triangle', 560); },
+        return [bare(x, z, 7), place({ kind: 'barn', rank: 2, x, z, wide: 6, half: 74, sound(s, at, q) { s.note(125, at, 0.12, 0.09, 'square', 80); if (q.last) moo(s, at + 0.2, true); else s.note(420, at + 0.2, 0.2, 0.05, 'triangle', 560, 0.02); },
             draw(s, q) {
                 const X = s.X(q.x, z), y = foot(s, q.x, z, 70), open = q.k && s.up < 1.15, n = Math.min(4, q.nth + q.k), high = Math.max(arc(s, 0.1, 0.3) * 3, alone(s, q, 0.6) * 5), j = Math.round(arc(s, 0.05, 0.4) * 5), wave = s.calm ? 0 : Math.round(Math.sin(s.t * 13) * 2);
                 show(s, 'barn', X, y);
@@ -540,7 +546,7 @@
     P.LEVELS[2] = {
         cabins: [], pals: false, village: false,
         build(c, s) {
-            rng = s.rng(c.length * 3 | 0);
+            mooed = -9; rng = s.rng(c.length * 3 | 0);
             const b = third(c, 2, 1), d = third(c, 2, 2), end = c.length, last = c.ramps[c.ramps.length - 1], top = last && last.x > d ? last.x : end - 14, taken = shut(c).concat([[top - 5, end + 1]]), out = [], add = list => list.forEach(o => out.push(o));
             const dry = x => !c.creeks.some(q => x > q.a - 6 && x < q.b + 3) && !c.ramps.some(m => x > m.x - 4 && x < m.x + 3);      // those have a mill
             before = -1; moonFrom = d; moonTo = Math.max(d + 20, end - 60);

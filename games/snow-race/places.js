@@ -31,7 +31,9 @@
 //   put(name, x, y, o)           a picture with its foot at x, y. o: { flip, alpha, lit: true for lamps and windows, high: rows of it to show, from the top }
 //   size(name)                   { w, h, ax, ay }
 //   rect(x, y, w, h, colour) disc(x, y, r, colour, alpha) say(text, x, y)
-//   note(freq, at, secs, vol, type, to) whoosh(from, to, secs, vol)       only in hop()
+//   note(freq, at, secs, vol, type, to, soft) whoosh(from, to, secs, vol, at, soft)       in hop() and heard(), or once when something begins by itself
+//                                at: 0.2 or more, or his own uppah drowns it. to: where it glides, or a list. soft: a voice, that swells up so
+//                                many seconds and keeps on; without it, it is struck. vol: 0.05 is plenty (a whoosh: 0.2). A phone plays nothing below 400
 //   wave(o, secs)                0 .. 1 .. 0 over so many seconds from an uppah; o.beat puts it off a little
 //   clamp lerp smooth rng INK
 (function (root) {

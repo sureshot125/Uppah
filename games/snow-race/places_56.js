@@ -36,9 +36,13 @@
         for (const o of upAt(c, a, b)) { if (o.done || o.water) continue; const l = o.sure ? story : rest, what = l[(o.sure ? i : j) % l.length], x = spot(c, o.x + ahead, wideOf(what), taken, ahead > 8 ? 1.5 : 3); if (x === null) continue; if (o.sure) i++; else j++; put(what, x); }
         for (let x = a + 3; x < b - 2; x += 0.5) { const what = rest[j % rest.length], w = wideOf(what); if (taken.some(k => Math.abs(x - k[0]) < (w + k[1]) / 2 + (j % 3 === 2 ? 9 : 5.5))) continue; const q = spot(c, x, w, taken, 0); if (q !== null) { j++; put(what, q); } }
     }
-    // One soft sound for an uppah, however many places answer it, and a little after the uppah itself
-    let rang = -9;
-    const ring = (s, freq, secs, vol, type, to, late) => { if (s.t - rang < 0.15 && s.t >= rang) return; rang = s.t; s.note(freq, late === undefined ? 0.1 : late, secs, Math.min(0.08, vol), type || 'triangle', to); };
+    // One soft sound for an uppah, however many places answer it, and a little after the uppah itself. But whoever has a voice, and a word in the picture, is not kept quiet by something that only tinkles: one voice comes on top
+    let rang = -9, spoke = -9;
+    const first = s => { if (s.t - rang < 0.15 && s.t >= rang) return false; rang = s.t; return true; };
+    const ring = (s, freq, secs, vol, type, to, soft) => { if (first(s)) s.note(freq, 0.2, secs, Math.min(0.08, vol), type || 'triangle', to, soft); };
+    const speaks = s => { if (s.t - spoke < 0.15 && s.t >= spoke) return false; spoke = rang = s.t; return true; };
+    let baaed = -9;
+    const baa = (s, freq) => { if (!speaks(s)) return; const soon = s.t < baaed + 2.5 && s.t >= baaed; if (!soon) baaed = s.t; for (let k = 0; k < (soon ? 2 : 6); k++) s.note(freq + 14 - k * 5, 0.2 + k * 0.09, 0.115, 0.05, 'sawtooth', freq - 12 - k * 5, 0.02); };       // it trembles; again soon, it is only short
     const hopped = (s, o) => { o.n = (o.n || 0) + 1; o.at = s.t; };        // a place remembers how often, and when last
     const answer = (s, o) => { const x = s.X(o.x, o.z); if (x > -30 && x < s.W - 14) o.reply(s, o); };        // only what you can see answers, or the joke would be over before you get there
     const ago = (s, o, late) => o.at === undefined ? 99 : s.t - o.at - (late || 0);
@@ -63,19 +67,24 @@
         const c = giant.c, a = giant.a, b = giant.b, see0 = -s.W * 0.17, see1 = 640 - s.W * 0.78, see2 = 640 - s.W * 0.6, see3 = 640 - s.W * 0.34;
         return x < a ? s.lerp(see0, see1, clamp(x / a, 0, 1)) : x < b ? s.lerp(see1, see2, (x - a) / (b - a)) : s.lerp(see2, see3, Math.min(1, (x - b) / (c.length - b)));
     }
+    const sneeze = s => { s.whoosh(700, 2200, 0.2, 0.13, 0, 0.16); s.whoosh(2400, 300, 0.7, 0.28, 0.18); };       // A, and then CHOO
     function moods(s) { // what is he doing just now?
         const g = giant, x = s.far(1), z = s.since('zoom'), end = g.c.length;
         if (g.boo < 0) { // the first ice after part three begins tickles too much. And if there is no ice, he sneezes all the same
             if (x > g.b + 2 && z < 3) g.boo = s.t - z; else if (x > g.b + (end - g.b) * 0.16) g.boo = s.t;
+            if (g.boo >= 0) sneeze(s);
         }
         if (g.over < 0 && (x >= end - 9 && s.t - g.at > 0.6 || x >= end - 4)) { g.over = s.t; for (const o of g.last) o.at = s.t + 0.15 + (end - o.x) * 0.012; }       // turning over begins before the line, so you see it; and whatever stands by the line hops
-        g.b0 = g.boo < 0 ? -1 : s.t - g.boo; g.o0 = g.over < 0 ? -1 : s.t - g.over; g.up = s.t - g.at; g.round = s.smooth(clamp(g.o0 / 0.9, 0, 1));
-        g.x0 = -Math.round(slide(s, x)); g.y0 = s.horizon + 2 - Math.round(24 * s.smooth(clamp(g.o0 / 0.6, 0, 1)));       // turning over he gets a little higher on the pillow
+        g.b0 = g.boo < 0 ? -1 : s.t - g.boo; g.o0 = g.over < 0 ? -1 : s.t - g.over; g.up = s.t - g.at; g.slept = g.o0 > 0.84;
+        const over = s.smooth(clamp(g.o0 / 0.9, 0, 1)), left = s.W * 0.34, rest = s.W < s.H ? s.W * 0.8 : Math.min(left, s.W / 2 - 176);       // turning over he rolls to one side, so that none of him is behind the words at the top
+        g.x0 = -Math.round(slide(s, x) + (left - rest) * over); g.y0 = s.horizon + 2;
+        if (over > 0) { const snow = ridge(s, g.x0 + HEAD[0]); g.y0 = Math.round(s.lerp(g.y0, Math.min(g.y0, snow + 38 + Math.max(0, 54 - snow) - clamp((snow - 60) * 0.35, 0, 20)), over)); }       // and up on his pillow, till his smile is above the snow. Where there is hardly any sky he lies lower, or his shut eyes would be cut off at the top
         g.itch = g.boo >= 0 ? 0 : x > g.b ? 2 : x > g.a && (g.n - g.nA > 3 || x > g.a + (g.b - g.a) * 0.6) ? 1 : 0;       // the more you hop, the more his nose wrinkles
         g.breath = s.calm ? 0 : Math.sin(s.t * 1.5);
         g.swell = g.itch === 2 ? 7 : 0; g.wave = Math.min(g.up, g.b0 >= 0 ? g.b0 : 9, g.o0 >= 0 ? g.o0 : 9) * 17;
         g.jelly = s.calm ? 0 : Math.max(Math.exp(-g.up * 2.4) * Math.min(10, 4 + g.n * 0.4), g.b0 >= 0 ? 13 * Math.exp(-g.b0 * 1.6) : 0, g.o0 >= 0 ? 14 * Math.exp(-g.o0 * 1.3) : 0);
-        g.nod = Math.round(g.breath * 1.3) - (g.itch === 2 ? 3 : 0) + (g.b0 > 0.12 && g.b0 < 0.9 ? 7 : 0) - Math.round(10 * arc(g.o0, 0.32) + 8 * arc(g.o0 - 0.32, 0.3));
+        g.nod = Math.round(g.breath * 1.3) - (g.itch === 2 ? 3 : 0) + (g.b0 > 0.12 && g.b0 < 0.9 ? 7 : 0) - Math.round(10 * arc(g.o0, 0.32) + 8 * arc(g.o0 - 0.32, 0.52));
+        g.wink = g.b0 > 1.2 && g.o0 < 0 && g.up < 0.95 && g.up > 0.03 ? g.n % 6 === 5 ? 3 : 1 + g.n % 2 : 0; if (g.wink) g.nod -= Math.round(8 * arc(g.up - 0.03, 0.92));      // one eye opens, finds you, and shuts again; now and then both. He lifts his head for it, and smiles
     }
     const rise = u => belly(u) * (giant.breath * 4 + giant.swell + giant.jelly * Math.sin(u * 0.045 - giant.wave));
     const him = (s, n, x, y, o) => s.put(n, giant.x0 + x, giant.y0 + y, o), face = (s, n, a, b, o) => s.put(n, giant.x0 + faceX(a, b), giant.y0 + faceY(a, b) + giant.nod, o);
@@ -85,31 +94,30 @@
         const g = giant; if (!g.c) return; moods(s);
         const { x0, y0, up, b0, o0 } = g, t = s.t, blow = b0 > 0.12 && b0 < 0.9;
         him(s, FEET[up < 0.9 && !s.calm ? 1 + (up * 9 & 1) : 0], 0, 0);
-        const q = s.put('giquilt', -9999, 0), aside = Math.round(34 * g.round);       // the cover goes up and down in slices, so it can wobble like a jelly; and when he turns he takes it with him
+        const q = s.put('giquilt', -9999, 0), aside = Math.round(34 * arc(o0 - 0.1, 1.1));       // the cover goes up and down in slices, so it can wobble like a jelly; and when he turns he takes it with him
         if (q) for (let u = 0; u < q.w; u += 6) { const w = Math.min(6, q.w - u); s.ctx.drawImage(q.c, u, 0, w, q.h, x0 + 66 - q.ax + u - aside, y0 - q.ay - Math.round(rise(u)), w, q.h); }
-        if (o0 > 0.32) { // first you see his cheek, then the back of him: a bald head, two ears and striped pyjamas
-            const half = o0 < 0.62; him(s, half ? 'giturn' : 'giback', HEAD[0], HEAD[1] + g.nod); him(s, 'gicap', HEAD[0], HEAD[1] + g.nod); face(s, half ? 'owlno' : 'owlsleep', 84, 40); if (!half) snores(s, t); return;
+        if (o0 > 0.32 && !g.slept) { // right round he goes: his cheek, the back of him, his cheek again
+            him(s, o0 > 0.5 && o0 < 0.66 ? 'giback' : 'giturn', HEAD[0], HEAD[1] + g.nod); him(s, 'gicap', HEAD[0], HEAD[1] + g.nod); face(s, 'owlwow', 84, 40); return;
         }
         him(s, 'gihead', HEAD[0], HEAD[1] + g.nod);
-        if (b0 < 0.12) { // hat and owl are where they belong
+        if (b0 < 0.12 || g.slept) { // hat and owl are where they belong. Unless she is on a stump just now
             him(s, 'gicap', HEAD[0], HEAD[1] + g.nod - (g.itch === 2 ? 2 : 0));
-            face(s, up < 1.1 ? g.n - g.nA > 5 ? 'owlno' : 'owlshh' : g.itch ? 'owllook' : 'owlsleep', 84 + (up < 0.4 && !s.calm ? (up * 20 & 1) * 2 : 0), 40);
+            if (!g.owls.some(o => perch(s, o) > 0)) face(s, g.slept ? up < 0.8 ? 'owlwow' : 'owlsleep' : up < 1.1 ? g.n - g.nA > 5 ? 'owlno' : 'owlshh' : g.itch ? 'owllook' : 'owlsleep', 84 + (up < 0.4 && !s.calm ? (up * 20 & 1) * 2 : 0), 40);
         } else face(s, 'gituft', 0, -46);
         him(s, 'gihand', 400, -100 - Math.round(rise(334)));
         face(s, 'gibeard', 0, 40);
-        const wink = b0 > 1.2 && o0 < 0 && up < 0.95 && up > 0.03 ? g.n % 6 === 5 ? 3 : 1 + g.n % 2 : 0;      // one eye opens, finds you, and shuts again; now and then both
         for (let k = 0; k < 2; k++) {
-            const a = k ? 28 : -28, open = wink & (k + 1);
-            face(s, open ? 'gieyeopen' : g.itch === 2 || b0 >= 0 && b0 < 1.1 || o0 >= 0 ? 'gieyetight' : 'gieyeshut', a, -6, k ? FLIP : undefined);
-            if (open) { const me = s.on(s.px, 0, 0.8), dx = me.x - x0 - faceX(a, -6), dy = me.y - y0 - faceY(a, -6), d = Math.hypot(dx, dy) || 1; him(s, 'gipupil', faceX(a, -4) + dx / d * 6, faceY(a, -4) + g.nod + dy / d * 5); }
-            face(s, 'gibrow', a, open ? -36 : g.itch === 2 ? -34 : -30, k ? undefined : FLIP);
+            const a = k ? 28 : -28, open = g.wink & (k + 1);
+            face(s, open ? 'gieyelaugh' : g.itch === 2 || b0 >= 0 && b0 < 1.1 || o0 >= 0 && !g.slept ? 'gieyetight' : 'gieyeshut', a, -6, k ? FLIP : undefined);
+            if (open) { const me = s.on(s.px, 0, 0.8), dx = me.x - x0 - faceX(a, -6), dy = me.y - y0 - faceY(a, -6), d = Math.hypot(dx, dy) || 1; him(s, 'gipupil', faceX(a, -5) + dx / d * 6, faceY(a, -5) + g.nod + dy / d * 2); }
+            if (g.wink) face(s, k ? 'gibrowr' : 'gibrowl', a, open ? -31 : -27); else face(s, 'gibrow', a, g.itch === 2 ? -34 : -30, k ? undefined : FLIP);
         }
-        const smack = b0 < 0 && !g.itch && up < 0.7, hic = g.m % 3 === 1, near = s.px > g.b + 12, mouth = mouthAt(s) < s.W - 60;
-        face(s, blow || g.itch === 2 && b0 < 0 && near ? 'gimouthhuge' : smack && !hic ? 'gimouthsmack' : 'gimouthsnore', 0, 52);
-        face(s, blow || smack && (up * 8 & 1) ? 'gitash2' : 'gitash', 0, 34);
+        const smile = g.wink || g.slept, smack = b0 < 0 && !g.itch && up < 0.7, hic = g.m % 3 === 1, near = s.px > g.b + 12, mouth = mouthAt(s) < s.W - 60;
+        if (!smile) face(s, blow || g.itch === 2 && b0 < 0 && near ? 'gimouthhuge' : smack && !hic ? 'gimouthsmack' : 'gimouthsnore', 0, 52);
+        face(s, smile ? 'gitashsmile' : blow || smack && (up * 8 & 1) ? 'gitash2' : 'gitash', 0, 34);
         face(s, NOSE[b0 >= 0 && b0 < 9 ? 3 : up < 0.8 && g.itch ? 2 : g.itch], 0, 14 - (smack ? 0 : g.itch && up < 0.8 ? 3 : 0));
-        if (b0 >= 0.12) parachute(s, b0);
-        if (!g.itch && (b0 < 0 || b0 > 3) && o0 < 0) snores(s, t);
+        if (b0 >= 0.12 && !g.slept) parachute(s, b0);
+        if (!g.itch && (b0 < 0 || b0 > 3) && (o0 < 0 || g.slept)) snores(s, t);
         if (smack && hic && mouth) s.say('HIC', mouthAt(s), y0 + faceY(-66, 34));
         if (g.itch === 2 && b0 < 0) s.say(near ? 'AAA' : 'A', x0 + faceX(-66, 26), y0 + faceY(-66, 26));
     }
@@ -123,7 +131,12 @@
     function parachute(s, b0) {
         const g = giant, t = Math.min(1, (b0 - 0.12) / 0.7), up = arc(g.up - 0.05, 0.9) * 16, sway = s.calm ? 0 : Math.sin(s.t * 1.7), over = g.o0 >= 0 ? s.smooth(clamp(g.o0 / 0.3, 0, 1)) : 0;
         const x = g.x0 + s.lerp(s.lerp(HEAD[0], HEAD[0] + 196, Math.sqrt(t)) + sway * 5, HEAD[0], over), y = g.y0 + s.lerp(HEAD[1] - Math.sin(t * Math.PI) * 60 + (t >= 1 ? 4 + sway * 2 : 0) - up, HEAD[1], over);
-        s.put('owlno', x + 2 + sway * 2, y + 22); s.put('gicap', x, y);
+        s.put('owlwow', x + 2 + sway * 2, y + 22); s.put('gicap', x, y);
+    }
+    // There is only one owl. When a stump comes along she flies over to it from his ear, and back when it has gone by. 0: she is with him, 1: on the stump, between: on her way
+    function perch(s, o) {
+        const x = s.X(o.x, o.z), W = s.W; if (s.calm) return x > -24 && x < W + 20 ? 1 : 0;
+        return x > W * 0.74 ? s.smooth(clamp((W + 16 - x) / (W * 0.26), 0, 1)) : 1 - s.smooth(clamp((W * 0.28 - x) / (W * 0.5), 0, 1));
     }
     // The sneeze itself comes over the hill, but stays behind the riders
     function blast(s) {
@@ -137,6 +150,10 @@
     }
     // The animals and things beside the bed. k: how many of its kind came before it. The jokes go on from one to the next, so that somebody who hops at each of them just once sees how they end.
     const Z = -6.2, ZEDS = ['zed1', 'zed2', 'zed3'], FLAMES = ['flame0', 'flame1', 'flame2'], ZEDX = [-1.9, -0.6, 1.2];
+    const flight = o => ({ x: o.x, z: o.z, from: o.x - 60, to: o.x + 60, draw(s) {
+        const k = perch(s, o), g = giant; if (k <= 0 || k >= 1) return;
+        s.put(s.t * 6 & 1 ? 'owlfly' : 'owlwow', s.lerp(g.x0 + faceX(84, 40), s.X(o.x, o.z), k), s.lerp(g.y0 + faceY(84, 40) + g.nod, s.Y(o.x, o.z) - 25, k) - Math.sin(k * Math.PI) * 30);
+    } });
     const BEDSIDE = {
         slippers: { wide: 7.4, draw(s, o) { // one ear nodded over till you hop; and a mouse lives in the toe
             for (let k = 1; k >= 0; k--) {
@@ -144,7 +161,7 @@
                 stand(s, up ? 'slipper2' : 'slipper1', x, y, arc(t, 0.35) * 5);
                 const h = Math.round(clamp(Math.min(t * 6, (1.5 - t) * 5), 0, 1) * 31); if ((k === 0 || (o.n || 0) + o.k > 1) && h > 0) s.put('mouse', x - 29, y - 33 + 31 - h, opt(false, undefined, false, h));
             }
-        }, hop(s, o) { hopped(s, o); ring(s, 1175, 0.08, 0.05, 'triangle', 1568); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 1175, 0.12, 0.035, 'triangle', 1568, 0.01); } },
         // Count them: at every uppah the queue moves up and one goes over the hurdle. The last in the row is asleep, so they pile up on him
         flock: { wide: 7.6, draw(s, o) {
             const step = 1.55, x0 = o.x - 3.1, n = (o.n || 0) + (o.k ? o.k + 1 : 0), y4 = s.Y(x0 + step * 4, o.z + 0.3); stand(s, 'hurdle', s.X(x0 + step * 2.5, o.z), s.Y(x0 + step * 2.5, o.z));
@@ -154,67 +171,67 @@
                 const high = a !== b ? Math.sin(t * Math.PI) * (a === 2 || b === 4 ? 24 : 11) : b === 4 ? arc(ago(s, o, i * 0.06), 0.4) * (4 + i * 4) : 0, up = s.lerp(a >= 4 ? tier : 0, b >= 4 ? tier : 0, t);
                 s.put(high > 2 ? 'sheepjump' : 'sheepstand', s.X(x, o.z + 0.3), s.Y(x, o.z + 0.3) - Math.round(high + up));
             }
-        }, hop(s, o) { hopped(s, o); ring(s, 330, 0.16, 0.05, 'sawtooth', 294); } },
+        }, hop(s, o) { hopped(s, o); baa(s, 330); } },
         zeds: { wide: 5.6, draw(s, o) { // his snore has frozen, and falls into step
             for (let k = 0; k < 3; k++) { const x = o.x + ZEDX[k]; stand(s, ZEDS[k], s.X(x, o.z), s.Y(x, o.z), arc(ago(s, o, k * 0.11), 0.42) * (9 + k * 4)); }
-        }, hop(s, o) { hopped(s, o); ring(s, 294, 0.22, 0.07, 'triangle', 196); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 130, 0.55, 0.06, 'sawtooth', [150, 88], 0.2); } },
         teddy: { wide: 3.2, draw(s, o) { // arms up as you go up. In the end it is too much for him
             const t = ago(s, o), n = (o.n || 0) + (o.n ? o.k : 0), down = n > 2 || n === 2 && t > 0.44, x = s.X(o.x, o.z), y = s.Y(o.x, o.z);
             stand(s, down ? 'teddyflop' : t < 0.75 ? 'teddyup' : 'teddysit', x, y, down ? n === 2 ? arc(t - 0.44, 0.24) * 5 : arc(t, 0.4) * 4 : arc(t, 0.4) * 9);
-        }, hop(s, o) { hopped(s, o); ring(s, 294, 0.16, 0.06, 'triangle', 392); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 440, 0.2, 0.04, 'triangle', 587, 0.02); } },
         candle: { wide: 2.8, draw(s, o) { // the flame hops off its wick and comes down on it again
             const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = Math.round(arc(ago(s, o, 0.02), 0.6) * (16 + Math.min(20, 4 * (o.n || 0)))), k = s.calm ? 0 : (s.t * 7 | 0) % 3;
             glow(s, x, y - 78 - up, 26, 0.22); stand(s, 'candle', x, y); s.put(FLAMES[k], x, y - 67 - up, LIT);
             if (up > 6) for (let q = 0; q < 4; q++) s.rect(x - 9 + q * 6, y - 64 - (up * (q % 2 ? 0.4 : 0.7) | 0), 2, 2, '#fcc72c');
-        }, hop(s, o) { hopped(s, o); ring(s, 880, 0.12, 0.04, 'sine', 1320); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 880, 0.18, 0.026, 'sine', 1320, 0.015); } },
         mug: { wide: 3.4, draw(s, o) { // the duck jumps with you and goes in head first
             const t = ago(s, o), x = s.X(o.x, o.z), y = s.Y(o.x, o.z), bob = s.calm ? 0 : Math.round(Math.sin(s.t * 2.4 + o.x) * 1.2), up = arc(t, 0.5) * (22 + 5 * Math.min(4, o.n || 0));
             stand(s, 'mug', x, y); s.put(t < 0.42 ? 'duckup' : t < 1.05 ? 'duckdive' : 'duckswim', x + (s.calm ? 0 : Math.round(Math.sin(s.t * 0.9 + o.x) * 5)), y - 47 + bob - Math.round(up));
             if (t > 0.45 && t < 0.8) for (let q = 0; q < 5; q++) s.rect(x - 16 + q * 8, y - 52 - (arc(t - 0.45, 0.35) * (8 + q % 3 * 5) | 0), 3, 3, q % 2 ? '#a87446' : '#e8daca');
             for (let q = 0; q < 2; q++) { const u = s.calm ? 0.4 : (s.t * 0.5 + q * 0.5) % 1; s.disc(x - 8 + q * 16 + Math.sin(u * 6 + q) * 3, y - 66 - u * 24, 2 + u * 2 | 0, '#cfdcfa', 0.5 - 0.4 * u); }
-        }, hop(s, o) { hopped(s, o); ring(s, 523, 0.1, 0.06, 'square', 392); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 470, 0.16, 0.042, 'sawtooth', [523, 370], 0.012); } },
         // In the puddle where he dribbles swims his bath duck. The second time three small real ones swim behind it: they think it is their mother
         ducks: { wide: 7, water: true, draw(s, o) {
             const t = ago(s, o), y = s.on(o.x, o.z, -0.1).y, x = s.X(o.x + (o.k ? 1.6 : 0.2), o.z), dive = t > 0.5 && t < 1.05;
             for (let k = 0; k < (o.k ? 3 : 0); k++) afloat(s, SMALL, s.X(o.x - 1 - k * 1.15, o.z), y, t - 0.12 - k * 0.12, 12, 14, k, 1.05, LIT);
             afloat(s, BATH, x, y, t, 16, 34, 5, 1.05, LIT); if (dive) for (let q = 0; q < 6; q++) s.rect(x - 30 + q * 12, y - 6 - (arc(t - 0.5, 0.4) * (14 + q % 3 * 9) | 0), 4, 4, q % 2 ? '#cfdcfa' : '#fff');
-        }, hop(s, o) { hopped(s, o); ring(s, 587, 0.12, 0.05, 'square', 440); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 540, 0.17, 0.04, 'sawtooth', [587, 420], 0.012); } },
         book: { wide: 4, draw(s, o) { // it is a tent, and somebody in it reads late
             const t = ago(s, o), x = s.X(o.x, o.z), y = s.Y(o.x, o.z), h = Math.round(clamp(Math.min(t * 6, (1.3 - t) * 5), 0, 1) * 24);
             glow(s, x + 4, y - 10, 19, 0.2); stand(s, 'book', x, y, arc(t, 0.4) * 6); if (h) s.put('mouse', x + 5, y - h + 29, opt(false, undefined, false, h));
-        }, hop(s, o) { hopped(s, o); ring(s, 1319, 0.08, 0.04, 'triangle', 1760); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 1319, 0.12, 0.035, 'triangle', 1760, 0.01); } },
         clock: { wide: 3, draw(s, o) { // asleep as well. It very nearly goes off, and the next one does
             const t = ago(s, o), on = t < 0.9, j = on && !s.calm ? (t * 30 & 1) * 2 - 1 : 0, x = s.X(o.x, o.z), y = s.Y(o.x, o.z);
             stand(s, on ? 'clock2' : 'clock1', x + j, y, arc(t, 0.4) * 8);
             if (on && o.n + o.k > 1 && inSight(s, x + 30)) s.say('BRRR', x + 26, y - 62);
-        }, hop(s, o) { hopped(s, o); ring(s, 1568, 0.14, 0.04, 'square', 1480); } },
+        }, hop(s, o) { hopped(s, o); if (speaks(s)) for (let k = 0; k < 9; k++) s.note(k & 1 ? 1760 : 1480, 0.2 + k * 0.05, 0.07, 0.05, 'triangle'); } },
         specs: { wide: 4.2, draw(s, o) { // nobody is wearing them. Then who is looking?
             const t = ago(s, o), x = s.X(o.x, o.z), y = s.Y(o.x, o.z);
             if (t < 0.9) { const d = s.X(s.px, 0) < x ? -4 : 4; for (let a = -25; a < 26; a += 50) { s.disc(x + a, y - 21, 11, '#f2f6ff'); s.disc(x + a + d, y - 18, 5, INK); s.rect(x + a + d + 1, y - 22, 3, 3, '#fff'); } }
             stand(s, 'specs', x, y, arc(t, 0.3) * 3);
-        }, hop(s, o) { hopped(s, o); ring(s, 988, 0.1, 0.04, 'triangle', 740); } },
-        comb: { wide: 4.4, draw(s, o) { stand(s, 'comb', s.X(o.x, o.z), s.Y(o.x, o.z), arc(ago(s, o), 0.3) * 4); }, hop(s, o) { hopped(s, o); ring(s, 1047, 0.07, 0.04, 'triangle', 1319); } },
+        }, hop(s, o) { hopped(s, o); ring(s, 988, 0.16, 0.035, 'triangle', 740, 0.01); } },
+        comb: { wide: 4.4, draw(s, o) { stand(s, 'comb', s.X(o.x, o.z), s.Y(o.x, o.z), arc(ago(s, o), 0.3) * 4); }, hop(s, o) { hopped(s, o); ring(s, 1047, 0.12, 0.035, 'triangle', 1319, 0.01); } },
         curls: { wide: 4.6, draw(s, o) { // the beard, where it comes up out of the snow, springy: once with a bow in it, once with a nest
             const t = ago(s, o); stand(s, 'curl3', s.X(o.x + 1.75, o.z + 0.35), s.Y(o.x + 1.75, o.z + 0.35), arc(t - 0.08, 0.34) * 5); stand(s, o.k % 2 ? 'curl2' : 'curl1', s.X(o.x - 0.5, o.z), s.Y(o.x - 0.5, o.z), arc(t, 0.36) * 8);
-        }, hop(s, o) { hopped(s, o); if (o.k % 2) ring(s, 1760, 0.07, 0.04, 'triangle', 2093); else ring(s, 330, 0.18, 0.05, 'triangle', 660); } },
+        }, hop(s, o) { hopped(s, o); if (o.k % 2) ring(s, 1760, 0.1, 0.03, 'triangle', 2093, 0.01); else ring(s, 392, 0.22, 0.04, 'triangle', 784, 0.01); } },
         owl: { wide: 3.6, draw(s, o) { // shh! And crosser every time, till he pulls his cap down
-            const t = ago(s, o), on = t < 1, n = (o.n || 0) + o.k * 2, x = s.X(o.x, o.z), y = s.Y(o.x, o.z);
-            stand(s, 'stump', x, y); s.put(on ? n > 2 ? 'owlno' : 'owlshh' : (o.n || 0) ? 'owllook' : 'owlsleep', x + (on && n > 2 && !s.calm ? (t * 16 & 1) : 0), y - 25 - Math.round(arc(t, 0.25) * 4));
+            const t = ago(s, o), on = t < 1, n = (o.n || 0) + o.k * 2, x = s.X(o.x, o.z), y = s.Y(o.x, o.z), here = perch(s, o) === 1;
+            stand(s, 'stump', x, y); if (!here) return; s.put(on ? n > 2 ? 'owlno' : 'owlshh' : (o.n || 0) ? 'owllook' : 'owlsleep', x + (on && n > 2 && !s.calm ? (t * 16 & 1) : 0), y - 25 - Math.round(arc(t, 0.25) * 4));
             if (on && inSight(s, x)) s.say(n > 2 ? 'SHHH!' : 'SHH', x + 18, y - 58); else if (!o.n) s.put('sleepz1', x + 20, y - 66);
-        }, hop(s, o) { hopped(s, o); if (s.t - rang > 0.15 || s.t < rang) { rang = s.t; s.whoosh(3200, 2600, 0.3, 0.07); } } },
+        }, hop(s, o) { hopped(s, o); if (speaks(s)) s.whoosh(2500, 2000, 0.5, 0.11, 0.2, 0.08); } },
         hankie: { wide: 4.6, draw(s, o) { // after the sneeze he will need it
             const xa = o.x - 1.7, xb = o.x + 1.7, x = s.X(xa, o.z), x2 = s.X(xb, o.z), y = s.Y(xa, o.z), y2 = s.Y(xb, o.z), a = s.put('hankie', -9999, 0), t = ago(s, o); if (!a) return;
             stand(s, 'pole', x, y); stand(s, 'pole', x2, y2);
             for (let u = -8; u < x2 - x + 8; u += 4) s.rect(x + u, y - 53 + (y2 - y) * u / (x2 - x) + Math.sin(clamp(u / (x2 - x), 0, 1) * Math.PI) * 4, 4, 1, INK);
             const flap = s.calm ? 0 : 1.4 + 7 * Math.exp(-t * 2.2), left = Math.round((x + x2) / 2) - (a.w >> 1);
             for (let u = 0; u < a.w; u += 4) { const line = y - 52 + (y2 - y) * (left + u - x) / (x2 - x) + 3; for (let r = 0; r < a.h; r += 12) s.ctx.drawImage(a.c, u, r, 4, Math.min(12, a.h - r), left + u + Math.round(flap * r / 24 * Math.sin(s.t * 5 - r * 0.06)), Math.round(line + r - a.ay - flap * r / 30 * (1 + Math.sin(u * 0.16 - s.t * 7))), 4, Math.min(12, a.h - r)); }
-        }, hop(s, o) { hopped(s, o); if (s.t - rang > 0.15 || s.t < rang) { rang = s.t; s.whoosh(500, 1100, 0.2, 0.06); } } },
+        }, hop(s, o) { hopped(s, o); if (first(s)) s.whoosh(500, 1100, 0.25, 0.3, 0.2, 0.03); } },
         blown: { wide: 5, draw(s, o) { // where the sheep went: up the firs. One calls, and the other answers
             for (let k = 0; k < 2; k++) {
                 const t = ago(s, o, k * 0.3), X = o.x + (k ? 1.3 : -1.25), z = o.z - k * 0.5, x = s.X(X, z), y = s.Y(X, z);
                 stand(s, t > 0 && t < 0.7 ? 'blown1' : 'blown0', x, y, s.calm ? 0 : arc(t, 0.5) * 3); if (t > 0 && t < 0.6 && inSight(s, x + 20) && (o.k + k) % 2 === 0) s.say('BAA', x + 24, y - 78);
             }
-        }, hop(s, o) { hopped(s, o); ring(s, 294, 0.24, 0.05, 'sawtooth', 262, 0.12); } },
+        }, hop(s, o) { hopped(s, o); baa(s, 290); } },
     };
     // A duck on the water: up on its toes when you go up, then head first, then as before. set: its three pictures; leap: how high; half: how wide the ring round it
     const BATH = ['bathduckswim', 'bathduckup', 'bathduckdive'], MUM = ['mumduckswim', 'mumduckup', 'mumduckdive'], SMALL = ['ducklingswim', 'ducklingup', 'ducklingdive'];
@@ -243,10 +260,10 @@
         cabins: [], pals: false, village: false, back: snorer,
         build(c) {
             const L = c.length, a = part(5, 1, c), b = part(5, 2, c), ramp = c.ramps.find(q => q.x > b), open = ramp && ramp.x < b + (L - b) * 0.4 ? ramp.x + 1 : b + (L - b) * 0.16;
-            Object.assign(giant, { c, a, b, n: 0, nA: 0, m: 0, at: -99, boo: -1, over: -1, b0: -1, o0: -1, last: [] });
+            baaed = -9; Object.assign(giant, { c, a, b, n: 0, nA: 0, m: 0, at: -99, boo: -1, over: -1, b0: -1, o0: -1, last: [], owls: [] });
             const taken = [], many = {}, out = clear(2, b, [10, 13, 9, 15], [4.5, 3.5, 5]).concat(clear(open, L + 10, [10, 13, 9, 15], [4.5, 3.5, 5]), [0, 1, 2, 3, 4].flatMap(k => clear(L + 14 + k * LAP, L + 10 + (k + 1) * LAP - 6, [13, 10], [4.5])));
             out.push({ x: 0, z: -7.9, from: -99, to: FAR, draw: blast }, { x: (b + open) / 2, z: -8, wide: open - b, draw: none }, { x: L - 2, z: -8, wide: 24, draw: none });       // from the parcel to the ramp nothing grows before his face, nor where he turns over
-            const put = (what, x) => { const w = BEDSIDE[what], o = Object.assign({ x, z: w.water ? -4.9 : x > b ? Z + 1.3 : Z, k: many[what] = (many[what] === undefined ? -1 : many[what]) + 1 }, w, { hop: answer, reply: w.hop }); out.push(o); if (L - x < 16) giant.last.push(o); if (what === 'zeds') out.push({ x: x - 0.6, z: -8, wide: w.wide, draw: none }); };
+            const put = (what, x) => { const w = BEDSIDE[what], o = Object.assign({ x, z: w.water ? -4.9 : x > b ? Z + 1.3 : Z, k: many[what] = (many[what] === undefined ? -1 : many[what]) + 1 }, w, { hop: answer, reply: w.hop }); out.push(o); if (L - x < 16) giant.last.push(o); if (what === 'owl') { giant.owls.push(o); out.push(flight(o)); } if (what === 'zeds') out.push({ x: x - 0.6, z: -8, wide: w.wide, draw: none }); };
             for (const q of c.creeks) put('ducks', (q.a + q.b) / 2);
             taken.push([(b + open) / 2 - 1, open - b - 2]);
             BESIDE.forEach(([story, rest], k) => furnish(c, k ? part(5, k, c) : 0, part(5, k + 1, c), taken, k === 2 ? 7.5 : 6.5, story, rest, put, what => BEDSIDE[what].wide));
@@ -254,15 +271,16 @@
             nearby(out, c, 0, a, 31, ['sheepsleep', 'sock', 'button']); nearby(out, c, a, b, 27, ['button', 'sock', 'sheepsleep']); nearby(out, c, open, L, 33, ['sock', 'button', 'sheepsleep']);
             // last of all, so that whatever is beside the track may speak first
             out.push({ x: 0, z: 9, from: -99, to: FAR, draw: none, hop(s) {
-                const g = giant; g.n++; g.at = s.t; if (s.px < g.a) g.nA = g.n; if (g.x0 !== undefined && mouthAt(s) < s.W - 60) g.m++;
-                if (s.px < g.a) { if (g.m % 3 === 1) ring(s, 330, 0.1, 0.07, 'triangle', 587); else ring(s, 262, 0.26, 0.07, 'triangle', 175); } else if (g.boo < 0) ring(s, 349, 0.12, 0.05, 'triangle', 440); else ring(s, 262, 0.1, 0.05, 'triangle', 392);
+                const g = giant; g.n++; g.at = s.t; if (s.px < g.a) g.nA = g.n; const near = g.x0 !== undefined && mouthAt(s) < s.W - 60; if (near) g.m++;
+                if (near && g.m % 3 === 1 && g.boo < 0 && !g.itch && (s.px < g.a || g.n - g.nA < 4)) s.note(330, 0.42, 0.12, 0.06, 'triangle', 700, 0.01);       // his HIC comes after whatever the others say
+                else if (s.px < g.a) ring(s, 120, 0.5, 0.06, 'sawtooth', [140, 84], 0.15); else if (g.boo < 0) ring(s, 349, 0.4, 0.04, 'triangle', 494, 0.2); else ring(s, 392, 0.16, 0.04, 'triangle', 587, 0.02);
             } });
             return out;
         },
-        // game.js may tell what happens to the rider (e.type). Then the sneeze and the turning over can be heard as well; without it they are only seen
+        // game.js may tell what happens to the rider (e.type). Then the turning over can be heard as well; without it it is only seen
         heard(s, what) {
             const g = giant; if (!g.c) return;
-            if (what === 'zoom' && g.boo < 0 && s.px > g.b) s.whoosh(3000, 260, 0.6, 0.08); else if (what === 'finish') { s.note(330, 0.1, 0.5, 0.06, 'triangle', 165); s.whoosh(500, 200, 0.5, 0.05); }
+            if (what === 'finish') { s.note(165, 0.6, 0.8, 0.06, 'sawtooth', [180, 98], 0.2); s.whoosh(700, 300, 0.6, 0.2, 0.6, 0.1); }       // the trumpets go first
         },
     };
 
@@ -446,7 +464,7 @@
     const OWNX = [-49, -26, 25, 56], OWNY = [-30, -68, -30, -30];
     const own = { wide: 6.4, draw(s, o) {
         const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), e = eve, z = s.since('launch');
-        if (e.home < 0) { if (s.px > e.ramp - 2.5 && z < 2) e.home = s.t - z; else if (s.px > s.c.length - 5) e.home = s.t; }
+        if (e.home < 0) { if (s.px > e.ramp - 2.5 && z < 2) e.home = s.t - z; else if (s.px > s.c.length - 5) e.home = s.t; if (e.home >= 0) for (let k = 0; k < 4; k++) s.note(HOME[k], 0.16 + k * 0.17, 0.4, 0.05, 'triangle'); }       // all your windows, one after the other
         const t = e.home < 0 ? -1 : s.t - e.home - 0.12, on = t > 0, up = on ? arc(t, 0.3) * 5 : 0;
         stand(s, 'home', x, y, up); puffs(s, x + 48, y - 114, on, on ? 4 : 4); if (!on) return;
         s.put('homeon', x, y - Math.round(up), LIT);
@@ -491,19 +509,18 @@
             // the valley, the wood and the fox go along with you. This one is asked first, so its sound is the one that is heard
             out.push({ x: 0, z: -9, from: -99, to: FAR, draw: none, hop(s) {
                 hopped(s, eve); const field = s.px < a, bell = eve.n % 5 === 0; light(s, eve.n < 9 ? 1 : eve.n < 19 ? 2 : 3); if (bell) eve.bell = s.t;
-                if (field && bell) ring(s, 523, 0.9, 0.07, 'sine', 520); else if (field) ring(s, PLING[eve.n % 5], 0.22, 0.05, 'sine');
+                if (field && bell) ring(s, 523, 0.9, 0.04, 'sine', 520); else if (field) ring(s, PLING[eve.n % 5], 0.22, 0.03, 'sine');
                 if (s.px > a - 14 && s.px < b) { // the lanterns round the fox and on ahead of him, one after the other, and more of them every time
                     let many = Math.min(14, 6 + eve.w++), x0 = s.X(s.px + 6.6, -5) - 60, k = 0;
                     for (const l of eve.lamps) if (!l.at && s.X(l.x, -5) > x0 && many-- > 0) l.at = s.t + 0.05 + k++ * 0.05;
                     if (eve.w % 3 === 0 && eve.cubs.length < 3 && s.px > a) eve.cubs.push(s.t);
-                    ring(s, WOODEN[eve.w % 4], 0.25, 0.05, 'triangle');
+                    ring(s, WOODEN[eve.w % 4], 0.25, 0.04, 'triangle');
                 } else if (!field && s.px < last - 6) ring(s, PAN[eve.n % 3], 0.07, 0.06, 'square', PAN[eve.n % 3] * 4 / 3);       // a spoon on a pan
-                else if (!field) ring(s, 392, 1, 0.07, 'triangle', 523);      // home
+                else if (!field) ring(s, 392, 0.9, 0.035, 'triangle', 523, 0.05);      // home
             } });
             out.push({ x: 0, z: -4.6, from: a - 10, to: eve.den + 12, draw: trotter });
             return out;
         },
-        heard(s, what) { if (what === 'launch' && eve.c && s.px > eve.ramp - 2.5) for (let k = 0; k < 4; k++) s.note(HOME[k], 0.16 + k * 0.17, 0.4, 0.05, 'triangle'); },       // all your windows at once
     };
     const PLING = [1047, 1175, 1319, 1568, 1760], WOODEN = [784, 880, 1047, 1175], PAN = [659, 784, 988], HOME = [523, 659, 784, 1047];
 })(typeof self !== 'undefined' ? self : this);

@@ -1,16 +1,54 @@
 {
-  "tophat": {
-    "brim": [
-      13,
-      19
-    ],
-    "head": 20
-  },
-  "straw": {
-    "brim": [
-      18,
-      14
-    ],
-    "head": 24
-  }
+  "tophat": {"brim": [13, 19], "head": 20},
+  "straw": {"brim": [18, 14], "head": 24},
+  "arrow1": [10, 6],
+  "arrow2": [10, 6],
+  "arrow3": [10, 6],
+  "ball1": [5, 5],
+  "ball2": [5, 5],
+  "bell1": [5, 7],
+  "bell2": [5, 7],
+  "bell3": [5, 7],
+  "boughL": [44, 37],
+  "boughM": [30, 38],
+  "boughR": [30, 52],
+  "boughbare": [30, 38],
+  "boughbareL": [44, 37],
+  "boughbareR": [30, 52],
+  "boughtree": [30, 109],
+  "drip1": [10, 0],
+  "drip2": [10, 0],
+  "dump1": [31, 51],
+  "dump2": [31, 51],
+  "dump3": [31, 51],
+  "floe1": [18, 5],
+  "floe2": [20, 5],
+  "floe3": [19, 5],
+  "fox1": [13, 19],
+  "foxhop": [13, 24],
+  "gift1": [12, 35],
+  "gift2": [12, 35],
+  "giftopen1": [24, 34],
+  "giftopen2": [24, 34],
+  "giftopen3": [24, 34],
+  "penguin1": [8, 21],
+  "penguin2": [8, 21],
+  "penguinhop": [8, 27],
+  "rampflag1": [1, 32],
+  "rampflag2": [1, 32],
+  "roller1": [26, 46],
+  "roller2": [26, 46],
+  "roller3": [26, 46],
+  "roller4": [26, 46],
+  "roller5": [26, 46],
+  "roller6": [26, 46],
+  "roller7": [26, 46],
+  "roller8": [26, 46],
+  "splash1": [19, 26],
+  "splash2": [19, 26],
+  "splash3": [19, 26],
+  "splash4": [19, 26],
+  "splat1": [13, 12],
+  "splat2": [13, 12],
+  "splat3": [13, 12]
 }

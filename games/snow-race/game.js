@@ -72,6 +72,8 @@
         iceHi:     ['#e2fdff', '#dffaff', '#cdf4ff', '#b4f2ff'],
         iceMid:    ['#6ed0f5', '#66c6ef', '#58b8ea', '#43aae4'],
         iceLo:     ['#35a3e2', '#3297da', '#2c86cf', '#2479c4'],
+        water:     ['#2f86c9', '#2b78bd', '#2566ab', '#1d4390'],      // the brook: darker than the ice, so the two can't be mixed up
+        waterLo:   ['#1f629f', '#1f5896', '#1c4886', '#152e6e'],
         powHi:     ['#ffffff', '#fffdf6', '#fff5f2', '#eef0ff'],
         powLo:     ['#b3c4f4', '#b9b7ee', '#9f9be0', '#7486d6'],
         shadow:    ['#6f8ad6', '#6b74c8', '#5358ac', '#2c3a86'],
@@ -356,8 +358,24 @@
             const x = i * STEP, w = Math.min(smooth((x - f.x0 + 1) / 6.5), smooth((f.end + 1 - x) / 8));
             mid[i] = SPLIT * w; half[i] = lerp(TRACK, TRACK_FORK, w); lane[i] = lerp(LANE, LANE_FORK, w);
         }
-        return { mid, half, lane, sun: sunny(c.low, n, G.race.T.slope), deckSun: sunny(c.high, n, G.race.T.slope) };
+        return { mid, half, lane, ...skins(c), sun: sunny(c.low, n, G.race.T.slope), deckSun: sunny(c.high, n, G.race.T.slope) };
     }
+    // What lies on the snow, cell by cell. The rules say where; this is only how it looks.
+    const WATER = 1, SLICK = 2, KICK = 3, LIP = 4;
+    function skins(c) {
+        const skin = new Uint8Array(c.n), wet = new Float32Array(c.n);
+        const mark = (a, b, f) => { for (let i = Math.max(0, Math.ceil(a / STEP)); i <= Math.min(c.n - 1, b / STEP); i++) f(i); };
+        for (const q of c.strips || []) mark(q.a, q.b, i => { skin[i] = SLICK; });
+        for (const q of c.ramps || []) mark(q.a, q.b, i => { skin[i] = i * STEP > q.b - 0.7 ? LIP : KICK; });
+        for (const q of c.creeks || []) {
+            const y = q.y === undefined ? Math.min(S.groundY(c, 'low', q.a), S.groundY(c, 'low', q.b)) - 0.3 : q.y;
+            mark(q.a, q.b, i => { skin[i] = WATER; wet[i] = y; });
+        }
+        return { skin, wet };
+    }
+    // Edges on snow are never ruler-straight, and the brook winds off between the trees: how many cells
+    // to the side to look, for this far across the hill.
+    const wander = z => { const d = Math.abs(z) - TRACK; return Math.round(Math.sin(z * 5.1) * 0.8 + Math.sin(z * 2.3 + 1) * 0.9 + (d > 0 ? Math.sin(d * 0.9) * Math.min(d, 2) * 7 : 0)); };
     const cell = x => clamp(Math.round(x / STEP), 0, G.race.c.n - 1);
     // Ansel rides the near lane, so nobody can ever cover him: riders[1] is drawn in lane 2
     const LANES = [0, 2, 1], ORDER = [0, 2, 1];             // rider -> lane, and riders from far to near
@@ -378,6 +396,7 @@
         const hi = P.hi, mid = P.mid, lo = P.lo, deep = P.deep, wall = P.wall, bankHi = P.bankHi, bankLo = P.bankLo;
         ter.fill(0);
         const zNear = (H - cam.ay) / zs + 5, zFar = -8, steps = Math.ceil((zNear - zFar) / dz);
+        const skin = lay.skin, wet = lay.wet, water = P.water, waterLo = P.waterLo, flow = calm ? 0 : G.t * 16 | 0, bend = new Int8Array(steps); for (let i = 0; i < steps; i++) bend[i] = wander(zNear - i * dz);
         for (let sx = 0; sx < W; sx++) {
             let ymin = H, below = -1, last = H;             // below: how far under the picture the last hidden step was; last: ymin before rounding
             const wx0 = cam.x + (sx - cam.ax) * kx;
@@ -385,8 +404,10 @@
                 const z = zNear - i * dz, wx = wx0 + z * SKEW;
                 let f = wx / STEP; if (f < 0) f = 0; else if (f > n - 2) f = n - 2;
                 const xi = f | 0, g = low[xi] + (low[xi + 1] - low[xi]) * (f - xi), half = halfs[xi], off = z - mids[xi];
+                const at = xi + bend[i], sk = skin[at];
                 let h;
-                if (off < half && off > -half) h = g;
+                if (sk === 1) h = wet[at];                  // water lies level, right across the hill
+                else if (off < half && off > -half) h = g;
                 else {
                     const base = -slope * (wx < len + 6 ? wx : len + 6);
                     if (off < 0) { const d = -half - off; h = (wx < 0 ? base + low[0] * 0.72 : base + (g - base) * 0.72) + 0.12 + (d < 1.2 ? d : 1.2) * 0.22 + d * 0.05; }
@@ -398,7 +419,10 @@
                 if (y >= ymin) { if (ymin === H) below = y; continue; }     // hidden behind something nearer, or under the picture
                 const tx = (wx * PX + 4096) | 0, tz = (z * PX * 0.42 + 4096) | 0, row = (tz & 63) << 9, st = streak[row + (tx & 511)], sun = st * 0.62 + sunAt[xi];
                 let col;
-                if (off < half && off > -half) {
+                if (sk === 1) { // dark under the near bank, wavelets that run, and a pale edge where it laps the far one
+                    const v = streak[row + (tx + flow & 511)];
+                    col = skin[at + 2] !== 1 ? iceHi : skin[at - 3] !== 1 ? waterLo : v > 214 ? iceHi : v > 172 ? iceMid : v > 84 ? water : waterLo;
+                } else if (off < half && off > -half) {
                     const lane = lanes[xi], ln = off > lane * 0.5 ? off > lane * 1.5 ? 2 : 1 : off < lane * -0.5 ? off < lane * -1.5 ? -2 : -1 : 0, da = off - ln * lane, dl = da < 0 ? -da : da;
                     if (ice[xi]) {                          // smooth, long bright streaks
                         const v = st + (sunAt[xi] - 34) * 0.7;
@@ -408,14 +432,20 @@
                         col = sun > 128 ? hi : sun > 74 ? mid : sun > 14 ? lo : deep;
                         if (dl > 0.24 && dl < 0.34) col = sun > 74 ? lo : deep;         // the faint edges of each lane's track
                     }
-                    if (dl < 0.3 && wx > 0 && ln >= -1 && ln <= 1 && trail[ln + 1][xi] & 1) col = ice[xi] ? (dl > 0.16 ? iceHi : col) : dl > 0.17 ? wall : sun > 74 ? lo : deep;
+                    if (sk === 2 && dl < 0.86) { // polished ice, one ribbon to each lane, with a snowy rim
+                        const v = streak[row + (tx - (z * 60 | 0) & 511)];
+                        col = dl > 0.78 ? hi : v > 200 ? iceHi : v > 96 ? iceMid : iceLo;
+                    } else if (sk === 3) col = dl > 0.8 ? col : sun > 60 ? hi : mid;             // a ramp is packed smooth
+                    else if (sk === 4) col = (z * 1.25 + 40 | 0) & 1 ? 0xff1c7aff : hi;           // and its lip is striped, to be seen from far off
+                    if (skin[at + 1] === 1 || skin[at - 1] === 1) col = hi;                      // the brook has cut a clean edge
+                    if (dl < 0.3 && sk !== 2 && wx > 0 && ln >= -1 && ln <= 1 && trail[ln + 1][xi] & 1) col = ice[xi] ? (dl > 0.16 ? iceHi : col) : dl > 0.17 ? wall : sun > 74 ? lo : deep;
                     if (wx > len && wx < len + 1.3) col = (Math.floor((wx - len) / 0.325) + Math.floor(z / 0.42 + 40)) & 1 ? 0xff2a1d1b : hi;
                     if (wx > -0.12 && wx < 0.12) col = 0xff3a3ad8;      // the red start line
                 } else if (off < 0) col = (sunAt[xi] > 60 ? st * 0.62 + 60 : sun) > 92 ? bankHi : sun > 6 ? bankLo : deep;     // capped, so a steep bank keeps its texture
                 else col = off - half < 0.12 ? wall : sun > 100 ? bankHi : sun > -14 ? bankLo : deep;
                 let p = y * W + sx;
                 ter[p] = col;
-                if (last - yf > 3.5 && ymin < H || ymin === H && below - y > 3) for (let q = y + 1; q < ymin; q++) ter[p += W] = q < y + 2 ? col : wall;     // a step up seen from the front
+                if (last - yf > 3.5 && ymin < H || ymin === H && below - y > 3) { const hang = y + 3 + (speck[tx & 511] >> 5) + (speck[(tx >> 2) + 77 & 511] >> 4); for (let q = y + 1; q < ymin; q++) ter[p += W] = q < y + 2 ? col : q < hang ? deep : q === hang ? lo : wall; }     // a step up seen from the front, with a fringe of ice under its edge
                 else for (let q = y + 1; q < ymin; q++) ter[p += W] = col;
                 ymin = y; last = yf;
             }
@@ -941,8 +971,9 @@
         const R = S.rng(c.length * 7), out = [];
         const end = c.length + 10, far = c.length + 150;     // from `end` on, everything repeats once a loop
         const repeat = o => { for (let x = o.x; x < far; x += LOOP) out.push(Object.assign({}, o, { x })); };
+        const wetAt = x => (c.creeks || []).some(q => x > q.a - 2.2 && x < q.b + 2.2);      // nobody plants a tree in a brook
         const tree = x => ({ x, z: -5 - R() * 2.6, size: R() < 0.4 ? 2 : 1, kind: R() * 5 | 0 });
-        for (let x = -14; x < end; x += 1.5 + R() * 2.6) out.push(tree(x));
+        for (let x = -14; x < end; x += 1.5 + R() * 2.6) { const o = tree(x); if (!wetAt(x)) out.push(o); }
         for (let x = end; x < end + LOOP - 1; x += 1.5 + R() * 2.6) repeat(tree(x));
         for (const [x, s] of [[24, 0.1], [92, 0.5], [148, 0.8]]) out.push({ x, z: -7.2, cabin: s });
         out.push({ x: c.length + 2, z: -7.2, cabin: 0 });    // the village, which they slide through again and again
@@ -1505,7 +1536,7 @@
     };
     G.debug = { opt, begin, draw, cam, one, HILLS, hills, replay, rig: () => rig,
         to(x, ctl) { let n = 0; while (G.race.player.x < x && n++ < 6000) one(ctl ? !!ctl(G.race.player, G.race) : true); G.jump = true; draw(1); return n; },
-        size: () => [W, H] };
+        size: () => [W, H], relay() { G.lay = layout(G.race.c); G.spots = plant(G.race.c); G.jump = true; } };       // relay: after a test has changed the ground
     loadArt().then(() => {
         if (location.search.indexOf('film') > 0) { const s = document.createElement('script'); s.src = 'film.js'; document.body.append(s); }
         const lv = /[?&]level=([1-6])/.exec(location.search); if (six()) G.hill = lv ? lv[1] - 1 : store.get('level', 0) | 0;

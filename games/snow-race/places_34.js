@@ -27,6 +27,8 @@
         if (m.deck) for (const f of c.forks) if (x > f.deck - 2 && x < f.end) { const i = Math.round(Math.max(x, f.deck) / root.SnowRules.STEP), h = c.high[i] - c.low[i]; if (h > 0) y -= s.smooth(s.clamp((x - f.deck + 2) / 3, 0, 1)) * h * 21 * s.smooth(m.deck); }
         return y;
     };
+    // Just before the line he shoots ahead, out of the picture: then nobody kneels in front of him, and he is there already when you come. 0 .. 1
+    const ahead = (c, s) => s.clamp((s.px - c.length + 18) / 10, 0, 1) ** 2;
     // Whoever travels with you runs in front of the trees, but at the line he goes behind the family, or he would hide them just as they cheer.
     // So he is drawn from one of two places. No fir stands between him and us there, nor where he comes to rest, once round after round
     const travels = (c, m, bed) => {
@@ -144,9 +146,9 @@
         const m = { x: from, z, from: from - 24, to: 1e9, n: 0, go: false, big: 0,
             hop(s) { if (!m.go) return; m.n++; if (!m.big && s.px > last.x - 9) { m.big = s.t; sing(s, 90, 0.75, 0.2, 0.08, 'sine', 45); } sing(s, 300, 0.05, 0.22, 0.05, 'triangle', 720); sing(s, 880, 0.45, 0.07, 0.04, 'triangle', m.n % 2 ? 440 : 1320); },
             draw(s) {
-                const want = Math.round(s.W * (0.54 + (s.calm ? 0 : 0.035 * Math.sin(s.t * 0.5)))), door = s.X(from, z);
+                const gone = ahead(c, s), want = Math.round(s.W * (0.54 + (s.calm ? 0 : 0.035 * Math.sin(s.t * 0.5))) + gone * (s.W * 0.5 + 120)), door = s.X(from, z);
                 if (s.px < from - 20) { m.go = false; m.n = 0; m.big = 0; } if (!m.go && door <= want) m.go = true; if (!m.go) return;
-                let x = s.px + (want - s.X(s.px, z)) / PX, sx = want; const held = Math.min(4, m.n >> 1), rest = x > bed && s.me.done;
+                let x = s.px + (want - s.X(s.px, z)) / PX, sx = want; const held = Math.min(4, m.n >> 1), rest = gone === 1;
                 if (rest) { x = s.X(bed, z) < -90 ? bed + 1024 / PX : bed; sx = s.X(x, z); }
                 if (!m.big && s.px > last.x + 1) m.big = s.t; last.bare = m.big > 0;
                 const drop = m.big ? (s.t - m.big) / 0.75 : 0, under = drop >= 1, up = s.wave(null, 0.8) * (rest ? 12 : 34), y = Math.max(rest || under ? 0 : 86 + held * 9, Math.round((rest ? s.Y(x, z) : road(c, s, x, z, m)) - up - (rest || s.calm ? 0 : Math.abs(Math.sin(s.t * 11)) * 3)));        // however high he jumps, the hats on his head stay in the picture
@@ -157,7 +159,7 @@
                 if (drop > 0 && !under) { const a = s.X(last.x, last.z) - 14, b = s.Y(last.x, last.z) - 68; s.put('h_big', s.lerp(a, sx, drop), s.lerp(b, y - 13, drop) - arc(drop) * 44); }
                 if (rest) return;
                 const leap = arc(s.up / 0.8); hat(s, 11, sx + 58 + leap * 20, Math.max(24, y + up - 34 - leap * 58 - (s.calm ? 0 : Math.abs(Math.sin(s.t * 5)) * 8)), s.up / 0.8 < 1 ? s.up / 0.8 : s.calm ? 0 : Math.sin(s.t * 5) * 0.1);       // always just out of his reach
-                let away = s.clamp((s.px - c.length + 6) / 8, 0, 1); for (const q of c.picks) away = Math.max(away, s.clamp((s.px - q.x + 18) / 4, 0, 1) * s.clamp((q.x + 6 - s.px) / 3, 0, 1));
+                let away = s.clamp((s.px - c.length + 18) / 8, 0, 1); for (const q of c.picks) away = Math.max(away, s.clamp((s.px - q.x + 18) / 4, 0, 1) * s.clamp((q.x + 6 - s.px) / 3, 0, 1));
                 for (let k = 0; k < 4 && k < m.n; k++) { // a few more in the air in front of him, never near; and well out of the way while you choose yours
                     const X = sx + 138 + (s.W - sx - 150) * k / 3 + (s.calm ? 0 : Math.sin(s.t * 0.7 + k * 2) * 9), Y = s.horizon - 58 - k * 29 % 41 + (s.calm ? 0 : Math.sin(s.t * 1.9 + k * 2) * 6) - s.wave(null, 0.7) * (8 + k * 3 % 12) - away * 130, t = k === m.n - 1 ? s.smooth(s.clamp(s.up / 0.7, 0, 1)) : 1;
                     if (away < 1) hat(s, LOOSE[k], s.lerp(sx + 60, X, t), s.lerp(y - 40, Y, t), s.calm ? 0 : s.t * 0.3 + k * 0.3 + t);
@@ -168,14 +170,14 @@
 
     // Old Wind sits over the hill and blows at every uppah. In front of the wood, or some fir would always stand before his face
     const oldWind = (c, till) => ({ x: 0, z: -5.15, from: -99, to: 1e9, draw(s) {
-        const { W } = s, t = s.up, x = Math.round(W * 0.3 + (s.calm ? 0 : Math.sin(s.t * 0.4) * 10)), off = s.smooth(s.clamp((s.px - c.length + 3) / 9, 0, 1)), y = s.horizon - 88 - Math.round(off * 170 - (s.calm ? 0 : Math.sin(s.t * 0.9) * 3)), blow = t > 0.08 && t < 0.95; if (off === 1) return;        // at the line he goes up and away: that is where the family waits
+        const { W } = s, t = s.up, x = Math.round(W * (0.3 + 0.2 * s.smooth(s.clamp((s.px - 14) / 14, 0, 1)) * (1 - s.smooth(s.clamp((s.px - till + 22) / 16, 0, 1)))) + (s.calm ? 0 : Math.sin(s.t * 0.4) * 10)), off = s.smooth(s.clamp((s.px - c.length + 3) / 9, 0, 1)), y = s.horizon - 88 - Math.round(off * 170 - (s.calm ? 0 : Math.sin(s.t * 0.9) * 3)), blow = t > 0.08 && t < 0.95; if (off === 1) return;        // at the line he goes up and away: that is where the family waits
         for (let k = 0; blow && k < Math.min(9, 4 + (s.n >> 1)); k++) { const q = s.clamp(t * 1.7 - k * 0.07, 0, 1), long = 30 + k * 23 % 50; if (q > 0 && q < 1) { s.rect(x + 50 + q * W * 0.75 - long, y + 7 + (k * 13 % 40 - 18) * (0.3 + q), long, 2, '#ffffff'); s.rect(x + 50 + q * W * 0.75, y + 5 + (k * 13 % 40 - 18) * (0.3 + q), 5, 2, '#ffffff'); } }
         for (let k = 0; s.px < till && !choosing(c, s.px) && k < Math.min(4, 1 + (s.n >> 2)); k++) { const q = (t - 0.1 - k * 0.13) / 1.5; if (q > 0 && q < 1) hat(s, sky(s.n * 3 + k * 5), x + 54 + q * W * 0.78, y + 2 + Math.sin(q * 5 + k * 2) * 12 - q * 18, q * 2.5); }       // whose are they all?
         s.put(t < 0.08 ? 'h_wind1' : blow ? 'h_wind2' : 'h_wind0', x - (blow && !s.calm ? 4 : 0), y);
     } });
 
     P.LEVELS[3] = {
-        cabins: [], pals: 'fox',
+        cabins: [], pals: false,
         build(c) {
             const L = c.length, [two, three] = parts(3, c), out = []; let k = 0;
             // kind: what draws it, how it answers, how far across the hill, and how much room it takes. What is tall stands in front of Old Wind (-5.15)
@@ -356,7 +358,7 @@
             hop(s) { m.n++; sing(s, 200, 0.03, 0.3, 0.05, 'triangle', 760); if (m.n < 6) sing(s, 900, 0.34, 0.06, 0.05, 'triangle', 600); },
             draw(s) {
                 const past = s.px - ramp; if (past < 0) m.n = 0;
-                let sx = Math.round(s.lerp(besideAt(s), s.W * (0.52 + (s.calm ? 0 : 0.1 * Math.sin(s.t * 0.35))), s.clamp(past / 20, 0, 1))), x = s.px + (sx - s.X(s.px, z)) / PX; const rest = x > bed && s.me.done;
+                let sx = Math.round(s.lerp(besideAt(s), s.W * (0.52 + (s.calm ? 0 : 0.1 * Math.sin(s.t * 0.35))), s.clamp(past / 20, 0, 1)) + ahead(c, s) * (s.W * 0.5 + 120)), x = s.px + (sx - s.X(s.px, z)) / PX; const rest = ahead(c, s) === 1;
                 if (rest) { x = s.X(bed, z) < -110 ? bed + lap : bed; sx = s.X(x, z); }       // past the line he slides on as far as the last of the family, and there he stays, delighted
                 const k = s.smooth(s.clamp((past + 2.5) / 11, 0, 1)), up = s.wave(null, 0.95) * 26, high = m.n > 4 ? 92 : m.n ? 82 : 70;       // high: his head, and whoever sits on it, stay in the picture
                 const y = Math.round(s.lerp(iceY(s, -5.2), road(c, s, x, z, m), k) - Math.sin(k * Math.PI) * 34), fly = up > 5 || k > 0.05 && k < 0.95, Y = Math.max(high, y - Math.round(k < 1 ? up * 0.4 : up));
@@ -381,7 +383,7 @@
         ctx.globalAlpha = 1;
     }
     P.LEVELS[4] = {
-        cabins: [], pals: 'penguin',
+        cabins: [], pals: false,
         sky: lights, back: ice,
         build(c, s) {
             const L = c.length, [two, three] = parts(4, c), lake = three - two, home = L - three, ramp = c.ramps.length ? c.ramps[0].x : three - lake * 0.08, out = [], add = o => { out.push(o); return o; }, A = q => two * q, B = q => two + lake * q, C = q => three + home * q;       // A, B, C: so much of the way through the first, second and last third

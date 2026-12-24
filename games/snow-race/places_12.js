@@ -547,11 +547,11 @@
             for (const q of c.creeks) { add(mill(c, q, q.i || 0)); if (q.b - q.a > 11) out.push(bather(c, q)); }
             // the cow field
             add(put(c, 2.6, sign, 2, taken));
-            add(stand(c, hops(c, 6, b - 8).filter(dry), [[[herd, 14.8, 7.6]], [[stack, 3.6, 6], [crow, 2.6, 10]], [[tractor, 3.8, 6], [bath, 4, 10.8]], [[herd, 14.8, 8]], [[herd, 14.8, 7.8]], [[stack, 3.6, 6.4], [cow, 3.2, 10.6]], [[herd, 14.8, 7.8]]], taken));
+            add(stand(c, hops(c, 6, b - 8).filter(dry), [[[herd, 14.8, 13]], [[stack, 3.6, 6], [crow, 2.6, 10]], [[tractor, 3.8, 6], [bath, 4, 10.8]], [[herd, 14.8, 13]], [[tractor, 3.8, 6], [bath, 4, 10.8]], [[stack, 3.6, 6.4], [cow, 3.2, 10.6]], [[herd, 14.8, 13]]], taken));
             // the mill creek
-            add(stand(c, hops(c, b - 8, d - 2).filter(dry), [[[bath, 4, 6.8], [cow, 3.2, 11.2]], [[stack, 3.6, 6.5], [cow, 3.2, 10.4]], [[herd, 14.8, 7.8]]], taken));
+            add(stand(c, hops(c, b - 8, d - 2).filter(dry), [[[bath, 4, 6.8], [cow, 3.2, 11.2]], [[stack, 3.6, 6.5], [cow, 3.2, 10.4]], [[herd, 14.8, 13]]], taken));
             // the barn hill
-            add(stand(c, hops(c, d - 2, top - 8).filter(dry), [[[herd, 14.8, 7.8]], [[barn, 6.4, 7.6]], [[cow, 3.2, 6.6], [stack, 3.6, 10.6]], [[herd, 14.8, 7.8]], [[barn, 6.4, 7.8]], [[tractor, 3.8, 6], [bath, 4, 10.6]], [[barn, 6.4, 7.6]], [[herd, 14.8, 7.8]], [[tractor, 3.8, 6.2], [cow, 3.2, 10.4]], [[barn, 6.4, 7.6]], [[herd, 14.8, 7]]], taken));
+            add(stand(c, hops(c, d - 2, top - 8).filter(dry), [[[herd, 14.8, 13]], [[barn, 6.4, 7.6]], [[cow, 3.2, 6.6], [stack, 3.6, 10.6]], [[herd, 14.8, 13]], [[barn, 6.4, 7.8]], [[tractor, 3.8, 6], [bath, 4, 10.6]], [[barn, 6.4, 7.6]], [[herd, 14.8, 13]], [[tractor, 3.8, 6.2], [cow, 3.2, 10.4]], [[barn, 6.4, 7.6]], [[herd, 14.8, 13]]], taken));
             const milk = group(churns, reeds(2)), rails = fence('rail', 4, -1, -5), barrow = thing('barrow', 0, -4.5, { up: 5 }), sledge = thing('sledge', 0, -4.6, { up: 4, wide: 2.4 });
             const pair = group(thing('boots', -1, -4.4, { up: 11, lip: 15 }), thing('can', 0.8, -4.5, { up: 6, lip: 12 }));
             add(dress(c, 4, b, [[milk, 4, 1], [bales, 3.6, 2], [hens, 4.4, 1], [crow, 2.6, 1], [sign, 2, 1], [rails, 4.4, 2], [barrow, 2.6, 1], [sledge, 2.8, 1], [pair, 3.4, 1]], taken));

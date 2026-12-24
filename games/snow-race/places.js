@@ -40,7 +40,7 @@
     const INK = '#1c1018', LEVELS = {}, STEPS = 8;
     let px = null, wide = 0;
     const kept = new Map(), shades = new Map(), art = () => root.SnowPlaceArt, FEW = 2;
-    let painted = 0, when = -1;
+    let painted = 0, when = -1, free = false;
 
     function load() { // no pictures is no trouble: then only what is drawn by hand shows
         return new Promise(ok => {
@@ -58,7 +58,7 @@
     // painting again: a few a frame do it, and the others wear the last shade a moment longer.
     function pic(name, L, lit, flip, now) {
         const f = art() && art().pics[name]; if (!f || !px) return null;
-        const dark = lit ? 0 : Math.round(clamp((L.u - 0.4) / 0.6, 0, 1) * STEPS), key = name + (lit ? 'l' : '') + (flip ? '|f' : '|'), old = kept.get(key); if (now !== when) { when = now; painted = 0; }
+        const dark = lit ? 0 : Math.round(clamp((L.u - 0.4) / 0.6, 0, 1) * STEPS), key = name + (lit ? 'l' : '') + (flip ? '|f' : '|'), old = kept.get(key); if (now !== when) { when = now; painted = free ? -1e9 : 0; free = false; }
         if (old && (shades.get(key) === dark || painted >= FEW)) return old;
         painted++;
         const [x0, y0, w, h, ax, ay] = f, c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -96,5 +96,5 @@
         s.wave = (o, secs) => { const t = (s.up - (o && o.beat || 0)) / secs; return t > 0 && t < 1 ? Math.sin(t * Math.PI) : 0; };
         return s;
     }
-    root.SnowPlaces = { LEVELS, load, kit };
+    root.SnowPlaces = { LEVELS, load, kit, ready: () => !!px, fresh: () => { free = true; } };      // fresh: the first picture of a race is in its own light at once, however many that takes
 })(typeof self !== 'undefined' ? self : this);

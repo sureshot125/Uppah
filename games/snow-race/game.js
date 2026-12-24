@@ -35,7 +35,7 @@
         const w = Math.max(200, window.innerWidth) * dpr, h = Math.max(150, window.innerHeight) * dpr;
         // about 300 art pixels tall in landscape; in portrait keep at least 380 across
         let k = Math.max(1, Math.round(Math.min(h / 300, w / 380)));
-        while (w > h && k > 1 && w / k < 600) k--;          // and at least 600 across, or on a small phone or a tablet things come at you out of nowhere
+        while (w > h && k > 1 && w / k < 600 && w / (k - 1) <= 900) k--;          // and at least 600 across, or on a small phone or a tablet things come at you out of nowhere
         W = Math.ceil(w / k); H = Math.ceil(h / k);
         view.width = W; view.height = H;
         view.style.width = W * k / dpr + 'px'; view.style.height = H * k / dpr + 'px';
@@ -333,7 +333,7 @@
         const pl = G.race.player, quick = clamp(((pl.air ? pl.vx : pl.v) - 6.8) * (W > H ? 0.032 : 0.02), W > H ? -0.13 : -0.1, six() && W > H ? 0.2 : 0.13), lag = clamp(G.t - (G.leanT === undefined ? G.t : G.leanT), 0, 0.1); G.leanT = G.t;
         const lean = quick * (six() ? -0.5 : 1); G.lean = opt.game === 'now' || calm ? 0 : G.jump || G.lean === undefined ? lean : G.lean + (lean - G.lean) * (1 - Math.exp(-lag * 3.2));
         cam.ax = Math.round(W * lerp((W > H ? 0.27 : 0.24) + G.lean, clamp(0.5 - (G.mid || 0) * cam.S / W, 0.24, 0.68), shot));
-        cam.ay = Math.round(H * lerp(W > H ? 0.69 : 0.6, W > H ? 0.56 : 0.54, shot));
+        cam.ay = Math.round(H * lerp(W > H ? G.mode === 'title' && window.innerHeight < 480 ? 0.45 : 0.69 : 0.6, W > H ? 0.56 : 0.54, shot));
         cam.x = Math.round(px * cam.S) / cam.S;             // whole art pixels, so nothing shimmers
         // Roll with the hill, about half as much as it does. A hop hardly moves the picture, so you
         // see all of it; a really big flight does, to keep his hat in the frame.
@@ -488,7 +488,7 @@
             snow.px = new Uint16Array(rows << snow.cb); snow.who = new Int32Array(snow.cm + 1); snow.lo = new Int32Array(snow.cm + 1); snow.hi = new Int32Array(snow.cm + 1);
             snow.near = (H - Math.round(H * (W > H ? 0.69 : 0.6))) / zs + 5; snow.bend = new Int8Array(BACK + Math.ceil((snow.near + 8) * zs)); for (let i = 0; i < snow.bend.length; i++) snow.bend[i] = wander(snow.near - (i - BACK) / zs);
         }
-        if (snow.lay !== G.lay || snow.trail !== G.trail) { snow.lay = G.lay; snow.trail = G.trail; snow.who.fill(NOBODY); }      // another hill, or the same one untouched
+        if (snow.lay !== G.lay || snow.trail !== G.trail) { snow.lay = G.lay; snow.trail = G.trail; snow.L = null; snow.who.fill(NOBODY); }      // another hill, or the same one untouched
         const w0 = Math.round(cam.x * S1) - cam.ax, foot = cam.ay + Math.round(cam.y * hc), lo = -foot, hi = H - foot, here = grade(cam.x), who = snow.who, los = snow.lo, his = snow.hi, cm = snow.cm;
         for (let w = w0, end = w0 + W; w < end; w++) {
             const cx = w & cm; if (who[cx] === w && los[cx] <= lo && his[cx] >= hi) continue;
@@ -1051,7 +1051,8 @@
         G.trail = [0, 1, 2].map(() => new Uint8Array(c.n)); drifts.forEach((d, k) => { if (k.startsWith(c.id + '|')) d.fresh = true; else drifts.delete(k); });
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
         G.acc = 0; G.finishT = 0; G.flash = 0; G.slowed = false; puffs.length = 0;     // no countdown: the tap that starts the race is the first uppah
-        G.along = PLACES && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.hops = 0; G.hopT = 99; G.lately = {};
+        if (PLACES) PLACES.fresh();
+        G.along = PLACES && PLACES.ready() && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.hops = 0; G.hopT = 99; G.lately = {};
         G.spots = plant(c); G.jump = true; aim(G.race.player.x, G.race.player.y);      // the very first tick can be a hop already, and whoever answers it must know what is in the picture
         const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
         if (six() && mode === 'race' && !calm) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
@@ -1076,7 +1077,7 @@
         const tree = x => ({ x, z: -5 - R() * 2.6, size: R() < 0.4 ? 2 : 1, kind: R() * 5 | 0 });
         for (let x = -14; x < end; x += 1.5 + R() * 2.6) { const o = tree(x); if (!wetAt(x)) out.push(o); }
         for (let x = end; x < end + LOOP - 1; x += 1.5 + R() * 2.6) repeat(tree(x));
-        const along = G.along || {}, ours = along.build ? along.build(c, lend(c)) : [];      // what this hill is about: places_12.js and the others
+        const along = G.along || {}, ours = []; let built = []; if (along.build) try { built = along.build(c, lend(c)); } catch (e) { console.error(e); G.along = null; return plant(c); } built.forEach(o => { if (o.loop) lapped(ours, o, far); else ours.push(o); });      // what this hill is about: places_12.js and the others
         for (const [x, s] of along.cabins || [[24, 0.1], [92, 0.5], [148, 0.8]]) out.push({ x, z: -7.2, cabin: s });
         if (along.village !== false) out.push({ x: c.length + 2, z: -7.2, cabin: 0 });    // the village, which they slide through again and again
         if (along.village !== false) for (const [x, z, s] of [[1, -6.4, 0.23], [7.5, -7.2, 0.46], [21, -6.6, 0.69]]) repeat({ x: end + x, z, cabin: s });
@@ -1090,9 +1091,9 @@
         if (six() && pals !== false) { if (pals !== 'fox') for (const q of c.creeks) crowd(q.b + 1.6, 3, false); for (let x = 16 + Q() * 8, k = 0; x < c.length - 8; x += 21 + Q() * 17, k++) { const fox = pals === 'fox' || pals !== 'penguin' && k % 3 === 1; crowd(x, fox ? 1 : 2 + Q() * 3 | 0, k % 2 === 1, fox); } }
         // no tree stands in front of a cabin
         const across = o => o.x - o.z * SKEW, wide = ART.boxes.cabin[2] / 2.6 / PX, huts = out.filter(o => o.cabin !== undefined);
-        const kept = out.filter(o => o.cabin !== undefined || !huts.some(h => o.z > h.z - 0.2 && across(o) > across(h) - 0.5 && across(o) < across(h) + wide + 0.5))
+        const kept = out.filter(o => o.cabin !== undefined || o.fan || !huts.some(h => o.z > h.z - 0.2 && across(o) > across(h) - 0.5 && across(o) < across(h) + wide + 0.5))
             .filter(o => o.near || o.lamp !== undefined || o.fan || !ours.some(h => h.wide && !h.near && Math.abs(across(o) - across(h)) < h.wide / 2 + 0.4 && (o.cabin === undefined ? o.z > h.z - 0.6 : true)));
-        ours.forEach(o => { if (o.loop) lapped(kept, o, far); else kept.push(o); });
+        kept.push(...ours);
         return kept.sort((a, b) => a.z - b.z);
     }
 
@@ -1251,7 +1252,14 @@
     const PIECE = ['R', 'L', 'M'], LOWEST = 1.9;
     function branch(b, i) {
         const hit = ago(i + 'dump' + b.i) < 1e8, sway = Math.round(Math.sin(G.t * 1.7 + b.i) * 0.8) + (hit ? Math.round(Math.sin(ago(i + 'dump' + b.i) * 22) * 5 * Math.exp(-ago(i + 'dump' + b.i) * 4)) : 0), z = [-LANE, LANE, 0][i], p = PIECE[i];
-        pic(hit ? p === 'M' ? 'boughbare' : 'boughbare' + p : 'bough' + p, scrX(b.x, z), scrY(b.y + LOWEST, z) + sway, false);
+        const a = dim(hit ? p === 'M' ? 'boughbare' : 'boughbare' + p : 'bough' + p, 0.5); if (a) ctx.drawImage(a.c, scrX(b.x, z) - a.ax, scrY(b.y + LOWEST, z) + sway - a.ay);
+    }
+    const dims = {};      // the tree with the long branch wears the night like the others (places.js), its branch only half of it
+    function dim(name, how) {
+        const a = rig.prop(name), k = Math.round(clamp((G.L.u - 0.4) / 0.6, 0, 1) * 8) / 8 * 0.52 * how; if (!a || !k) return a;
+        const old = dims[name]; if (old && old.k === k) return old;
+        const c = document.createElement('canvas'); c.width = a.c.width; c.height = a.c.height; const g = c.getContext('2d'); g.drawImage(a.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(44,58,134,' + k + ')'; g.fillRect(0, 0, c.width, c.height);
+        return dims[name] = { c, ax: a.ax, ay: a.ay, k };
     }
     function boughShade(b) { // without it nobody can tell how high the branch hangs
         ctx.globalAlpha = 0.5; ctx.fillStyle = G.L.css.shadow; const y0 = scrY(b.y, 0), k = cam.S * cam.s;
@@ -1375,7 +1383,9 @@
         if (p.x < from + LOOP) return;
         const cells = Math.round(LOOP / STEP), k0 = Math.round((race.c.length + 20) / STEP);
         race.riders.forEach((r, i) => { if (r.done) { r.x -= LOOP; G.prev[i].x -= LOOP; } });
-        G.trail.forEach(tr => { tr.copyWithin(k0, k0 + cells); tr.fill(0, tr.length - cells); }); snow.lay = null;
+        G.trail.forEach(tr => { tr.copyWithin(k0, k0 + cells); tr.fill(0, tr.length - cells); });
+        // a lap is 1024 columns exactly: what is painted can stay and only gets its new number, unless the ring is longer than that
+        if (snow.who && snow.cm < 2 * TX) { for (let q = 0; q < snow.who.length; q++) if (snow.who[q] !== NOBODY) snow.who[q] -= 2 * TX; } else snow.lay = null;
         puffs.forEach(q => { q.x -= LOOP; });
         G.lap += LOOP;
     }
@@ -1455,7 +1465,7 @@
         const bars = c.bars.filter(b => b.x > left - 2 && b.x < right + 2);
         bars.forEach(barShadow);
         for (const b of bars) { barPost(b, -TRACK - 0.1); barSlice(b, -TRACK - 0.1, -LANE, L); }
-        for (const b of c.boughs) if (shown(b.x, 4)) { boughShade(b); const a = rig.prop('boughtree'); ctx.drawImage(a.c, scrX(b.x, -4.35) - a.ax, scrY(b.y + 0.3, -4.35) - a.ay); }
+        for (const b of c.boughs) if (shown(b.x, 4)) { boughShade(b); const a = dim('boughtree', 1); ctx.drawImage(a.c, scrX(b.x, -4.35) - a.ax, scrY(b.y + 0.3, -4.35) - a.ay); }
         for (const m of c.ramps) if (shown(m.x)) pennant(m, -TRACK - 0.1);
         if (0 > left - 3) { flag(0, -TRACK - 0.1, G.t, '#e23b3b', 40); }
         if (c.length < right + 3) flag(c.length + 0.6, -TRACK - 0.1, G.t, 'check', 46);
@@ -1582,14 +1592,14 @@
         else if (b) ctx.drawImage(sheet.im, b[0] + HEAD[0], b[1] + HEAD[1], HEAD[2], HEAD[3], x + 2, y + 2, n, n);
     }
     function edgeFaces(spots) {
-        if (G.mode === 'title') return;
+        if (G.mode === 'title' || G.mode === 'done') return;
         const p = G.race.player;
         G.race.riders.forEach((r, i) => {
             if (i === 1) return;
             const s = spots[i], off = s.x > W + 16 ? 1 : s.x < -30 ? -1 : 0, g = G.gap[i] || (G.gap[i] = { was: r.x - p.x, at: G.t, near: 0 }), d = r.x - p.x;
             if (G.t - g.at > 0.4) { g.near = Math.abs(d) < Math.abs(g.was) - 0.15 ? 1 : 0; g.was = d; g.at = G.t; }
             if (!off) return;
-            const m = Math.max(1, Math.round(Math.abs(d))), past = (off > 0 ? s.x - W : -s.x) / PX, n = past < 5 ? 36 : past < 12 ? 30 : 24, w = n + 4, slot = i ? 0 : 58, corner = Math.round(60 * W / window.innerWidth);     // corner: the mute button's
+            const m = Math.max(1, Math.round(Math.abs(d))), past = (off > 0 ? s.x - W : -s.x) / PX, n = past < 5 ? 36 : 24, w = n + 4, slot = i ? 0 : 58, corner = Math.round(60 * W / window.innerWidth);     // corner: the mute button's
             const mid = off > 0 ? W - 32 - G.pad.r - corner - slot : 32 + G.pad.l + slot, x = mid - (w >> 1), y = 7 + (36 - n >> 1) - (g.near ? Math.round(Math.abs(Math.sin(G.t * 7)) * 3) : 0);
             portrait(r.id, x, y, n, r.pack > 0, r.hat === 'magic' ? 'tophat' : '');
             for (let k = 0; k < 7; k++) { rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 7 + k, 1, 15 - k * 2, INK); if (k < 6) rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 5 + k, 1, 11 - k * 2, '#fff'); }       // which way he is
@@ -1623,7 +1633,7 @@
         [...'UPPAH!'].forEach((l, i) => { const m = LETTERS[l].padStart(35, '1'); for (let q = 0; q < 35; q++) if (m[q] === '1') rect(x + 5 + i * 6 + q % 5, y + 4 + (q / 5 | 0), 1, 1, '#e8332f'); });
     }
     function hand(down, s) { // the gesture, shown not told, just under him where you are already looking
-        const x = s.x - 46, y = Math.min(H - 34, scrY(S.groundY(G.race.c, 'low', G.race.player.x), LANE) + 16) + (down ? 5 : -3);
+        const x = s.x - 46, y = Math.min(G.mode === 'title' && W > H && window.innerHeight < 480 ? H * 0.47 | 0 : H - 34, scrY(S.groundY(G.race.c, 'low', G.race.player.x), LANE) + 16) + (down ? 5 : -3);
         if (down) { ctx.globalAlpha = 0.6; for (const r of [15, 11]) { rect(x - r, y - 3, r * 2, 5, '#fff'); rect(x - r + 3, y - 6, r * 2 - 6, 11, '#fff'); } ctx.globalAlpha = 1; }
         const shape = ['...11.....', '..1221....', '..1221....', '..1221....', '..122111..', '..12212211', '1112212221', '1221222221', '1222222221', '.122222221', '..12222221', '..1222221.', '...122221.', '...111111.'];
         shape.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') rect(x - 8 + i * 2, y + j * 2 - 1, 2, 2, row[i] === '1' ? INK : '#ffd9b0'); });
@@ -1777,7 +1787,7 @@
     function frame(now) {
         const dt = Math.min(0.1, (now - then) / 1000 || 0); then = now;
         const t0 = performance.now();
-        advance(dt); draw(clamp(G.acc / DT, 0, 1)); sizeSound(); if (G.mode === 'title') lineup();
+        try { advance(dt); draw(clamp(G.acc / DT, 0, 1)); } catch (e) { if (!G.along) throw e; console.error(e); G.along = null; G.spots = G.spots.filter(o => !o.draw && !o.hop); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; } sizeSound(); if (G.mode === 'title') lineup();
         G.work = performance.now() - t0;
         requestAnimationFrame(frame);
     }

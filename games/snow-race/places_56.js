@@ -226,9 +226,9 @@
     // for the three parts: what stands at the hops, and what stands between them. The brooks have the ducks. Towards the end only low things: his face is behind them.
     const BESIDE = [[['flock', 'teddy', 'flock', 'mug'], ['slippers', 'candle', 'zeds', 'mug', 'book', 'candle', 'comb', 'zeds']], [['owl', 'specs', 'owl', 'book'], ['curls', 'candle', 'curls', 'comb', 'mug', 'slippers', 'zeds']], [['blown', 'teddy', 'clock', 'blown', 'clock', 'flock', 'book'], ['hankie', 'mug', 'candle', 'hankie', 'specs', 'blown']]];
     // Now and then something small on the near side as well: low, and only where the track runs level
-    const NEAR = 4.9;
+    const NEAR = 5.9;
     function nearby(out, c, a, b, step, names, wave) {
-        for (let x = a + step * 0.4, k = 0; x < b; x += step + k++ % 3 * 4) if (!c.creeks.some(q => x > q.a - 3 && x < q.b + 3) && !c.forks.some(q => x > q.x0 - 3 && x < q.end + 3) && !c.ramps.some(q => x > q.a - 2 && x < q.x + 3)) out.push({ x, z: NEAR, near: true, name: names[(x | 0) % names.length], leap: wave || 4, draw: small, hop: hopped });
+        for (let x = Math.max(25, a + step * 0.4), k = 0; x < b; x += step + k++ % 3 * 4) if (!c.heaps.some(q => x > q.a - 3 && x < q.b + 3) && !c.creeks.some(q => x > q.a - 3 && x < q.b + 3) && !c.forks.some(q => x > q.x0 - 3 && x < q.end + 3) && !c.ramps.some(q => x > q.a - 2 && x < q.x + 3)) out.push({ x, z: NEAR, near: true, name: names[(x | 0) % names.length], leap: wave || 4, draw: small, hop: hopped });
     }
     function small(s, o) { // it comes up quickly from under the edge of the picture, all of it, rather than stand there cut in half or behind the line that shows how far it is
         const X = s.X(o.x, NEAR), y = s.Y(o.x, NEAR), Y = y + Math.max(0, y - s.H + 13) * 4, up = Math.round(arc(ago(s, o, 0.05), 0.35) * o.leap); if (Y > s.H + 32) return;
@@ -244,7 +244,7 @@
         build(c) {
             const L = c.length, a = part(5, 1, c), b = part(5, 2, c), ramp = c.ramps.find(q => q.x > b), open = ramp && ramp.x < b + (L - b) * 0.4 ? ramp.x + 1 : b + (L - b) * 0.16;
             Object.assign(giant, { c, a, b, n: 0, nA: 0, m: 0, at: -99, boo: -1, over: -1, b0: -1, o0: -1, last: [] });
-            const taken = [], many = {}, out = clear(2, b, [10, 13, 9, 15], [4.5, 3.5, 5]).concat(clear(open, L + 150, [10, 13, 9, 15], [4.5, 3.5, 5]));
+            const taken = [], many = {}, out = clear(2, b, [10, 13, 9, 15], [4.5, 3.5, 5]).concat(clear(open, L + 10, [10, 13, 9, 15], [4.5, 3.5, 5]), [0, 1, 2, 3, 4].flatMap(k => clear(L + 14 + k * LAP, L + 10 + (k + 1) * LAP - 6, [13, 10], [4.5])));
             out.push({ x: 0, z: -7.9, from: -99, to: FAR, draw: blast }, { x: (b + open) / 2, z: -8, wide: open - b, draw: none }, { x: L - 2, z: -8, wide: 24, draw: none });       // from the parcel to the ramp nothing grows before his face, nor where he turns over
             const put = (what, x) => { const w = BEDSIDE[what], o = Object.assign({ x, z: w.water ? -4.9 : x > b ? Z + 1.3 : Z, k: many[what] = (many[what] === undefined ? -1 : many[what]) + 1 }, w, { hop: answer, reply: w.hop }); out.push(o); if (L - x < 16) giant.last.push(o); if (what === 'zeds') out.push({ x: x - 0.6, z: -8, wide: w.wide, draw: none }); };
             for (const q of c.creeks) put('ducks', (q.a + q.b) / 2);
@@ -284,7 +284,7 @@
     function light(s, many) { // so many houses more, out of those the player can see: every window of the house, one after the other, and then smoke. When none is dark any more, somebody waves with the light
         for (let q = 0; q < many; q++) {
             let best = null, cost = 1e9;
-            for (const h of VALE) { const x = valeX(s, h), y = s.horizon - 18 + h.y; if (x < s.W * 0.42 || x > s.W - 30 || y - 5 > ridge(s, x) || h.row && woodAt(s, x)) continue; const v = (h.lit ? 1000 + h.lit : 0) + (h.x * 7 + eve.n * 53) % 97; if (v < cost) { cost = v; best = h; } }
+            for (const h of VALE) { const x = valeX(s, h), y = s.horizon - 18 + h.y; if (x < s.W * 0.42 || x > s.W - 30 || y - 5 > ridge(s, x) || woodAt(s, x)) continue; const v = (h.lit ? 1000 + h.lit : 0) + (h.x * 7 + eve.n * 53) % 97; if (v < cost) { cost = v; best = h; } }
             if (!best) return; best.lit = s.t; for (let k = 0; k < PANES[best.kind].length; k++) best.on[k] = s.t + 0.04 + q * 0.12 + k * 0.07;
         }
     }
@@ -308,10 +308,12 @@
             if (h.kind === 5) { const w = s.calm ? 0 : Math.round(Math.sin(s.t * 9) * 3 * clamp(1.6 - (s.t - eve.bell), 0, 1)); s.rect(x - 3 + w, y - 29, 4, 4, '#fcc72c'); s.rect(x - 4 + w, y - 26, 6, 1, '#fcc72c'); }
             else if (warm > 1) for (let q = 0; q < 3; q++) { const u = s.calm ? q / 3 : (s.t * 0.25 + q / 3 + h.x * 0.13) % 1; s.ctx.globalAlpha = 0.6 * (1 - u); s.rect(x + STACK[h.kind] + u * 7 - 1, y - 28 - h.kind % 2 * 4 - u * 16, 3 + (u * 2 | 0), 3 + (u * 2 | 0), '#cfdcfa'); s.ctx.globalAlpha = 1; }       // somebody has put the soup on
         }
-        const w0 = wood0(s), w1 = wood1(s), wy = y0 + 24;
+        const w0 = wood0(s), w1 = wood1(s);
+        for (const wy of [y0 - 16, y0 + 24]) {      // two rows of it: the back one hides the village, all but the tip of the church
         for (let k = Math.max(w0, Math.floor(near / 256)); k < w1 && k * 256 - near < s.W; k++) s.put('darkwood', k * 256 - near, wy);
         if (w0 * 256 - near > 0 && w0 * 256 - 160 - near < s.W) s.put('woodedge', w0 * 256 - 160 - near, wy);
         if (w1 * 256 + 160 - near > 0 && w1 * 256 - near < s.W) s.put('woodedge', w1 * 256 + 159 - near, wy, FLIP);
+        }
     }
     // The great ladle in the sky: one star more at every uppah. When all seven are there it pours, every time.
     const LADLE = [[-37, 6], [-25, -1], [-13, 1], [0, 6], [3, 20], [21, 21], [25, 7]], starX = [0, 0, 0, 0, 0, 0, 0], starY = [0, 0, 0, 0, 0, 0, 0];

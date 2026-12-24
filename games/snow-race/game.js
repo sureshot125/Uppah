@@ -552,7 +552,7 @@
     function drift(h, i) {
         const c = G.race.c, key = c.id + '|' + h.i + '|' + i, old = drifts.get(key); if (old) return old;
         const R = S.rng(h.i * 37 + i * 101 + 5), len = h.b - h.a, w = Math.round(len * PX) + LPAD + RPAD, n = w + LEAN * 2, wob = k => (R() - 0.5) * k, field = () => new Float32Array(w * ROWS), line = () => new Float32Array(n);
-        const d = { h, w, seed: R() * 400 | 0, fresh: true, ready: false, past: false, lo: n, hi: -1, whole: field(), cut: field(), now: field(), dark: field(), ground: line(), ridge: line(), way: line(), dug: new Uint8Array(n), bits: [] };
+        const d = { h, w, seed: R() * 400 | 0, fresh: true, ready: false, past: false, lo: n, hi: -1, last: -1, slip: 1, out: -99, since: -99, drew: -9, edges: [], whole: field(), cut: field(), now: field(), dark: field(), ground: line(), ridge: line(), way: line(), soft: line(), dug: new Uint8Array(n), bits: [] };
         const at = d.at = k => h.a + (k - LEAN - LPAD) / PX, g0 = S.groundY(c, 'low', h.a); let hi = 0, lo = 0;
         for (let k = 0; k < n; k++) { d.ground[k] = -(S.groundY(c, 'low', at(k)) - g0) * UP; hi = Math.min(hi, d.ground[k]); lo = Math.max(lo, d.ground[k]); }
         d.oy = Math.ceil(-hi + 1.25 * UP + 1.2 * DOWN) + 2; d.high = d.oy + Math.ceil(lo + NEAR * DOWN) + 4;
@@ -632,10 +632,12 @@
         rows.forEach((row, q) => { for (let e = 0; e < row.length; e++) { const a = x + e, p = (y + q) * w + a; if (row[e] === '.' || a < a0 || a >= a1) continue; if (row[e] !== '_') map[p] = LUMP_TONE[row[e]]; else if (!map[p]) map[p] = DIM; } });
     }
     function refresh(d, a0, a1) { // the shape as it is now, its shadows, its light; then the crest curls over
-        const { w, high, whole, cut, now, dark, way, raw, ground, oy } = d, map = d.pic.map, tall = HUMP * UP;
-        for (let a = a0; a < a1; a++) for (let j = 0, o = a * ROWS; j < ROWS; j++, o++) { // whole and ploughed meet in a broken edge, not a slice
-            const s = way[a + SHIFT[j]] / PX, t = s > 0.8 ? 1 : s < -0.8 ? 0 : smooth(clamp((s + (rough(a * 0.09, j * 0.13) - 0.5) * 0.7 + 0.25) / 0.5, 0, 1));
-            now[o] = t ? whole[o] + (cut[o] - whole[o]) * t : whole[o];
+        const { w, high, whole, cut, now, dark, way, soft, raw, ground, oy, seed } = d, map = d.pic.map, tall = HUMP * UP;
+        for (let a = a0; a < a1; a++) for (let j = 0, o = a * ROWS; j < ROWS; j++, o++) { // what is left standing slumps down into the trench: no higher than a loose, uneven slope from the edge of it
+            const k = a + SHIFT[j], s = way[k] / PX, f = soft[k]; if (s < -2 || s > 1) { now[o] = s > 0 ? cut[o] : whole[o]; continue; }
+            const up = lerp(0.14, 0.4, f) - s + (rough(k * 0.045 + seed, j * 0.11) - 0.5) * 0.55, rise = up > 0 ? up * lerp(3, 0.8, f) + f * Math.min(1, up * 3) * 0.1 * (rough(k * 0.1, j * 0.24 + seed) - 0.5) : 0;      // the unevenness is broad, or the sunny end would hang in folds
+            const u = clamp(0.5 + (rise - whole[o]) / 0.24, 0, 1), left = Math.max(0, whole[o] * u + rise * (1 - u) - 0.12 * u * (1 - u)), bank = cut[o] > 0 ? cut[o] * smooth(clamp((s + 0.35) / 0.6, 0, 1)) : 0;      // where slope and heap meet it is rounded off
+            now[o] = left > bank && left > 0.01 ? left : s > 0 ? Math.min(cut[o], bank || cut[o]) : bank;
         }
         for (let a = a1 - 1; a >= a0; a--) for (let j = 0, o = a * ROWS, q = Math.min(w - 1, a + 1) * ROWS; j < ROWS; j++) { // a shadow is handed on from the column next to it, on the sun's side
             const e = Math.min(ROWS - 1, j + 1), s = a === w - 1 ? 0 : 0.4 * Math.max(now[q + j], dark[q + j]) + 0.6 * Math.max(now[q + e], dark[q + e]) - FALLS;
@@ -644,17 +646,21 @@
         light(d, now, dark, raw, a0, a1, ROWS);
         const b0 = Math.max(0, a0 - CREST - 4), foot = a => Math.round(ground[a + LEAN]) + oy;
         for (let a = b0; a < a1; a++) { // a little further at the end that meets you: a lip
-            const c = CREST * smooth(clamp(0.5 - way[a + LEAN + 4] / 24, 0, 1)), lip = c * 0.5 * (1 - smooth(clamp((a - LPAD - 12) / 18, 0, 1)));      // none where he has been through
+            const c = CREST * smooth(clamp(0.5 - (way[a + LEAN + 4] + 30 * soft[a + LEAN + 4]) / 24, 0, 1)), lip = c * 0.5 * (1 - smooth(clamp((a - LPAD - 12) / 18, 0, 1)));      // none where he has been through
             for (let y = 0, p = a, f = foot(a); y < high; y++, p += w) { const t = (f - y) / tall, k = t > 0 ? Math.round(c * smooth(clamp((t - 0.34) / 0.44, 0, 1)) * (1 - 0.4 * smooth(clamp((t - 0.8) / 0.25, 0, 1))) + lip * smooth(clamp((t - 0.62) / 0.2, 0, 1))) : 0; map[p] = a + k < w ? raw[p + k] : 0; }
         }
         tidy(map, w, high, b0, a1);
-        // a thin blue line down the shaded side, and a broken, paler one behind the crest, to part white from white
+        // a thin blue line down the shaded side, but never down a slope that has slumped, and a broken, paler one behind the crest, to part white from white
         for (let a = Math.max(1, b0); a < a1 - 1; a++) {
             const f = foot(a); let top = 1; while (top < f && !snowy(map[top * w + a])) top++;
-            for (let y = top; y < f - 5; y++) { const p = y * w + a; if (snowy(map[p]) && !snowy(map[p - 1]) && !snowy(map[p + w - 1])) map[p] = NUM.wall; }
+            if (way[a + LEAN] < -44) for (let y = top; y < f - 5; y++) { const p = y * w + a; if (snowy(map[p]) && !snowy(map[p - 1]) && !snowy(map[p + w - 1])) map[p] = NUM.wall; }
             const t = (f - top) / tall, p = (top - 1) * w + a; if (t > 0.14 && !snowy(map[p + 1]) && speck[a * 3 + d.seed & 511 | (a >> 2 & 63) << 9] > (t > 0.34 ? 50 : 130)) map[p] = t > 0.42 ? NUM.powLo : NUM.lo;
         }
-        for (const b of d.bits) if (b.cut ? way[b.k] > 8 : way[b.k] < -4) stamp(map, w, b, b0, a1);
+        for (const b of d.bits) if (b.cut ? way[b.k] > 10 : way[b.k] < -4) stamp(map, w, b, b0, a1);
+        for (const [e, dir] of d.edges) for (let q = 0; q < 6; q++) { // lumps that have tumbled down to the foot of a slope
+            const u = wild[e * 7 + q * 131 + seed & 4095], v = wild[e * 5 + q * 57 + seed & 4095], z = -0.35 + 1.15 * v, j = Math.round((NEAR - z) / DZ), k = e + dir * (q * 3 - 1 + u * 6 | 0), a = k - SHIFT[j]; if (soft[k] <= q * 0.15 || a < 3 || a > w - 4) continue;
+            stamp(map, w, { a, y: Math.round(ground[k] - Math.max(0, now[a * ROWS + j]) * UP + z * DOWN) + oy, n: [3, 2, 1, 2, 0, 1][q] }, b0, a1);
+        }
         return b0;
     }
     function colour(c, map, L, a0, a1) { // tint(), for some of the columns
@@ -666,19 +672,25 @@
         c.pen.putImageData(c.im, 0, 0, a0, 0, a1 - a0, h);
     }
     function keep(d, i, L) { // bring a drift up to date: who has been through it, and the hour
-        const r = G.race.riders[i], h = d.h, n = d.dug.length, first = d.fresh, t = G.trail[LANES[i]];
-        if (first) { d.dug.fill(0); d.past = false; d.lo = n; d.hi = -1; }
+        const r = G.race.riders[i], h = d.h, n = d.dug.length, first = d.fresh, t = G.trail[LANES[i]], tick = G.race.tick, inside = r.deep && r.x > h.a - 1 && r.x < h.b;
+        if (first) { d.dug.fill(0); d.past = false; d.lo = n; d.hi = d.last = -1; d.slip = inside ? 0 : 1; d.out = d.since = d.drew = -99; d.edges = []; }
         if (!d.past && r.sunk >> h.i & 1) { // only where he ploughed: a heap he cleared stays whole
-            for (let k = 0; k < n; k++) if (!d.dug[k]) { const x = d.at(k), c = cell(x); if ((t[c] | t[c + 1]) & 1 || r.deep && x > r.x && x < r.x + REACH) { d.dug[k] = 1; d.lo = Math.min(d.lo, k); d.hi = k; } }
+            if (!first && d.last < 0) d.since = tick;
+            const front = r.x + REACH - 1.5 * (1 - clamp((tick - d.since) / 9, 0, 1));      // it gives way over a few ticks, not all at once
+            for (let k = 0; k < n; k++) if (!d.dug[k]) { const x = d.at(k), c = cell(x); if (x < front && ((t[c] | t[c + 1]) & 1 || r.deep && x > r.x)) { d.dug[k] = 1; d.lo = Math.min(d.lo, k); d.hi = k; } }
             d.past = r.x > h.b + 3;
         }
-        const work = d.hi >= 0;
+        const work = d.hi >= 0, start = work && (d.last < 0 || !d.dug[d.lo - 1]), was = d.slip;      // start: he has only just run into it, or has come down on what was left
+        if (work) d.last = Math.max(d.last, d.hi);
+        if (inside) d.out = tick;
+        const slip = d.last < 0 ? was : inside ? start ? 0 : Math.max(0, was - 0.02) : clamp((tick - d.out) / 14, was, 1);      // once he is out of it, the snow ahead of him slides down
+        const sinks = d.last >= 0 && !inside && slip > was;
         if (!d.ready && (work || !first && budget.snow-- > 0)) trench(d);     // made ready while nothing else is
-        if (first || work && (G.race.tick % 3 === i || !r.deep)) { // the three take turns
-            const way = d.way; let run = 99;       // how far each column is from the end of the ploughed part, in pixels, + inside it
+        if (first || (work || sinks) && (tick % 3 === i || tick - d.drew > 3)) { // the three take turns
+            const { way, soft, last } = d; let run = 99; d.slip = slip; d.drew = tick; d.edges = [];      // how far each column is from the end of the ploughed part, in pixels, + inside it
             for (let k = 0; k < n; k++) { run = k && d.dug[k] === d.dug[k - 1] ? run + 1 : k ? 1 : 99; way[k] = run; }
-            for (let k = n - 1, back = 99; k >= 0; k--) { back = k < n - 1 && d.dug[k] === d.dug[k + 1] ? back + 1 : k < n - 1 ? 1 : 99; way[k] = Math.min(way[k], back) * (d.dug[k] ? 1 : -1); }
-            const a1 = first ? d.w : Math.min(d.w, d.hi - LEAN + 32), a0 = first ? 0 : Math.max(0, d.lo - LEAN - 58), b0 = refresh(d, a0, a1);
+            for (let k = n - 1, back = 99; k >= 0; k--) { back = k < n - 1 && d.dug[k] === d.dug[k + 1] ? back + 1 : k < n - 1 ? 1 : 99; way[k] = Math.min(way[k], back) * (d.dug[k] ? 1 : -1); soft[k] = Math.abs(Math.abs(way[k]) - Math.abs(k - last)) < 2 ? slip : 1; if (k && d.dug[k] !== d.dug[k - 1]) d.edges.push([k, d.dug[k] ? 1 : -1]); }      // soft: how far the slope there has slumped
+            const lo = work ? d.lo : last - 28, hi = work ? d.hi : last, a1 = first ? d.w : Math.min(d.w, hi - LEAN + 36 + Math.round(slip * 32)), a0 = first ? 0 : Math.max(0, lo - LEAN - 58 - (start ? 50 : 0)), b0 = refresh(d, a0, a1);
             d.fresh = false; d.lo = n; d.hi = -1; colour(d.pic, d.pic.map, L, b0, a1);
         } else if (d.pic.lit !== L.i && (budget.all || budget.snow-- > 0)) colour(d.pic, d.pic.map, L, 0, d.w);
     }
@@ -722,14 +734,14 @@
         });
     }
     function pushed(r, s, L) {
-        const c = G.race.c, h = c.heaps.find(o => s.px > o.a - 1 && s.px < o.b + 2); if (!h) return;
+        const c = G.race.c, m = r.mound, px = m.t ? m.x : s.px, sx = m.t ? riderX(px, s.z) : s.x, h = c.heaps.find(o => px > o.a - 1 && px < o.b + 2); if (!h) return;      // once he has left it, it stays where it was, and sinks here a little sooner than there
         if (!waves) makeWaves();
         const d = waves[calm ? 0 : Math.floor(G.t * 8) % 3], chin = s.y + s.fr.fy + 11;
         if (d.pic.lit !== L.i) colour(d.pic, d.pic.map, L, 0, WAVE);
         for (let a = 0; a < WAVE; a += 4) { // in strips, so it lies along the slope, sinks away where the heap ends, and never comes over his chin
-            const q = a + 2 - WAIST, x = s.px + q / PX, y = riderY(S.groundY(c, 'low', x), s.z) + 7;
-            const f = Math.min(r.sag / SINK * smooth(clamp(Math.min((x - h.a + 0.9) / 0.9, (h.b + 1.6 - x) / 1.4), 0, 1)), (y - chin + Math.max(0, Math.abs(q - s.fr.fx) - 17) * 0.8) / Math.max(d.crest[a], d.crest[a + 3])); if (f < 0.06) continue;
-            const up = Math.round(FOOT * f); ctx.drawImage(d.pic, a, 0, 4, d.high, s.x - WAIST + a, y - up, 4, up + Math.round((d.high - FOOT) * f));
+            const q = a + 2 - WAIST, x = px + q / PX, high = m.f * (m.t ? 1 - smooth(clamp((m.t - 4 * rough(a * 0.06, 5)) / 8, 0, 1)) : 1), y = riderY(S.groundY(c, 'low', x), s.z) + 7;
+            const f = Math.min(high * smooth(clamp(Math.min((x - h.a + 0.9) / 0.9, (h.b + 1.6 - x) / 1.4), 0, 1)), (y - chin + Math.max(0, Math.abs(q + sx - s.x - s.fr.fx) - 17) * 0.8) / Math.max(d.crest[a], d.crest[a + 3])); if (f < 0.06) continue;
+            const up = Math.round(FOOT * f); ctx.drawImage(d.pic, a, 0, 4, d.high, sx - WAIST + a, y - up, 4, up + Math.round((d.high - FOOT) * f));
         }
     }
     const bankTop = x => x < 0 ? grade(x) + G.race.c.low[0] * 0.72 : bankH(S.groundY(G.race.c, 'low', x), grade(x));
@@ -791,18 +803,19 @@
     // ── snow in the air ──────────────────────────────────────────────────────────────────────
     const puffs = [];
     const RP = S.rng(99);
-    function puff(x, y, z, n, o) {
-        for (let i = 0; i < n && puffs.length < 220; i++) {
-            const a = RP();
-            puffs.push({ x: x + (RP() - 0.5) * (o.w || 0.5), y: y + RP() * 0.15, z: z + (RP() - 0.5) * 0.5, vx: (o.vx || 0) + (RP() - 0.5) * (o.sp || 1.5),
-                vy: (o.vy || 1) * (0.4 + a), r: (o.r || 2) * (0.6 + a), kind: puffs.length % 3, col: o.col, t: 0, life: (o.life || 0.5) * (0.6 + RP() * 0.7), star: o.star });
+    function puff(x, y, z, n, o) { // a scoop of loose snow: a few big lumps, more small ones, and powder that hangs in the air
+        const w = o.w || 0.5, sp = o.sp || 1.5, m = o.star || n < 3 ? n : n * 1.4 | 0;
+        for (let i = 0; i < m && puffs.length < 220; i++) {
+            const a = RP() * 6.3, q = Math.sqrt(RP()), dx = Math.cos(a) * q, dy = Math.sin(a) * q, u = RP(), rank = m < 6 ? RP() : 1 - (i + 1) / m, size = o.star ? 0.6 + u : rank < 0.14 ? 1.1 + 0.4 * u : rank < 0.45 ? 0.6 + 0.4 * u : 0.2 + 0.3 * u;      // they start in a round heap and fly outward from its middle, so they never line up; the big ones lie on top
+            puffs.push({ x: x + dx * w * 0.5, y: y + (o.star ? RP() * 0.15 : (dy + 1) * w * 0.2), z: z + (RP() - 0.5) * 0.5, vx: (o.vx || 0) + (dx * 0.55 + (RP() - 0.5) * 0.5) * sp,
+                vy: (o.vy || 1) * (0.4 + RP()) * (size < 0.55 ? 1.15 : 1), r: (o.r || 2) * size, fine: size < 0.55, kind: RP() * 3 | 0, col: o.col, t: 0, life: (o.life || 0.5) * (0.6 + RP() * 0.7), star: o.star });
         }
     }
     function stepPuffs(dt) {
         for (let i = puffs.length - 1; i >= 0; i--) {
             const p = puffs[i]; p.t += dt;
             if (p.t > p.life) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
-            p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= p.star === 'wind' ? 0 : (p.star ? 2 : 5) * dt;
+            p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= p.star === 'wind' ? 0 : (p.star ? 2 : p.fine ? 3.6 : 5) * dt; if (p.fine && !p.star) p.vx -= p.vx * 1.8 * dt;
         }
     }
     function drawPuffs(L, over, z0, z1) { // the snow thrown up in one lane, so it never lands on a nearer face
@@ -817,32 +830,43 @@
                 rect(x - a, y, a * 2 + 1, 1, '#ffe100'); rect(x, y - a, 1, a * 2 + 1, '#ffe100'); rect(x, y, 1, 1, '#fff');
                 continue;
             }
-            const n = Math.min(6, Math.round(p.r * (0.62 + 0.38 * k))), wear = k > 0.62 ? 0 : k > 0.4 ? 1 : k > 0.2 ? 2 : 3, pic = p.col ? clumps(L, p.col) : (snow = snow || clumps(L, ''));
+            const n = Math.min(6, Math.round(p.r * Math.min(1, 0.3 + 1.2 * k))), wear = k > 0.55 ? 0 : k > 0.36 ? 1 : k > 0.17 ? 2 : 3, pic = p.col ? clumps(L, p.col) : (snow = snow || clumps(L, ''));
             clump(pic, n, p.kind, wear, x, y);
         }
     }
     const clump = (pic, n, kind, wear, x, y) => ctx.drawImage(pic, (kind + wear * 3) * CLUMP, n * CLUMP, CLUMP, CLUMP, x - 8, y - 8, CLUMP, CLUMP);
-    // The clumps themselves, drawn once: seven sizes, three of each, and four ages, from packed to a
-    // few loose grains. Each is a handful of little balls lit from the right, with no line round it.
-    const CLUMP = 17, clumpSheets = new Map();
+    // The clumps themselves, drawn once: seven sizes, three kinds of each, and four ages. A clump is a few
+    // round lumps stuck together, each lit like a ball from the upper right, so the shade is a crescent at
+    // its lower left. As it ages it loses its rim, then comes apart into small lumps, and those shrink.
+    const CLUMP = 17, clumpSheets = new Map(), LOBES = [ // across, down and how big, for a clump one pixel in radius: a ball, two side by side, and three together
+        [[0, 0.08, 0.94], [0.12, -0.46, 0.62]],
+        [[-0.52, 0.16, 0.62], [0.36, -0.06, 0.76]],
+        [[0.05, -0.42, 0.62], [-0.5, 0.2, 0.52], [0.46, 0.34, 0.56]],
+    ], GRAINS = ['1121', '0121', '1120'], AGES = [[1, 1], [0.92, 1], [0.52, 1.25], [0.3, 1.45]];      // how big the lumps still are, and how far they have drifted apart
     function clumps(L, col) {
         let c = clumpSheets.get(col);
         if (c && c.lit === L.i) return c;
-        const mix = (a, b, f) => pack(a.map((v, j) => Math.round(lerp(v, b[j], f)))), tone = col && hex(col), own = col ? [pack(tone), mix(tone, L.rgb.lo, 0.6), mix(tone, L.rgb.deep, 0.75)] : [L.px.hi, L.px.lo, L.px.deep];
+        const mix = (a, b, f) => pack(a.map((v, j) => Math.round(lerp(v, b[j], f)))), day = 1 - clamp(L.u, 0, 1), tone = col && hex(col), own = col ? [pack(tone), mix(tone, L.rgb.lo, 0.3), mix(tone, L.rgb.lo, 0.65), mix(tone, L.rgb.deep, 0.7)] : [L.px.hi, mix(L.rgb.mid, L.rgb.lo, 0.6 * day), mix(L.rgb.lo, L.rgb.deep, 0.5 * day), L.px.deep];
         if (!c) {
             c = document.createElement('canvas'); c.width = CLUMP * 12; c.height = CLUMP * 7; const o = c.map = new Uint8Array(c.width * c.height), R = S.rng(77);
             for (let n = 0; n < 7; n++) for (let kind = 0; kind < 3; kind++) {
-                const balls = [[0, 0, n * 0.78 + 0.35]], fine = Array.from({ length: CLUMP * CLUMP }, () => R()), turn = R() * 6.3;
-                if (n > 1) for (let q = 0; q < 3; q++) { const a = turn + q * 2.1 + R() * 0.7; balls.push([Math.cos(a) * n * 0.55, Math.sin(a) * n * 0.45, n * (0.38 + R() * 0.2)]); }
-                for (let wear = 0; wear < 4; wear++) for (let y = 0; y < CLUMP; y++) for (let x = 0; x < CLUMP; x++) {
-                    const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy), f = fine[y * CLUMP + x]; let top = 0, lit = 0;
-                    for (const [bx, by, br] of balls) { const u = dx - bx, v = dy - by, q = br * br - u * u - v * v; if (q > 0 && Math.sqrt(q) + br * 0.4 > top) { top = Math.sqrt(q) + br * 0.4; lit = (u * 0.55 - v * 0.8) / br; } }
-                    let v = 0;
-                    if (n < 2) { const plus = Math.abs(dx) + Math.abs(dy); v = plus === 0 ? 1 : n && !wear && plus === 1 && (kind < 2 || dx > 0 || dy > 0) ? (dx > 0 || dy < 0 ? 1 : 2) : 0; }
-                    else if (top && wear < 3 && f > wear * 0.2 * (0.5 + d / n)) v = lit > -0.12 ? 1 : lit > -0.62 ? 2 : 3;
-                    if (n > 1 && wear > 1 && !v && d < n * 1.5 + 1 && f > (wear === 2 ? 0.95 : 0.88)) v = f > 0.965 ? 2 : 1;
-                    if (v) o[(n * CLUMP + y) * c.width + (kind + wear * 3) * CLUMP + x] = OWN + v - 1;
-                }
+                const lobes = LOBES[kind].map(([a, b, r]) => [a + (R() - 0.5) * 0.16, b + (R() - 0.5) * 0.16, r]), nick = Array.from({ length: 24 }, () => R()), lit = new Float32Array(CLUMP * CLUMP);
+                AGES.forEach(([big, apart], wear) => {
+                    for (let y = 0; y < CLUMP; y++) for (let x = 0; x < CLUMP; x++) { // lit: how much each spot faces the light, -9 where there is no snow
+                        const dx = x - 8, dy = y - 8, eat = wear === 1 ? nick[(Math.atan2(dy, dx) + 3.15) * 3.8 | 0] * 0.3 : 0; let top = -1, v = -9;      // eat: the rim goes in bites, not in specks
+                        for (const [a, b, r] of lobes) {
+                            const br = Math.max(0.75, (n * 0.98 + 0.3) * r * big - eat * n * 0.7), u = dx - a * n * apart, w = dy - b * n * apart, h = Math.sqrt(br * br - u * u - w * w);
+                            if (h + br * 0.3 > top) { top = h + br * 0.3; v = (u * 0.5 - w * 0.62 + h * 0.6) / br; }
+                        }
+                        lit[y * CLUMP + x] = v;
+                    }
+                    for (let y = 0; y < CLUMP; y++) for (let x = 0; x < CLUMP; x++) {
+                        const q = y * CLUMP + x, at = (y - 8) * 2 + x - 8, deep = y > 14 || x < 2 || lit[q + CLUMP * 2 - 2] < -1; let v = 0;      // deep: this is the outer rim, away from the light. Where one lump meets another it stays pale
+                        if (n < 2) v = x < 8 || x > 9 || y < 8 || y > 9 ? 0 : n && !wear ? +GRAINS[kind][at] : at ? 0 : wear < 2 ? 1 : 2;
+                        else if (lit[q] > -1) v = lit[q] > 0.36 ? 1 : lit[q] > 0.16 || !deep || n < 3 ? 2 : lit[q] > (n > 4 ? -0.42 : -0.3) ? 3 : 4;
+                        if (v) o[(n * CLUMP + y) * c.width + (kind + wear * 3) * CLUMP + x] = OWN + v - 1;
+                    }
+                });
             }
             clumpSheets.set(col, c);
         }
@@ -857,7 +881,7 @@
     ], DUST = [[-9, -11], [3, -11], [8, -8], [-13, -2], [-10, 1], [-5, 4], [-7, 8], [2, 6], [9, 1], [4, 9], [-15, 7], [-1, -17], [-4, -10], [10, 6], [1, 3]];
     const facefuls = new Map(), HALF = 24;
     function faceful(L, i, left, turn) { // left: 2 all of it, 1 some, 0 only the dusting. turn: how far his head is tipped, in degrees
-        const key = turn * 10 + (i & 1) * 3 + left; let c = facefuls.get(key);
+        const key = turn * 10 + i * 3 + left; let c = facefuls.get(key);
         if (!c) {
             c = document.createElement('canvas'); c.width = c.height = HALF * 2; facefuls.set(key, c);
             const o = c.map = new Uint8Array(HALF * HALF * 4), cs = Math.cos(turn * Math.PI / 180), sn = Math.sin(turn * Math.PI / 180), at = (x, y) => [Math.round(x * cs + y * sn), Math.round(y * cs - x * sn)];
@@ -1118,6 +1142,7 @@
         r.side = (r.side || 0) + clamp(want - (r.side || 0), -0.05, 0.05);
         const h = !r.air && r.sunk && !(r.wind > 0) && c.heaps.find(o => r.sunk >> o.i & 1 && r.x >= o.a && r.x < o.b + 1.7);
         r.sag = lerp(r.sag || 0, h ? SINK * Math.min(1, (h.b + 1.7 - r.x) / 1.2) : 0, 0.3);      // he sinks into a heap, and is not out of it until his boots are
+        if (r.sag > 0.7 && !r.air) { const m = r.mound = r.mound || { t: 1 }; m.n = m.t ? 1 : m.n + 1; m.t = 0; m.x = r.x; m.f = r.sag / SINK * smooth(Math.min(1, m.n / 9)); } else if (r.mound && ++r.mound.t > 12) r.mound = null;      // the snow he pushes up: how high it has grown, and how long ago he left it
     }
     // ── after the line ───────────────────────────────────────────────────────────────────────
     // Nobody stops. They slide on together, in the order they finished, over a loop of flat snow
@@ -1254,7 +1279,7 @@
             drawPuffs(L, i, -99, 99);      // what would cross his face flies behind his head
             if (!under(r, i)) rider(r, i, spots[i]);
             else if (room(r) < 2.3) { ctx.globalAlpha = 2.3 - room(r); rider(r, i, spots[i]); ctx.globalAlpha = 1; }      // where the bridge comes down he fades through it, not pops
-            if (down) pushed(r, spots[i], L);
+            if (r.mound) pushed(r, spots[i], L);
             drawPuffs(L, -1, k ? spots[ORDER[k - 1]].z + 0.45 : -99, k < 2 ? spots[i].z + 0.45 : 99);
             bars.forEach(b => barSlice(b, cuts[k], cuts[k + 1], L, r.air ? 0 : clamp((1.7 - Math.abs(r.x - b.x)) / 0.4, 0, 1)));
         });
@@ -1298,11 +1323,13 @@
     // it, and the yellow arrow over his hat.
     function ring(r, s, under) {
         const c = G.race.c, on = r.air ? (S.onDeck(c, r.x) && !under ? 'high' : 'low') : r.route;
-        const y = riderY(S.groundY(c, on, s.px), s.z) + 1, w = 41, h = 8;
+        const y = riderY(S.groundY(c, on, s.px), s.z) + 1, w = 41, h = 8, by = c.heaps.reduce((v, o) => Math.min(v, Math.max(o.a - 1.9 - s.px, s.px - o.b - 0.3)), 1); if (by <= 0) return;
+        const pale = v => by < 1 ? css(hex(v).map(q => Math.round(lerp(255, q, by)))) : v, gold = pale('#ffe100'), dark = pale('#c98a00'); ctx.globalAlpha = by;      // gone before a heap's shadow falls on it and turns it green, and back once he is past. It pales as it goes, or it would turn grey
         for (let q = -h; q <= h; q++) {
-            const out = Math.round(w * Math.sqrt(1 - q * q / (h + 0.5) / (h + 0.5))), k = h - 2, inn = Math.abs(q) > k ? 0 : Math.round((w - 5) * Math.sqrt(1 - q * q / (k + 0.5) / (k + 0.5))), col = q > h - 1 ? '#c98a00' : '#ffe100';
+            const out = Math.round(w * Math.sqrt(1 - q * q / (h + 0.5) / (h + 0.5))), k = h - 2, inn = Math.abs(q) > k ? 0 : Math.round((w - 5) * Math.sqrt(1 - q * q / (k + 0.5) / (k + 0.5))), col = q > h - 1 ? dark : gold;
             rect(s.x - out, y + q, out - inn, 1, col); rect(s.x + inn, y + q, out - inn, 1, col);
         }
+        ctx.globalAlpha = 1;
     }
     let arrowPic = null;
     function arrow(spots) {

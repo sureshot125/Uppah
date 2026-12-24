@@ -14,6 +14,7 @@
 (function (root) {
     'use strict';
     const isNode = typeof module === 'object' && module.exports;
+    if (isNode) require('./rivals.js');                     // the six levels are raced as they are played, with the director
     const S = isNode ? require('./rules.js') : root.SnowRules;
     const { TUNE, HILLS, TRIALS, LEVELS, CAST, BODY, DT, makeCourse, makeRider, stepRider, makeBot, Race, slopeAt, groundY, clamp } = S;
     const T0 = (o, hill) => S.tuned(hill || {}, o);

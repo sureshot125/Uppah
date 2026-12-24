@@ -144,7 +144,7 @@
     // What the body should be doing right now.
     function mood(r) {
         const v = r.air ? r.vx : r.v, wings = G.race.c.play === 'wings';
-        r.fast = wings ? r.held && !r.air : v > (r.fast ? 8.8 : 9.8);                  // chin down when he is really moving; in game B, whenever the finger is down
+        r.fast = wings ? r.held && !r.air : v > (r.fast ? 12 : 13);                   // chin down only at real top speed, or you hardly see him grin; in game B, whenever the finger is down
         if (r.pack > 0) return { pose: 'stuck', speed: 0, wag: 0, fall: 0, tilt: 0 };
         const w = { pose: r.fast ? 'heavy' : 'light', hat: r.hat === 'magic' ? 'tophat' : '', speed: v, wag: 0, fall: r.air ? clamp(-r.vy * 4, 16, 30) : 0, ouch: r.puffT > 0.2 };       // scarf and hair trail behind, never under him like a third leg
         if (r.air) { // arms up for the uppah, wide while you hang on, swept back once you let go
@@ -1002,6 +1002,7 @@
     function begin(mode, again, rematch) {
         const was = G.setup, keep = again && was, seed = keep ? was.seed : (Math.random() * 1e9) >>> 0;
         const same = was && was.me === me();
+        if (!same) G.coming = null;                         // whoever was next was next for somebody else: nobody races himself
         G.setup = keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws() } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa' };
         if (mode === 'race') G.coming = null;
         G.mode = mode; G.replaying = null; G.paused = false;

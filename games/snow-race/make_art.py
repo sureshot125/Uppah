@@ -1,4 +1,4 @@
-"""Cuts the belly riders and the cabin out of the owner's mockups for The Great Snow Race.
+"""Cuts the belly riders and the cabin out of the owner's mockups for the snow race.
 
     python games/snow-race/make_art.py            (standard library only)
 

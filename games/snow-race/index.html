@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>The Great Snow Race</title>
-    <meta name="claude:search" content="A one-touch pixel-art sledding race. Three belly-sliders race down a snowy hill: tap anywhere and up you go, hold to stay in the air, and land on the next downhill. Hop the striped bars, leap onto the bridge or slide along the icy brook, and watch the sun set on the way down. A small arcade racing game in the spirit of Tiny Wings and Excitebike.">
+    <title>Ansel &amp; Frosty's Bellywhopping</title>
+    <meta name="claude:search" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race. Three belly-sliders race down a snowy hill: tap anywhere and up you go, hold to stay in the air, and land on the next downhill. Hop the striped bars, leap onto the bridge or slide along the icy brook, and watch the sun set on the way down. A small arcade racing game in the spirit of Tiny Wings and Excitebike.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
@@ -29,7 +29,8 @@
             padding: calc(14px + var(--sat)) calc(16px + var(--sar)) calc(14px + var(--sab)) calc(16px + var(--sal)); }
         h1, #place { margin: 0; font-weight: 400; color: var(--gold); letter-spacing: 1px;
             text-shadow: -3px 0 var(--ink), 3px 0 var(--ink), 0 -3px var(--ink), 0 3px var(--ink), -3px -3px var(--ink), 3px -3px var(--ink), -3px 3px var(--ink), 3px 3px var(--ink), 0 7px var(--ink); }
-        h1 { font-size: clamp(20px, calc((100vw - 250px) / 20), 44px); line-height: 1.25; }
+        h1 { font-size: clamp(18px, min(calc((100vw - 250px) / 14), 8.6vh), 58px); line-height: 1.2; }
+        h1 span { display: block; font-size: 0.6em; line-height: 1.5; color: #fff; }
         .how { white-space: pre-line; margin: 12px 0 0; padding: 3px 8px; background: rgba(20, 26, 68, 0.62); font-size: clamp(10px, 1.7vw, 15px); color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink); }
         #who { --n: 7; margin-top: auto; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 116px)); gap: 7px; justify-content: center; width: 100%; pointer-events: auto; }
         .card { padding: 6px 2px 7px; border-width: 3px; display: grid; justify-items: center; align-content: start; gap: 5px; background: #cfe4ff; }
@@ -94,7 +95,7 @@
     <div id="stage"><canvas id="view" aria-label="A snowy hill with three belly-sliding racers"></canvas></div>
 
     <div id="title">
-        <h1>THE GREAT SNOW RACE</h1>
+        <h1><span>ANSEL &amp; FROSTY'S</span> BELLYWHOPPING</h1>
         <p class="how" id="how">TAP TO UPPAH! HOLD TO FLY.</p>
         <p class="turn">TURN YOUR PHONE SIDEWAYS</p>
         <div id="who"></div>

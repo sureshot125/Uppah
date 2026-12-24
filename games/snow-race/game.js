@@ -1,4 +1,4 @@
-// The Great Snow Race: drawing, sound and input. The race itself lives in rules.js; nothing in
+// Ansel & Frosty's Bellywhopping: drawing, sound and input. The race itself lives in rules.js; nothing in
 // here can change a result. The family are sprites (art/riders), the snowman and cabin are cut from the owner's mockups (make_art.py);
 // everything else is painted per pixel at run time so the light can change through a race.
 (function () {
@@ -19,7 +19,7 @@
     const asked = /[?&]game=(six|now|a|b)\b/.exec(location.search); if (asked) opt.game = asked[1];
     if (opt.game !== 'now' && !S.TRIALS[opt.game]) opt.game = 'six';
     const six = () => opt.game === 'six', trial = () => opt.game === 'a' || opt.game === 'b', hills = () => six() ? S.LEVELS : trial() ? [S.TRIALS[opt.game]] : HILLS, other = () => opt.game === 'a' ? 'b' : 'a';
-    const NAMES_OF = { papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', snowman: 'THE SNOWMAN', ansel: 'ANSEL' };
+    const NAMES_OF = { papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', snowman: 'FROSTY', ansel: 'ANSEL' };
     const HOW = { six: 'WHO ARE YOU?', now: 'TAP TO UPPAH! HOLD TO FLY.', a: 'UPPAH OVER THE SNOW HEAPS!\nHOLD ON FOR THE LONG ONES.', b: 'HOLD ON DOWN THE HILL.\nLET GO ON THE WAY UP: UPPAH!' };
 
     // ── canvas: a low-resolution picture scaled by whole device pixels ───────────────────────

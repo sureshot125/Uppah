@@ -1,4 +1,4 @@
-# The Great Snow Race (prototype)
+# Ansel & Frosty's Bellywhopping (prototype)
 
 A one-finger belly-slide race for a phone held sideways. Built from [the design draft](../../docs/game-design/snow-race.md). What was learned is in [the review](../../docs/game-design/snow-race-review.md).
 

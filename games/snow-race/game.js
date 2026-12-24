@@ -385,6 +385,7 @@
         const d = G.lay.dip; G.rocks = G.rocks.filter(q => {
             const t = (G.race.tick - q.at) * DT, v = t > 0.7 ? 0 : 0.16 * Math.sin(t * 9) * Math.exp(-t * 3.5);
             for (let k = cell(q.a); k <= cell(q.b); k++) d[k] = v;
+            spoil(q.a - 0.5, q.b + 0.5, -4.5, 4.5);
             return t <= 0.7;
         });
     }
@@ -404,73 +405,107 @@
         const d = arr[Math.min(n - 1, i + 5)] - arr[Math.max(0, i - 5)];
         return clamp(34 - ((d === d ? d : 0) + slope * 0.6) * 235, -80, 200);        // however steep, the snow's texture still shows
     });
-    function paintHill(L) { // about 150,000 samples a frame, so height first, and colour only for what shows
-        const c = G.race.c, P = L.px, lay = G.lay, low = c.low, S1 = cam.S, n = c.n, ice = c.ice, sunAt = lay.sun, halfs = lay.half, mids = lay.mid, lanes = lay.lane, iceHi = P.iceHi, iceMid = P.iceMid, iceLo = P.iceLo;
-        const kx = 1 / S1, dz = 1 / (S1 * cam.s), hc = S1 * cam.c, zs = S1 * cam.s, slope = G.race.T.slope, len = c.length;
-        const top = cam.ay + cam.y * hc + 0.5, trail = G.trail;
-        const hi = P.hi, mid = P.mid, lo = P.lo, deep = P.deep, wall = P.wall, bankHi = P.bankHi, bankLo = P.bankLo;
-        ter.fill(0);
-        const zNear = (H - cam.ay) / zs + 5, zFar = -8, steps = Math.ceil((zNear - zFar) / dz);
-        const orange = pack([255, 122, 28].map((v, j) => Math.round(lerp(v, L.rgb.deep[j], L.u * 0.3)))), skin = lay.skin, plain = lay.plain, wet = lay.wet, slab = lay.slab, size = lay.size, dip = lay.dip, base = c.base, water = P.water, waterLo = P.waterLo, flow = calm ? 0 : G.t * 16 | 0, bend = new Int8Array(steps); for (let i = 0; i < steps; i++) bend[i] = wander(zNear - i * dz);
-        for (let sx = 0; sx < W; sx++) {
-            let ymin = H, below = -1, last = H;             // below: how far under the picture the last hidden step was; last: ymin before rounding
-            const wx0 = cam.x + (sx - cam.ax) * kx;
-            for (let i = 0; i < steps && ymin > 0; i++) {
-                const z = zNear - i * dz, wx = wx0 + z * SKEW;
-                let f = wx / STEP; if (f < 0) f = 0; else if (f > n - 2) f = n - 2;
-                const xi = f | 0, g = low[xi] + (low[xi + 1] - low[xi]) * (f - xi), half = halfs[xi], off = z - mids[xi];
-                const easy = plain[xi] === 1, at = easy ? 0 : xi + bend[i]; let sk = easy ? 0 : skin[at], h, rim = 0;
-                if (sk === 5) { // on a floe, or in the water beside it? A slab has round corners and a nibbled edge, and no two are alike
-                    const lane = lanes[xi], q = off / lane, ln = q > 0.5 ? 1 : q < -0.5 ? -1 : 0, u = (wx - slab[at]) / (size[at] + 0.1), v = (off - ln * lane) / (lane * 0.47), e = u * u * u * u + v * v * v * v + (speck[(at * 5 + ln * 40 & 511) + ((i >> 2 & 63) << 9)] - 128) * 0.0011;
-                    if (e < 1 && off < lane * 1.5 && off > -lane * 1.5) rim = e; else sk = 1;
-                }
-                if (sk === 1) h = wet[at];                  // water lies level, right across the hill
-                else if (sk === 5) h = wet[at] + 0.16 - dip[at];
-                else if (off < half && off > -half) h = g;
-                else {
-                    const line = wx < 0 ? -slope * wx : base[xi];
-                    if (off < 0) { const d = -half - off; h = (wx < 0 ? line + low[0] * 0.72 : line + (g - line) * 0.72) + 0.12 + (d < 1.2 ? d : 1.2) * 0.22 + d * 0.05; }
-                    else { const d = off - half; h = (wx < 0 ? line + low[0] : g) - (d < 0.8 ? d : 0.8) * 0.16 - d * 0.05; }     // cut away to follow the track
-                }
-                const yf = top - h * hc + z * zs;
-                let y = yf | 0;
-                if (y < 0) y = 0;
-                if (y >= ymin) { if (ymin === H) below = y; continue; }     // hidden behind something nearer, or under the picture
-                const tx = (wx * PX + 4096) | 0, tz = (z * PX * 0.42 + 4096) | 0, row = (tz & 63) << 9, st = streak[row + (tx & 511)], sun = st * 0.62 + sunAt[xi];
-                let col;
-                if (sk === 1) { // dark under the near bank, wavelets that run, and a pale edge where it laps the far one
-                    const v = streak[row + (tx + flow & 511)];
-                    const on = skin[at + 2], up = skin[at - 3];
-                    col = on !== 1 && on !== 5 ? iceHi : up !== 1 && up !== 5 ? waterLo : v > 214 ? iceHi : v > 172 ? iceMid : v > 84 ? water : waterLo;
-                } else if (sk === 5) col = rim > 0.86 ? iceHi : rim > 0.72 ? hi : st > 176 ? lo : st > 60 ? hi : mid;
-                else if (off < half && off > -half) {
-                    const lane = lanes[xi], ln = off > lane * 0.5 ? off > lane * 1.5 ? 2 : 1 : off < lane * -0.5 ? off < lane * -1.5 ? -2 : -1 : 0, da = off - ln * lane, dl = da < 0 ? -da : da;
-                    if (!easy && ice[xi]) {                 // smooth, long bright streaks
-                        const v = st + (sunAt[xi] - 34) * 0.7;
-                        col = v > 190 ? iceHi : v > 92 ? iceMid : iceLo;
-                        if (off > half - 0.14 || off < -half + 0.14) col = hi;
-                    } else {
-                        col = sun > 128 ? hi : sun > 74 ? mid : sun > 14 ? lo : deep;
-                        if (dl > 0.24 && dl < 0.34) col = sun > 74 ? lo : deep;         // the faint edges of each lane's track
-                    }
-                    if (easy); else if (sk === 2 && dl < 0.86) { // polished ice, one ribbon to each lane, with a snowy rim
-                        const v = streak[row + (tx - (z * 60 | 0) & 511)];
-                        col = dl > 0.78 ? hi : v > 200 ? iceHi : v > 96 ? iceMid : iceLo;
-                    } else if (skin[xi] === 3) { // a ramp is packed smooth, with bars painted across it that close up toward the lip: there!
-                        const d = slab[xi] - wx; col = d < 0.42 || d > 0.8 && d < 1.12 || d > 1.5 && d < 1.72 || d > 2.1 && d < 2.24 ? orange : sun > 40 ? hi : mid;
-                    } else if (skin[xi] === 4) col = deep;           // and behind the lip it drops away
-                    if (!easy && (skin[at + 1] === 1 || skin[at - 1] === 1)) col = hi;           // the brook has cut a clean edge
-                    if (dl < 0.3 && sk !== 2 && wx > 0 && ln >= -1 && ln <= 1 && trail[ln + 1][xi] & 1) col = ice[xi] ? (dl > 0.16 ? iceHi : col) : dl > 0.17 ? wall : sun > 74 ? lo : deep;
-                    if (easy); else if (wx > len && wx < len + 1.3) col = (Math.floor((wx - len) / 0.325) + Math.floor(z / 0.42 + 40)) & 1 ? 0xff2a1d1b : hi;
-                    else if (wx > -0.12 && wx < 0.12) col = 0xff3a3ad8; // the red start line
-                } else if (off < 0) col = (sunAt[xi] > 60 ? st * 0.62 + 60 : sun) > 92 ? bankHi : sun > 6 ? bankLo : deep;     // capped, so a steep bank keeps its texture
-                else col = off - half < 0.12 ? wall : sun > 100 ? bankHi : sun > -14 ? bankLo : deep;
-                let p = y * W + sx;
-                ter[p] = col;
-                if (last - yf > 3.5 && ymin < H || ymin === H && below - y > 3) { const hang = y + 3 + (speck[tx & 511] >> 5) + (speck[(tx >> 2) + 77 & 511] >> 4); for (let q = y + 1; q < ymin; q++) ter[p += W] = q < y + 2 ? col : q < hang ? deep : q === hang ? lo : wall; }     // a step up seen from the front, with a fringe of ice under its edge
-                else for (let q = y + 1; q < ymin; q++) ter[p += W] = col;
-                ymin = y; last = yf;
+    // The camera moves in whole pixels, so a column of snow, once painted, stays right for as long as it is in
+    // the picture. Only what comes in at the edge is painted, and what somebody slides over or a floe moves:
+    // a few dozen columns a frame instead of all 800. snow.px holds them as colour numbers, not colours, so
+    // nightfall and running water only change the paint-box (dye). It is a ring both ways: column w of the
+    // hill lies at w & cm, and row r (counted from the foot of the hill's own zero, not the picture's) at r & rm.
+    const snow = { px: null, who: null, lo: null, hi: null, w: 0, h: 0, cb: 0, cm: 0, rm: 0, lay: null, trail: null, L: null, flow: -1, bend: null };
+    const NOBODY = -0x80000000, ROOM = 96, BACK = 512, DYES = 16, dye = new Uint32Array(DYES + TX * TZ);
+    const cHi = 1, cMid = 2, cLo = 3, cDeep = 4, cWall = 5, cBankHi = 6, cBankLo = 7, cIceHi = 8, cIceMid = 9, cIceLo = 10, cWaterLo = 11, cOrange = 12, cBlack = 13, cRed = 14;
+    const spoil = (x0, x1, z0, z1) => { // whatever shows between x0 and x1, z0 and z1 has changed
+        if (snow.who) for (let w = Math.floor((x0 - z1 * SKEW) * PX) - 1, end = Math.ceil((x1 - z0 * SKEW) * PX) + 1; w <= end; w++) if (snow.who[w & snow.cm] === w) snow.who[w & snow.cm] = NOBODY;
+    };
+    function column(w, lo, hi) { // near to far, height first, and colour only for what shows
+        const c = G.race.c, lay = snow.lay, low = c.low, S1 = cam.S, n = c.n, ice = c.ice, sunAt = lay.sun, halfs = lay.half, mids = lay.mid, lanes = lay.lane, base = c.base, trail = snow.trail;
+        const dz = 1 / (S1 * cam.s), hc = S1 * cam.c, zs = S1 * cam.s, slope = G.race.T.slope, len = c.length, zNear = snow.near, bend = snow.bend, last0 = bend.length - BACK;
+        const skin = lay.skin, plain = lay.plain, wet = lay.wet, slab = lay.slab, size = lay.size, dip = lay.dip, px = snow.px, cb = snow.cb, rm = snow.rm, cx = w & snow.cm, wx0 = w / S1;
+        snow.who[cx] = w; snow.lo[cx] = lo; snow.hi[cx] = hi;
+        // start where the snow is sure to be below the last row wanted
+        const high = x => x < 0 ? low[0] - slope * x : low[Math.min(n - 1, x / STEP | 0)];
+        let up = high(wx0); for (let x = wx0, end = wx0 + ((hi + up * hc) / zs + 12) * SKEW; x < end; x += 0.4) up = Math.max(up, high(x));
+        let ymin = hi, below = -1e9, last = hi;             // below: how far under the last row the last hidden step was; last: ymin before rounding
+        for (let i = Math.max(-BACK, Math.floor((zNear - (hi + up * hc) / zs) / dz) - 3); i < last0 && ymin > lo; i++) {
+            const z = zNear - i * dz, wx = wx0 + z * SKEW;
+            let f = wx / STEP; if (f < 0) f = 0; else if (f > n - 2) f = n - 2;
+            const xi = f | 0, g = low[xi] + (low[xi + 1] - low[xi]) * (f - xi), half = halfs[xi], off = z - mids[xi];
+            const easy = plain[xi] === 1, at = easy ? 0 : xi + bend[i + BACK]; let sk = easy ? 0 : skin[at], h, rim = 0;
+            if (sk === 5) { // on a floe, or in the water beside it? A slab has round corners and a nibbled edge, and no two are alike
+                const lane = lanes[xi], q = off / lane, ln = q > 0.5 ? 1 : q < -0.5 ? -1 : 0, u = (wx - slab[at]) / (size[at] + 0.1), v = (off - ln * lane) / (lane * 0.47), e = u * u * u * u + v * v * v * v + (speck[(at * 5 + ln * 40 & 511) + ((i >> 2 & 63) << 9)] - 128) * 0.0011;
+                if (e < 1 && off < lane * 1.5 && off > -lane * 1.5) rim = e; else sk = 1;
             }
+            if (sk === 1) h = wet[at];                  // water lies level, right across the hill
+            else if (sk === 5) h = wet[at] + 0.16 - dip[at];
+            else if (off < half && off > -half) h = g;
+            else {
+                const line = wx < 0 ? -slope * wx : base[xi];
+                if (off < 0) { const d = -half - off; h = (wx < 0 ? line + low[0] * 0.72 : line + (g - line) * 0.72) + 0.12 + (d < 1.2 ? d : 1.2) * 0.22 + d * 0.05; }
+                else { const d = off - half; h = (wx < 0 ? line + low[0] : g) - (d < 0.8 ? d : 0.8) * 0.16 - d * 0.05; }     // cut away to follow the track
+            }
+            const yf = 0.5 - h * hc + z * zs;
+            let y = Math.floor(yf);
+            if (y < lo) y = lo;
+            if (y >= ymin) { if (ymin === hi) below = y; continue; }     // hidden behind something nearer, or too low to matter
+            const tx = (wx * PX + 4096) | 0, tz = (z * PX * 0.42 + 4096) | 0, row = (tz & 63) << 9, st = streak[row + (tx & 511)], sun = st * 0.62 + sunAt[xi];
+            let col;
+            if (sk === 1) { // dark under the near bank, wavelets that run, and a pale edge where it laps the far one
+                const on = skin[at + 2], over = skin[at - 3];
+                col = on !== 1 && on !== 5 ? cIceHi : over !== 1 && over !== 5 ? cWaterLo : DYES + row + (tx & 511);
+            } else if (sk === 5) col = rim > 0.86 ? cIceHi : rim > 0.72 ? cHi : st > 176 ? cLo : st > 60 ? cHi : cMid;
+            else if (off < half && off > -half) {
+                const lane = lanes[xi], ln = off > lane * 0.5 ? off > lane * 1.5 ? 2 : 1 : off < lane * -0.5 ? off < lane * -1.5 ? -2 : -1 : 0, da = off - ln * lane, dl = da < 0 ? -da : da;
+                if (!easy && ice[xi]) {                 // smooth, long bright streaks
+                    const v = st + (sunAt[xi] - 34) * 0.7;
+                    col = v > 190 ? cIceHi : v > 92 ? cIceMid : cIceLo;
+                    if (off > half - 0.14 || off < -half + 0.14) col = cHi;
+                } else {
+                    col = sun > 128 ? cHi : sun > 74 ? cMid : sun > 14 ? cLo : cDeep;
+                    if (dl > 0.24 && dl < 0.34) col = sun > 74 ? cLo : cDeep;         // the faint edges of each lane's track
+                }
+                if (easy); else if (sk === 2 && dl < 0.86) { // polished ice, one ribbon to each lane, with a snowy rim
+                    const v = streak[row + (tx - (z * 60 | 0) & 511)];
+                    col = dl > 0.78 ? cHi : v > 200 ? cIceHi : v > 96 ? cIceMid : cIceLo;
+                } else if (skin[xi] === 3) { // a ramp is packed smooth, with bars painted across it that close up toward the lip: there!
+                    const d = slab[xi] - wx; col = d < 0.42 || d > 0.8 && d < 1.12 || d > 1.5 && d < 1.72 || d > 2.1 && d < 2.24 ? cOrange : sun > 40 ? cHi : cMid;
+                } else if (skin[xi] === 4) col = cDeep;           // and behind the lip it drops away
+                if (!easy && (skin[at + 1] === 1 || skin[at - 1] === 1)) col = cHi;           // the brook has cut a clean edge
+                if (dl < 0.3 && sk !== 2 && wx > 0 && ln >= -1 && ln <= 1 && trail[ln + 1][xi] & 1) col = ice[xi] ? (dl > 0.16 ? cIceHi : col) : dl > 0.17 ? cWall : sun > 74 ? cLo : cDeep;
+                if (easy); else if (wx > len && wx < len + 1.3) col = (Math.floor((wx - len) / 0.325) + Math.floor(z / 0.42 + 40)) & 1 ? cBlack : cHi;
+                else if (wx > -0.12 && wx < 0.12) col = cRed; // the red start line
+            } else if (off < 0) col = (sunAt[xi] > 60 ? st * 0.62 + 60 : sun) > 92 ? cBankHi : sun > 6 ? cBankLo : cDeep;     // capped, so a steep bank keeps its texture
+            else col = off - half < 0.12 ? cWall : sun > 100 ? cBankHi : sun > -14 ? cBankLo : cDeep;
+            px[((y & rm) << cb) + cx] = col;
+            if (last - yf > 3.5 && ymin < hi || ymin === hi && below - y > 3) { const hang = y + 3 + (speck[tx & 511] >> 5) + (speck[(tx >> 2) + 77 & 511] >> 4); for (let q = y + 1; q < ymin; q++) px[((q & rm) << cb) + cx] = q < y + 2 ? col : q < hang ? cDeep : q === hang ? cLo : cWall; }     // a step up seen from the front, with a fringe of ice under its edge
+            else for (let q = y + 1; q < ymin; q++) px[((q & rm) << cb) + cx] = col;
+            ymin = y; last = yf;
+        }
+        for (let q = lo; q < ymin; q++) px[((q & rm) << cb) + cx] = 0;      // sky
+    }
+    function paintHill(L) {
+        const S1 = cam.S, hc = S1 * cam.c, zs = S1 * cam.s, c = G.race.c;
+        if (snow.w !== W || snow.h !== H) {
+            const two = v => { let k = 0; while (1 << k < v) k++; return k; }, rows = 1 << two(H + ROOM * 2 + 128); snow.w = W; snow.h = H; snow.cb = two(W + 8); snow.cm = (1 << snow.cb) - 1; snow.rm = rows - 1; snow.lay = null;
+            snow.px = new Uint16Array(rows << snow.cb); snow.who = new Int32Array(snow.cm + 1); snow.lo = new Int32Array(snow.cm + 1); snow.hi = new Int32Array(snow.cm + 1);
+            snow.near = (H - Math.round(H * (W > H ? 0.69 : 0.6))) / zs + 5; snow.bend = new Int8Array(BACK + Math.ceil((snow.near + 8) * zs)); for (let i = 0; i < snow.bend.length; i++) snow.bend[i] = wander(snow.near - (i - BACK) / zs);
+        }
+        if (snow.lay !== G.lay || snow.trail !== G.trail) { snow.lay = G.lay; snow.trail = G.trail; snow.who.fill(NOBODY); }      // another hill, or the same one untouched
+        const w0 = Math.round(cam.x * S1) - cam.ax, foot = cam.ay + Math.round(cam.y * hc), lo = -foot, hi = H - foot, here = grade(cam.x), who = snow.who, los = snow.lo, his = snow.hi, cm = snow.cm;
+        for (let w = w0, end = w0 + W; w < end; w++) {
+            const cx = w & cm; if (who[cx] === w && los[cx] <= lo && his[cx] >= hi) continue;
+            const fall = Math.max(0, here - grade((w + cam.ax) / S1)) * hc | 0;       // by the time it leaves on the left the picture has come down this much
+            column(w, lo - ROOM, Math.min(hi + ROOM + fall, lo - ROOM + snow.rm + 1));
+        }
+        const flow = calm ? 0 : G.t * 16 | 0;
+        if (snow.L !== L || snow.flow !== flow) {
+            const P = L.px, orange = pack([255, 122, 28].map((v, j) => Math.round(lerp(v, L.rgb.deep[j], L.u * 0.3)))); snow.L = L; snow.flow = flow;
+            [0, P.hi, P.mid, P.lo, P.deep, P.wall, P.bankHi, P.bankLo, P.iceHi, P.iceMid, P.iceLo, P.waterLo, orange, 0xff2a1d1b, 0xff3a3ad8].forEach((v, i) => { dye[i] = v; });
+            if (c.creeks.length) for (let q = 0; q < TX * TZ; q++) { const v = streak[(q & ~511) + (q + flow & 511)]; dye[DYES + q] = v > 214 ? P.iceHi : v > 172 ? P.iceMid : v > 84 ? P.water : P.waterLo; }
+        }
+        const px = snow.px, from = w0 & cm, cut = Math.min(W, cm + 1 - from);
+        for (let y = 0, p = 0; y < H; y++) {
+            const r = (y - foot & snow.rm) << snow.cb; let q = r + from, x = 0;
+            for (; x < cut; x++) ter[p++] = dye[px[q++]];
+            for (q = r; x < W; x++) ter[p++] = dye[px[q++]];
         }
         terX.putImageData(terI, 0, 0);
     }
@@ -1017,7 +1052,7 @@
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
         G.acc = 0; G.finishT = 0; G.flash = 0; G.slowed = false; puffs.length = 0;     // no countdown: the tap that starts the race is the first uppah
         G.along = PLACES && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.hops = 0; G.hopT = 99; G.lately = {};
-        G.spots = plant(c); G.jump = true;
+        G.spots = plant(c); G.jump = true; aim(G.race.player.x, G.race.player.y);      // the very first tick can be a hop already, and whoever answers it must know what is in the picture
         const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
         if (six() && mode === 'race' && !calm) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
         ui();
@@ -1074,8 +1109,8 @@
         if (G.mode === 'race' && race.tick % 4 === 0) G.hint = S.wants(race.player.air ? race.player : Object.assign({}, race.player, { held: false }), c, race.T, {});
         race.riders.forEach((r, i) => {
             const a = Math.round(G.prev[i].x / STEP), b = Math.round(r.x / STEP);
-            if (!r.air) for (let k = a; k <= b && k < c.n; k++) G.trail[LANES[i]][k] |= r.route === 'high' ? 2 : 1;
-            const z = laneZ(i, r.x, r.route === 'high'), v = r.air ? r.vx : r.v, me = i === 1;
+            const z = laneZ(i, r.x, r.route === 'high'), v = r.air ? r.vx : r.v, me = i === 1, track = r.route === 'high' ? 2 : 1;
+            if (!r.air) for (let k = a, line = G.trail[LANES[i]]; k <= b && k < c.n; k++) if (!(line[k] & track)) { line[k] |= track; if (track === 1) spoil(k * STEP, (k + 1) * STEP, z - 0.5, z + 0.5); }
             r.flopT = Math.max(0, (r.flopT || 0) - DT);
             slide(r);
             // the faster he goes, the bigger the rooster tail
@@ -1090,7 +1125,7 @@
             // fast enough to hear it: streaks of wind hang in the air as he goes by
             if (me && v > (c.play ? 8.8 : 10) && !calm && race.tick % 3 === 0) puff(r.x + 3, r.y + RP() * 1.9 - 0.1, z + 0.3, 1, { vx: 0, vy: 0, r: (v - 8) * 0.4, life: 0.4, star: 'wind' });
             power(r, i, z, v, me); happen(r, i, z, v, me);
-            if (me) for (const e of r.events) G.lately[e.type] = race.tick;
+            if (me) for (const e of r.events) { G.lately[e.type] = race.tick; if (e.type !== 'uppah' && G.along && G.along.heard) { lend(c); G.along.heard(kit, e.type); } }
             for (const e of r.events) {
                 if (e.type === 'uppah') {
                     if (me && G.along) { G.hopT = 0; G.hops++; lend(c); for (const o of G.spots) if (o.hop && inView(o)) o.hop(kit, o); }
@@ -1340,7 +1375,7 @@
         if (p.x < from + LOOP) return;
         const cells = Math.round(LOOP / STEP), k0 = Math.round((race.c.length + 20) / STEP);
         race.riders.forEach((r, i) => { if (r.done) { r.x -= LOOP; G.prev[i].x -= LOOP; } });
-        G.trail.forEach(tr => { tr.copyWithin(k0, k0 + cells); tr.fill(0, tr.length - cells); });
+        G.trail.forEach(tr => { tr.copyWithin(k0, k0 + cells); tr.fill(0, tr.length - cells); }); snow.lay = null;
         puffs.forEach(q => { q.x -= LOOP; });
         G.lap += LOOP;
     }

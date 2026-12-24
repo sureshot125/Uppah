@@ -39,7 +39,8 @@
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
     const INK = '#1c1018', LEVELS = {}, STEPS = 8;
     let px = null, wide = 0;
-    const kept = new Map(), art = () => root.SnowPlaceArt;
+    const kept = new Map(), shades = new Map(), art = () => root.SnowPlaceArt, FEW = 2;
+    let painted = 0, when = -1;
 
     function load() { // no pictures is no trouble: then only what is drawn by hand shows
         return new Promise(ok => {
@@ -53,10 +54,13 @@
             im.onerror = () => ok(); im.src = art().sheet;
         });
     }
-    // One picture on a canvas of its own, in the light of the hour
-    function pic(name, L, lit, flip) {
+    // One picture on a canvas of its own, in the light of the hour. When it gets darker everything in sight wants
+    // painting again: a few a frame do it, and the others wear the last shade a moment longer.
+    function pic(name, L, lit, flip, now) {
         const f = art() && art().pics[name]; if (!f || !px) return null;
-        const dark = lit ? 0 : Math.round(clamp((L.u - 0.4) / 0.6, 0, 1) * STEPS), key = name + '|' + dark + (flip ? 'f' : ''), old = kept.get(key); if (old) return old;
+        const dark = lit ? 0 : Math.round(clamp((L.u - 0.4) / 0.6, 0, 1) * STEPS), key = name + (lit ? 'l' : '') + (flip ? '|f' : '|'), old = kept.get(key); if (now !== when) { when = now; painted = 0; }
+        if (old && (shades.get(key) === dark || painted >= FEW)) return old;
+        painted++;
         const [x0, y0, w, h, ax, ay] = f, c = document.createElement('canvas'); c.width = w; c.height = h;
         const g = c.getContext('2d'), im = g.createImageData(w, h), o = new Uint32Array(im.data.buffer), night = [44, 58, 134], k = dark / STEPS * 0.52;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -65,7 +69,7 @@
             o[y * w + x] = k ? (255 << 24 | lerp(b, night[2], k) << 16 | lerp(gr, night[1], k) << 8 | lerp(r, night[0], k)) >>> 0 : v;
         }
         g.putImageData(im, 0, 0);
-        const a = { c, w, h, ax: flip ? w - 1 - ax : ax, ay }; kept.set(key, a); if (kept.size > 400) kept.delete(kept.keys().next().value);
+        const a = { c, w, h, ax: flip ? w - 1 - ax : ax, ay }; kept.set(key, a); shades.set(key, dark);
         return a;
     }
 
@@ -76,7 +80,7 @@
         const rect = s.rect = (x, y, w, h, col) => { s.ctx.fillStyle = col; s.ctx.fillRect(x | 0, y | 0, w | 0, h | 0); };
         s.disc = (x, y, r, col, alpha) => { s.ctx.globalAlpha = alpha === undefined ? 1 : alpha; s.ctx.fillStyle = col; for (let q = -r; q <= r; q++) { const w = Math.round(Math.sqrt((r + 0.4) * (r + 0.4) - q * q)); s.ctx.fillRect((x | 0) - w, (y | 0) + q, w * 2 + 1, 1); } s.ctx.globalAlpha = 1; };
         s.put = (name, x, y, o) => {
-            const a = pic(name, s.L, o && o.lit, o && o.flip); if (!a) return null;
+            const a = pic(name, s.L, o && o.lit, o && o.flip, s.t); if (!a) return null;
             const h = o && o.high !== undefined ? Math.round(clamp(o.high, 0, a.h)) : a.h; if (!h) return a;
             if (o && o.alpha !== undefined) s.ctx.globalAlpha = o.alpha;
             s.ctx.drawImage(a.c, 0, 0, a.w, h, Math.round(x) - a.ax, Math.round(y) - a.ay, a.w, h); s.ctx.globalAlpha = 1;

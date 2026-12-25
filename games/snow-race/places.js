@@ -54,7 +54,7 @@
 
     // The other files of the hills, in the order in which they run. They are about half of all there is to fetch, and the first page needs none of them. So they aren't in index.html:
     // they are asked for from here, when the riders are in, all at once. One that can't be had is left out, as if it had never been there.
-    const FILES = ['places_art.js', 'places_ginger.js', 'places_12.js', 'places_34.js', 'places_56.js', 'places_elves.js', 'places_people.js'];
+    const FILES = ['places_art.js', 'places_ginger.js', 'places_12.js', 'places_34.js', 'places_56.js', 'places_elves.js', 'places_people.js', 'places_dogs.js'];
     const bring = src => new Promise(ok => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = s.onerror = () => ok(); document.head.append(s); });
     let here = null;
 

@@ -11,7 +11,7 @@
     const CHEERS = {
         p01: 'DOMDOM',      // short dark hair, blue shirt
         p02: 'ANSEL',       // brown waves, blue glasses, grey zip
-        p03: 'GIGI',        // dark quiff, wine red
+        p03: 'GIGI',        // very short dark hair, wine red, a few buttons
         p04: 'FROSTY',      // long dark hair, black turtleneck
         p05: 'PAPA',        // very short dark hair, red
         p06: 'MARIO',       // light brown hair, black
@@ -32,25 +32,28 @@
         p21: 'MAMA',        // blond, dark green
         p22: 'DOMDOM',      // long black hair, red
         p23: 'MARIO',       // long dark hair, olive green
-        p24: 'ANSEL',       // long brown hair, grey with a green band
-        p25: 'OFF',         // dark brown hair, white ribbed top
+        p24: 'ANSEL',       // long brown hair, lighter in front, grey with a green band
+        p25: 'STELLA',      // long dark brown hair, gold hoops, white ribbed top
+        p26: 'DOMDOM',      // dark hair swept over his forehead, black leather jacket, light blue shirt
+        p27: 'GIGI',        // long dark hair with light strands, pink
+        p28: 'DOMDOM',      // brown waves to the shoulders, dark blue coat with a belt, a gold chain
     };
-    // Who is at home. If one of them is OFF, somebody else takes the place. The farmer and the hat seller: 1, 2, 3, 5, 7, 8, 9, 11 or 17
+    // Who is at home. If one of them is OFF, somebody else takes the place. The farmer and the hat seller: 1, 2, 3, 5, 7, 8, 9, 11, 17 or 26
     const HOME = { window: ['p21', 'p05', 'p12'], doors: ['p20', 'p01', 'p14'], farmer: 'p07', hatter: 'p09' };
     // ── nothing below has to be changed for that ─────────────────────────────────────────────
 
-    const LIKE = ['p04 p16 p18 p22 p23 p24 p25', 'p03 p07'], APART = ['p04 p23', 'p18 p24'];      // drawn too much alike to stand side by side, or to be in the same crowd at all
+    const LIKE = ['p04 p16 p18 p22 p23 p24 p25 p27', 'p03 p05', 'p11 p26'], APART = ['p04 p23', 'p18 p24'];      // drawn too much alike to stand side by side, or to be in the same crowd at all
     const LOOK = { // the legs, and how much higher the rest of him stands on them
         p01: ['m_denim', 13], p02: ['m_khaki', 13], p03: ['m_denim', 14], p04: ['w_denim', 12], p05: ['m_denim', 14], p06: ['w_denim', 12], p07: ['m_khaki', 14], p08: ['m_khaki', 14], p09: ['m_denim', 14],
         p10: ['w_denim', 11], p11: ['m_pale', 12], p12: ['w_denim', 12], p13: ['w_denim', 11], p14: ['w_black', 11], p15: ['w_denim', 11], p16: ['w_pale', 11], p17: ['m_denim', 12], p18: ['w_pale', 11],
-        p19: ['w_black', 11], p20: ['w_denim', 11], p21: ['w_black', 11], p22: ['w_black', 11], p23: ['w_pale', 11], p24: ['w_denim', 11], p25: ['w_black', 11] };
+        p19: ['w_black', 11], p20: ['w_denim', 11], p21: ['w_black', 12], p22: ['w_black', 11], p23: ['w_pale', 12], p24: ['w_black', 11], p25: ['w_pine', 13], p26: ['m_khaki', 14], p27: ['w_black', 11], p28: ['w_denim', 12] };
     const NAME = { ansel: 'ANSEL', papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', stella: 'STELLA', snowman: 'FROSTY' };
     const PAINT = { ansel: '#d02228', papa: '#27448c', gigi: '#8440a8', mama: '#15835f', dada: '#8a5a2c', domdom: '#3a3c50', mario: '#c0600c', stella: '#3f8a2e', snowman: '#0c7f7e' };      // the letters on the sign: their coats, dark enough to read
     const PX = 29, SKEW = 0.32, LAP = 2 * 512 / PX, at = o => o.x - o.z * SKEW, both = (list, a, b) => list.some(l => l.includes(a) && l.includes(b)), alike = (a, b) => both(LIKE, a, b);
     const all = Object.keys(LOOK).filter(n => Object.values(NAME).includes(String(CHEERS[n]).toUpperCase())), wish = n => Object.keys(NAME).find(id => NAME[id] === CHEERS[n].toUpperCase());
 
     // ── at home: other faces for those who are painted by name in the hills' own files ───────
-    const taken = [], man = n => ['p01', 'p02', 'p03', 'p05', 'p07', 'p08', 'p09', 'p11', 'p17'].includes(n);
+    const taken = [], man = n => ['p01', 'p02', 'p03', 'p05', 'p07', 'p08', 'p09', 'p11', 'p17', 'p26'].includes(n);
     const pick = (want, fits) => { const n = all.includes(want) && fits(want) && !taken.includes(want) ? want : all.find(q => fits(q) && !taken.includes(q)); if (n) taken.push(n); return n; }, any = () => true;
     const farmer = pick(HOME.farmer, man), hatter = pick(HOME.hatter, man), inside = HOME.window.map(n => pick(n, any)), doors = HOME.doors.map(n => pick(n, any));
     const LIVES = { 1: inside, 2: [farmer], 3: [hatter], 6: doors };
@@ -170,6 +173,7 @@
         }
         return out;
     }
+    P.snow = snow;      // the dogs look for room in the same way (places_dogs.js)
     // game.js asks for them when everything else stands where it stands: nothing makes room for them
     for (const n in P.LEVELS) P.LEVELS[n].people = (list, c, s, far) => { try { return all.length ? crowd(+n, list, c, s, far) : []; } catch (e) { console.error(e); return []; } };
 })(typeof self !== 'undefined' ? self : this);

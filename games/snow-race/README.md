@@ -76,11 +76,11 @@ How often each kind of player comes first, 420 races on each hill:
 
 | | Best and worst hill |
 | --- | --- |
-| Beginner | 20 to 30% |
-| Learner | 48 to 53% |
-| Practised | 76 to 83% |
-| Sharp | 84 to 90% |
-| A small child pressing at random | 0 to 3% |
+| Beginner | 22 to 31% |
+| Learner | 44 to 56% |
+| Practised | 76 to 82% |
+| Sharp | 84 to 91% |
+| A small child pressing at random | 0 to 2% |
 | Never touching, holding all day or drumming | 0 to 1% |
 
 These are bots, not people.

@@ -1161,7 +1161,60 @@
         const kept = out.filter(o => o.cabin !== undefined || o.fan || !huts.some(h => o.z > h.z - 0.2 && across(o) > across(h) - 0.5 && across(o) < across(h) + wide + 0.5))
             .filter(o => o.near || o.lamp !== undefined || o.fan || !ours.some(h => h.wide && !h.near && Math.abs(across(o) - across(h)) < h.wide / 2 + 0.4 && (o.cabin === undefined ? o.z > h.z - 0.6 : true)));
         kept.push(...ours);
-        return kept.sort((a, b) => a.z - b.z);
+        kept.sort((a, b) => a.z - b.z); if (G.along) decorate(kept, c);
+        return kept;
+    }
+
+    // ── glass pickles in some of the firs ───────────────────────────────────────────────────
+    // Five kinds: the big frosted blue one, the one with the hat, the thin one, the one with the glitter and the little fat one. The pictures are
+    // art/places/pickle*.png, each five times: how far it leans. They hang from the hem of a tier, and every fir keeps what it has, so whoever sees one
+    // again finds it again. In the six levels only. They answer nobody and make no sound: now and then the wind moves one a little, and each catches the light once as he comes by.
+    const HEMS = [[], [[1, 5], [1, -4], [2, -8], [2, 8]], [[1, 7], [1, -6], [2, -11], [2, 11], [3, -13], [3, 13]]];      // on a small fir and on a big one: which tier, and how far from the middle
+    const GLASS = [ // how many pixels it reaches to the left, to the right and down; where it catches the light, and how long the arms of the star are: on a small one a big star would hide it
+        { l: 5, r: 11, d: 24, x: -4, y: 11, s: 5 }, { l: 4, r: 7, d: 24, x: -3, y: 17, s: 3 }, { l: 2, r: 6, d: 20, x: -1, y: 9, s: 3 }, { l: 4, r: 5, d: 22, x: -3, y: 10, s: 3 }, { l: 4, r: 7, d: 21, x: -3, y: 9, s: 3 }];
+    const BLUE = 0, HAT = 1, LEANT = [-0.14, -0.07, 0, 0.07, 0.14], GLOW = { lit: true, alpha: 0 };
+    const firX = o => scrX(o.x, o.z) - (o.size > 1 ? 27 : 19), firY = o => scrY(bankTop(o.x) + 0.5, o.z) - (o.size > 1 ? 90 : 60);      // the top left of its picture
+    function hem(size, k) { // where the string is tied, counted from there: a little above the ragged edge, where there is always some green
+        const [t, x] = HEMS[size][k], [w, h, n] = size > 1 ? [54, 92, 6] : [38, 62, 5], up = h - Math.round(h * 0.1), a = Math.round(up * t * 0.86 / n), b = Math.round(up * (t + 1.12) / n);
+        return { x: w / 2 + x, y: Math.floor(a + 0.78 * (b - a)) - 1, right: x > 0 };
+    }
+    // Which firs, and what on each. list: all that stands there, far to near. It has its own dice, so not one tree stands anywhere else because of this.
+    function decorate(list, c) {
+        const R = S.rng(c.length * 23 + 9), at = o => o.x - o.z * SKEW, end = c.length + 10, hats = [0.3 + 0.1 * R(), 0.7 + 0.1 * R()].map(v => v * c.length), firs = list.filter(o => o.size && o.x > -3 && o.x < end + LOOP - 1).sort((a, b) => at(a) - at(b));
+        const apart = clamp(firs.length / c.length / 0.18, 0.55, 1), turn = [2, 3, 4].map(k => [R(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]); turn.unshift(BLUE); let next = 3;      // where firs are few they are found on more of them. turn: whose turn it is; the blue one begins
+        // What stands still keeps its distance in the picture, so what will hide what is known beforehand: [who, left, right, top, bottom, a fir's size]. How high a place is nobody knows, so nothing hangs behind one
+        const front = []; list.forEach((o, i) => {
+            const x = scrX(o.x, o.z), y = scrY(bankTop(o.x) + 0.4, o.z), add = (x0, x1, y0, y1, size) => front.push([i, x0, x1, y0, y1 || 1e9, size]); if (o.near || o.from !== undefined) return;
+            if (o.x0 !== undefined && o.z0 < -5 && o.z1 < -5) { // the lanterns in the wood: a thin pole and, between it and the next, some small lamps. There is a lot to be seen between them
+                const foot = (x, z) => [scrX(x, z), scrY(bankTop(x) + 0.4, z)], p = foot(o.x0, o.z0), q = foot(o.x1, o.z1), n = o.on.length; for (const [a, b] of o.last ? [p, q] : [p]) add(a - 4, a + 4, b - 86); for (let k = 0; k < n; k++) { const u = (k + 0.5) / n, a = lerp(p[0], q[0], u), b = lerp(p[1], q[1], u); add(a - 6, a + 6, b - 82, b - 42); } return;
+            }
+            const h = o.size ? [0, 60, 90][o.size] : o.pal ? 28 : o.fan ? 66 : 999, w = o.size ? 0 : o.pal ? 11 : o.fan ? 20 : o.lamp !== undefined ? 9 : o.half || (o.wide || 1.6) * PX / 2;
+            if (o.cabin !== undefined) add(x - 16, x + ART.boxes.cabin[2] / 2.6 + 16, y - h); else add(x - w, x + w, y - h, 0, o.size);
+        });
+        for (const m of c.ramps) for (let d = 2; d < 12; d++) { const z = laneZ(1, m.x, false), x = scrX(m.x + d, z), y = scrY(S.groundY(c, 'low', m.x) + 2.5 - 0.022 * (d - 5) * (d - 5), z) - 4; front.push([1e9, x - 14, x + 18, y - 10, y + 12]); }      // and the bells over the long jump from a ramp. By the ramp and not by the bells, which hang a little differently for everybody: the pickles are the same for all
+        const hidden = (o, x0, x1, y0, y1) => { const i = list.indexOf(o); return front.some(f => { if (f[0] <= i || f[3] > y1 || f[4] < y0) return false; const w = f[5] ? 3 + (y1 - f[3]) * 0.31 : 2; return x1 > f[1] - w && x0 < f[2] + w; }); };
+        const clash = (p, g, q) => { const v = GLASS[q.kind]; return p.x - g.l - 2 < q.x + v.r && p.x + g.r + 2 > q.x - v.l && p.y < q.y + v.d && p.y + g.d > q.y; };
+        for (const o of firs) {
+            if (at(o) < next) continue;
+            const twins = o.x < end ? [o] : list.filter(q => q.z === o.z && q.size), many = o.size > 1 ? 2 + (R() < 0.35) : 1 + (R() < 0.5), hung = [], ties = HEMS[o.size].map((_, k) => [R(), hem(o.size, k)]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+            for (const kind of (hats.length && at(o) > hats[0] ? [HAT] : []).concat(turn)) {
+                if (hung.length === many) break;      // the tip of the blue one points right, so on the right it would hang beside the tree
+                const g = GLASS[kind], p = ties.find(p => !(kind === BLUE && p.right) && !hung.some(q => clash(p, g, q)) && twins.every(q => { const x = firX(q) + p.x, y = firY(q) + p.y; return !hidden(q, x - g.l, x + g.r, y + 6, y + g.d); })); if (!p) continue;
+                hung.push({ kind, x: p.x, y: p.y, met: -99, lit: -99, beat: R() * 16, rest: 9 + R() * 7 }); if (kind === HAT) hats.shift(); else { turn.splice(turn.indexOf(kind), 1); turn.splice(3 - (R() < 0.4), 0, kind); }
+            }
+            if (hung.length) { twins.forEach(q => { q.glass = hung; }); next = at(o) + (10 + R() * 5) * apart; }      // one and the same each time round
+        }
+    }
+    function pickles(o) {
+        const p = G.race.player, now = G.race.tick, gone = p.x + G.lap, ahead = o.x - o.z * SKEW - p.x, x = firX(o), y = firY(o), dark = clamp((G.L.u - 0.4) / 0.6, 0, 1);
+        o.glass.forEach((q, i) => {
+            const g = GLASS[q.kind], w = (G.t + q.beat) % q.rest, k = calm ? 2 : 2 + Math.round(2.3 * Math.exp(-0.7 * w) * Math.sin(3.2 * w)), name = 'pickle' + (q.kind + 1) + '_' + k, X = x + q.x, Y = y + q.y;      // a breath of wind, and it hangs still again for a good while
+            kit.put(name, X, Y); if (dark) { GLOW.alpha = 0.5 * dark; kit.put(name, X, Y, GLOW); }      // at night glass keeps a little of the light
+            if (ahead > -1 && ahead < 6.5 - i * 1.3 && gone - q.met > LOOP / 2) { q.met = gone; q.lit = now; }      // once each time he comes by, one a little after the other
+            const t = now - q.lit; if (t < 1 || t > 26) return;
+            const r = t < 4 || t > 23 ? 2 : t < 7 || t > 19 ? 3 : g.s, gx = X + g.x + Math.round(LEANT[k] * g.y), gy = Y + g.y;      // the glint: a star that opens and shuts at his shoulder, with a dark rim, or on the snow of the fir nobody would see it
+            for (const [e, col] of [[1, INK], [0, '#fff']]) { rect(gx - r, gy - e, r * 2 + 1, 1 + 2 * e, col); rect(gx - e, gy - r, 1 + 2 * e, r * 2 + 1, col); if (r > 3) rect(gx - 1 - e, gy - 1 - e, 3 + 2 * e, 3 + 2 * e, col); }
+        });
     }
 
     function tick() {
@@ -1676,7 +1729,7 @@
             if (o.fan) { fan(o); continue; }
             if (o.pal) { if (!o.near) pal(o); continue; }
             const p = pine(L, o.size, o.kind);
-            ctx.drawImage(p, scrX(o.x, o.z) - (p.width >> 1), bankY(o.x, o.z) - p.height + 2);
+            ctx.drawImage(p, scrX(o.x, o.z) - (p.width >> 1), bankY(o.x, o.z) - p.height + 2); if (o.glass && G.along) pickles(o);
         }
         // timber posts holding the bridge up, behind anyone on the brook
         for (const f of c.forks) for (let x = f.deck + 0.4; x < f.end - 7; x += 6) if (x > left && x < right) {

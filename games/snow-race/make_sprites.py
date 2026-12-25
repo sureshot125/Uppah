@@ -1,8 +1,10 @@
-"""Turns a sheet of pose drawings (big pictures on white that only look like pixel art) into sprites.
+"""Turns a sheet of pose drawings (big pictures on a plain ground that only look like pixel art) into sprites.
 
     python games/snow-race/make_sprites.py <rider> <scale> <colours> <sheet.png> <cols>x<rows>[@scale] pose,pose,... [another sheet...]
 
 scale is how many sheet pixels make one game pixel; a tilde before a pose turns that drawing round.
+A sheet may be white, or one pure strong colour that nobody on it wears (green, magenta): then the corner says which.
+
 Out: art/riders/<rider>/<pose>.png, one picture pixel per game pixel, one small palette, see-through
 background. Look at every one before packing: count the arms. Standard library only.
 """
@@ -30,6 +32,18 @@ def dist(a, b):
 def cut(path):  # what is him and what is paper
     w, h, rows = read_png(path)
     px = [[c or (255, 255, 255) for c in r] for r in rows]
+    key = px[3][3]
+    if max(key) - min(key) > 150:  # a coloured ground shows through wherever it is: no guessing which white is him
+        hot = [i for i in range(3) if key[i] > 128]
+        cold = [i for i in range(3) if key[i] <= 128]
+        over = lambda c: min(c[i] for i in hot) - max(c[i] for i in cold)
+        out = [[over(c) > 70 for c in r] for r in px]
+        for r in px:  # and it tints his edges: take that out again
+            for x, c in enumerate(r):
+                e = over(c)
+                if e > 0:
+                    r[x] = tuple(v - e if i in hot else v for i, v in enumerate(c))
+        return w, h, px, out
     paper = [[(min(c) > 214 and max(c) - min(c) < 26) or (c[2] > 195 and c[0] > 118 and c[1] > 150 and c[2] > c[0] + 14 and c[1] > c[0]) for c in r] for r in px]     # white, or loose snow
     out = [[False] * w for _ in range(h)]
     q = deque((x, y) for x in range(w) for y in (0, h - 1))

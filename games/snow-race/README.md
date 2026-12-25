@@ -11,10 +11,13 @@ Pick one, two or three snowflakes (easy, normal, hard) and a character. Then the
 - **Tap**: Uppah! A small hop, over a short heap of snow.
 - **Hold**: a big one, over a long heap or a creek. **Let go** to come down.
 - **Follow the bells.** They always hang on the right answer: low means stay down, a small arch means tap, a big arch means hold.
+- **Keep the bells.** You carry up to ten, and each one makes you slide a little faster. A crash shakes three out: a heap, the water, a big snowball, a snowman. The number is at the top of the picture. Under it stand the orange arrows that mean fast: one, two, and three at ten, when it all turns to gold.
 - Miss, and you plough through the heap or get wet. It costs a second or two, never the race.
 - Never touching the screen still gets you to the finish.
 
 You are the one with the gold ring and the yellow arrow. Somebody who is out of the picture shows as a face at the edge, with how many metres ahead or behind.
+
+The finish shows how many bells you rang on that hill, out of how many you could, with a star for your best. Each character has a best of their own on each hill.
 
 After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. P or Escape pauses, M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, music, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
 
@@ -34,15 +37,16 @@ One for each of the family. The first four bring something new; the last two put
 
 | | Length | What is new | Practised | Beginner | Never touching |
 | --- | --- | --- | --- | --- | --- |
-| 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 51 s | 61 s | 69 s |
-| 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 58 s | 71 s | 79 s |
-| 3 Hat Day | 625 m | the two hats, branches full of snow | 55 s | 65 s | 73 s |
-| 4 Moose Lake | 591 m | a fork: the bridge or the ice | 53 s | 65 s | 74 s |
-| 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 58 s | 70 s | 78 s |
-| 6 Home Time | 671 m | one tune three times, each time quicker | 60 s | 75 s | 85 s |
+| 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 49 s | 59 s | 67 s |
+| 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 69 s | 79 s |
+| 3 Hat Day | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
+| 4 Moose Lake | 591 m | a fork: the bridge or the ice | 52 s | 63 s | 73 s |
+| 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |
+| 6 Home Time | 671 m | one tune three times, each time quicker | 57 s | 72 s | 84 s |
 
 What helps, and what doesn't:
 
+- **Bells** are like the coins in a kart game: they help all the way down, not in one push. At ten the wind rushes by, there are small bells on your belt, and you leave golden tracks in the snow. Branches cost none, and what has fallen out stays in the snow. The rivals carry bells by the same rule.
 - **Egg nog** pushes you along for 2 seconds, on top of the speed you have. The further behind you are, the harder it pushes. Orange arrows show which mug is yours, and stream out behind whoever is being pushed for as long as it lasts. Whoever drinks yells EGG NOG! It lies in the snow or comes in a present.
 - **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or a snowball to throw, and are kindest to whoever is behind.
 - **The top hat** is the magic one: 3 seconds of Jack Frost at your back, straight through any heap.
@@ -64,18 +68,18 @@ What helps, and what doesn't:
 
 Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
 
-**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog wins you is not taken for skill, and you keep about a third of the metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
+**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
 
 How often each kind of player comes first, 420 races on each hill:
 
 | | Best and worst hill |
 | --- | --- |
-| Beginner | 22 to 34% (last in 28 to 47%) |
-| Learner | 50 to 55% |
-| Practised | 77 to 82% |
-| Sharp | 83 to 89% |
-| A small child pressing at random | 0 to 2% |
-| Never touching, holding all day or drumming | 0% |
+| Beginner | 20 to 30% |
+| Learner | 48 to 53% |
+| Practised | 76 to 83% |
+| Sharp | 84 to 90% |
+| A small child pressing at random | 0 to 3% |
+| Never touching, holding all day or drumming | 0 to 1% |
 
 These are bots, not people.
 

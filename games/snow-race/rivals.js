@@ -95,7 +95,7 @@
         let: 0.85, gone: 0.93,          // the help starts to fade here, and there is none from here on (share of the course)
         ready: 0.14,                    // and over this much of the course before that they come to where they line up
         ace: [-7, 5], chaser: [-6, -5],  // where the two line up for it: for somebody who has ridden very well all the way, and for somebody who hasn't, which is
-        lag: [0.04, 0.24],              // going between these two shares slower than a very good run. This is what the first part of the race is worth. A level can have its own lines
+        lag: [0.04, 0.21],              // going between these two shares slower than a very good run. This is what the first part of the race is worth. A level can have its own lines
         great: [0.06, 8],               // how often the one to beat has the day of his life, and how many metres further ahead he means to be then: nobody wins them all
         away: 5,                        // somebody who has been dozing finds both of them this much further ahead: sleeping until the end and riding only that is not the way to win
         dozing: [0.1, 0.2],             // that is whoever hardly hops, and whoever taps now and then and gets over nothing by it: his share of slowness is this much bigger than his share of a very good run's clean hops
@@ -106,8 +106,11 @@
                                         // less and less, down to this share: not looking at the hill never wins
         hammer: [2.4, 3.2], soft: 0.8, gentle: 4, // but a small child who presses for the fun of it, and not as fast as this (presses a second), may beat one of them now and then: that one muffs this
                                         // share as often after all, and lines up this many metres further back. A level can have its own
+        beat: 4,                        // whoever does press as fast as that rings bells enough, without looking for them: both line up this much further ahead of him. Not on Easy
         waits: 1,                       // the family's own waits, this many times as far
         keep: 0.3,                      // of the metres egg nog wins you, this share is yours to keep: they don't ride to make up for it
+        each: 0.0036, hold: 0.1,        // the same for the bells: each one you carry makes you about this share quicker (every level has its own, for it is not the same on all), and of the
+        bags: 8.5,                      // metres that wins you this share is yours, counted from the bag somebody who looks usually has: more bells than that and they let you have a little more
         home: 12,                       // over the last stretch he waves only when he is this far ahead, and about to leave the picture
         awake: null,                    // Easy: a finger that presses less often than this (times a second, from and to) is asleep, and that is all he goes by, not by how much it gets over. Whoever
                                         // taps now and then, a very small child, is then playing; and gentle and soft count for both of them, not only for the one behind
@@ -143,7 +146,7 @@
         // whatever the hill is made of. One quick run against nobody, the first time a hill is met.
         const pars = new Map();
         function parOf(race) {
-            const T = Object.assign({}, race.body, { nogUp: [0, 0] }), c = race.c, key = [c.id, c.length, c.crests.length, race.me].join(' ');
+            const T = Object.assign({}, race.body, { nogUp: [0, 0], bag: 0 }), c = race.c, key = [c.id, c.length, c.crests.length, race.me].join(' ');
             if (pars.has(key)) return pars.get(key);
             const r = Object.assign(S.makeRider(race.me, c, T, c.start[1]), { events: null }), bot = S.makeBot({ sigma: 0.02, fooled: 0, thirst: 1 }, c, 7), at = [0], ups = [0];
             while (!r.done && r.tick < 60 * 150) { S.stepRider(r, bot(r, T, c), c, T); while (at.length * 5 <= r.x) { at.push(r.tick * DT); ups.push(r.uppahs); } }
@@ -171,12 +174,12 @@
                 }
                 return pts;
             }
-            let saved = 0, won = 0;                 // the seconds and the metres egg nog has given you. The seconds are not taken for skill, or a mug would only make the other two ride better
+            let saved = 0, won = 0;                 // the seconds egg nog and the bells you carry have given you, and the metres of that which are yours to keep. The seconds are not taken for skill, or a mug would only make the other two ride better
             const clock = () => race.tick * DT + saved;
             let fell = -999, fellAt = -999, falls = 0;             // when you last muffed something, and how often so far
             const marks = [0], paces = [], free = [];         // when you got to each twentieth of the hill, how much slower than a very good run each took you, and the same for those where nothing had gone wrong
             const self = { two, par, lag: 0.08, usual: 0.05, knack: 0.05, dozed: 0, get ace() { return ace; }, step() {
-                if (p.nog > 0 && !p.done) { saved += DT * p.nogOff; won += DT * p.nogOff * (p.air ? p.vx : p.v); }
+                if (!p.done) { const v = p.air ? p.vx : p.v, mug = p.nog > 0 ? p.nogOff : 0; saved += DT * (mug + P.each * p.bag); won += DT * v * (P.keep * mug + P.hold * P.each * (p.bag - P.bags)); }
                 if (p.muffs > falls) { falls = p.muffs; fell = race.tick; fellAt = clock(); }
                 const u = p.x / L, t = par.to(p.x);
                 if (!p.done) self.lag = Math.max(0, (clock() - t + 0.8) / (t + 10));      // you start as an ordinary rider, and it learns
@@ -190,7 +193,7 @@
                 if (u < P.let && (wrong > P.swapT || u > swapAt)) { ace = 1 - ace; wrong = 0; swapAt = 9; }
                 two.forEach((h, k) => lead(h, k, u));
             } };
-            const gap = h => h.r.x - p.x, off = h => gap(h) + P.keep * won - h.want;           // how far ahead of you; and how far ahead of where he wants to be
+            const gap = h => h.r.x - p.x, off = h => gap(h) + won - h.want;           // how far ahead of you; and how far ahead of where he wants to be
 
             function lead(h, k, u) {
                 const r = h.r, last = clamp((Math.max(u, r.x / L) - P.let) / (P.gone - P.let), 0, 1);       // 0 until the race to the line, 1 once it is on
@@ -206,7 +209,7 @@
                 if (Math.abs(d) > 1 && Math.sign(d) !== h.side) { h.side = Math.sign(d); h.since = race.tick; }
                 let to = glide(h.story, u);
                 if ((race.tick - h.since) * DT < P.stay) to = h.side > 0 ? Math.max(to, 2.5) : Math.min(to, -2.5);       // a pass is something that happened, not a flicker
-                const line = k === ace ? P.ace : P.chaser, ready = lerp(line[0], line[1], part(self.lag, P.lag)) + (k === ace ? great : 0) - (k === ace && !P.awake ? 0 : P.gentle * (idle() - hard()));
+                const line = k === ace ? P.ace : P.chaser, ready = lerp(line[0], line[1], part(self.lag, P.lag)) + (k === ace ? great : 0) - (k === ace && !P.awake ? 0 : P.gentle * (idle() - hard())) + (P.awake ? 0 : P.beat * drums());
                 h.want = lerp(to, ready, smooth((u - P.let + P.ready) / P.ready)) + (p.uppahs || P.awake ? P.away * self.dozed * smooth((u - 0.5) / 0.2) : 0);
                 const his = two[1 - k].want;
                 if (k !== ace && Math.abs(h.want - his) < P.own) h.want = his + (h.want < his ? -P.own : P.own);
@@ -225,7 +228,7 @@
             const costly = r => c.things.some(t => t.kind === 'over' && (t.ref.long || t.wet) && t.b > r.x && t.a < r.x + 7);
             // is nobody looking? few: 0 for somebody who plays, 1 for a finger that hardly moves, or only now and then and to no use. idle: 1 too for one that never stops. hard: that as well, but not for a small child's
             const part = (v, [a, b]) => clamp((v - a) / (b - a), 0, 1), each = n => n / Math.max(10, race.tick * DT);
-            const of = n => n / Math.max(4, par.hops(p.x)), vain = () => part(self.lag - of(p.swooshes), P.dozing) * (1 - part(each(p.uppahs), P.blind)), few = () => P.awake ? 1 - part(each(race.edges.length / 2), P.awake) : Math.max(1 - part(of(p.uppahs), P.idle), vain()), idle = () => Math.max(few(), P.awake ? vain() : 0, part(each(p.uppahs), P.blind)), hard = () => Math.max(few(), part(each(race.edges.length / 2), P.hammer));
+            const of = n => n / Math.max(4, par.hops(p.x)), vain = () => part(self.lag - of(p.swooshes), P.dozing) * (1 - part(each(p.uppahs), P.blind)), few = () => P.awake ? 1 - part(each(race.edges.length / 2), P.awake) : Math.max(1 - part(of(p.uppahs), P.idle), vain()), idle = () => Math.max(few(), P.awake ? vain() : 0, part(each(p.uppahs), P.blind)), drums = () => part(each(race.edges.length / 2), P.hammer), hard = () => Math.max(few(), drums());
             const hatsNear = r => c.picks.find(q => q.high && q.low && q.x > r.x && q.x - r.x < P.hats);
             // A pair of hats is worth 25 m or more between two riders, so somebody has to go the same way as you. If you
             // have been there already, both take what you took. If he can guess what you will do (you only ever slide, or you

@@ -59,6 +59,7 @@
         #end[data-place="3"] #place { color: #ffb26b; }
         #level svg { width: calc(var(--n) * 10px - 1px); height: 9px; margin-right: 8px; }
         #end p { margin: 0; padding: 3px 8px; background: rgba(20, 26, 68, 0.62); font-size: 11px; color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink); white-space: pre-wrap; }
+        #rung { display: flex; align-items: center; gap: 8px; } #rung canvas { width: 24px; height: 28px; image-rendering: pixelated; } #rung svg { width: 27px; height: 27px; } #rungsay { font-size: 14px; } #rungbest:empty { display: none; }
         .row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; visibility: hidden; }
         body.ready .row { visibility: visible; animation: ready 0.25s; }     /* game.js says when: buttons() */
         @keyframes ready { from { opacity: 0; transform: translateY(12px); } }
@@ -104,7 +105,7 @@
         @media (orientation: landscape) and (max-width: 660px) { #title { padding-top: calc(8px + var(--sat)); } #who { --n: 7; gap: 4px; } .card b { font-size: 7px; } .card span { font-size: 6px; } }     /* a small phone on its side: all seven in one row */
         @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
-        @media (orientation: landscape) and (max-height: 480px) { #hillname, #level, #times { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #level { top: calc(100% - 120px - var(--sab)); } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: min(118px, 16.5vw); text-align: left; white-space: normal !important; } }
+        @media (orientation: landscape) { #hillname, #level, #times, #rung { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #rung { top: calc(100% - 158px - var(--sab)); } #rungsay { font-size: inherit; } #level { top: calc(100% - 120px - var(--sab)); } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: max(min(118px, 16.5vw), calc(50vw - 240px)); text-align: left; white-space: normal !important; } }
         @media (orientation: landscape) and (max-height: 480px) { .row { gap: 10px; } .big { min-width: 118px; padding: 7px 10px; gap: 5px; } }
         @media (orientation: landscape) and (max-height: 480px) and (max-width: 740px) { .row { margin-left: min(118px, 16.5vw); flex-wrap: nowrap; } }     /* beside the time, not over it */
         @media (prefers-reduced-motion: reduce) { @keyframes ready { from { opacity: 0; } } }
@@ -124,6 +125,7 @@
     <div id="end" hidden>
         <div class="head">
             <div id="place" role="status"></div>
+            <p id="rung" hidden><canvas id="rungbell" width="12" height="14" aria-hidden="true"></canvas><span id="rungsay"></span><svg id="rungstar" viewBox="0 0 9 9" shape-rendering="crispEdges" role="img" aria-label="Your best"><path fill="#ffe100" d="M4 0h1v2H4zM3 2h3v1H3zM0 3h9v1H0zM1 4h7v1H1zM2 5h5v2H2zM1 7h3v1H1zM5 7h3v1H5zM1 8h1v1H1zM7 8h1v1H7z"/></svg><span id="rungbest"></span></p>
             <p id="hillname"></p>
             <p id="level"></p>
             <p id="times"></p>

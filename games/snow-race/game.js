@@ -1279,6 +1279,7 @@
         });
         if (G.along) PLACES.turns(lend(c), G.spots, inView);      // whoever stands beside the track looks up as he comes by, one at a time. No uppah sets anything off out there
         if (G.mode === 'race') passes();
+        sack(race);
         if (G.mode === 'title' && race.player.x > c.length + 14) { if (!six()) G.hill = (G.hill + 1) % hills().length; begin('title'); }
     }
     // A press in the air that lifts him: up again. A beat of the arms, a breath of snow blown down from under his belly, and a
@@ -1488,12 +1489,12 @@
     // Sleigh bells: not one bell but a strap of small round ones, each with a little ball rattling about in it. So: many high tones that don't belong
     // together, a dusting of noise, and strokes close upon each other, chi-ching. Each of these is worked out once, while nobody is waiting for it, and
     // from then on only played, a shade higher or lower every time.
-    // How many bells, the lowest tone of the biggest and of the smallest, in Hz, how much noise, how long it rings. Finer, like a hand of little ones: 9, 3000, 5600, 0.12, 0.75; a big horse's: 5, 1500, 2700, 0.03, 1.25
-    const STRAP = { n: 7, from: 2050, to: 3900, dust: 0.05, ring: 1 };
+    // How many bells, the lowest tone of the biggest and of the smallest, in Hz, how much noise, how long it rings. These are fine ones, a hand of little bells. Deeper: 7, 2050, 3900, 0.05, 1; a big horse's: 5, 1500, 2700, 0.03, 1.25. With others the dice below want picking anew
+    const STRAP = { n: 9, from: 3000, to: 5600, dust: 0.12, ring: 0.75 };
     const SHAKES = [ // [a number for the dice, picked by trying many: with this one every stroke comes out clear; how long it rings, in seconds; then when and how hard each stroke]
-        [54, 0.32, [0, 0.6], [0.06, 1], [0.118, 0.35]], [95, 0.32, [0, 0.55], [0.066, 1], [0.124, 0.3]], [25, 0.32, [0, 0.65], [0.054, 1], [0.112, 0.35]],        // the first of a row, or one by itself: chi-ching-a
-        [44, 0.25, [0, 1], [0.055, 0.35]], [67, 0.25, [0, 1], [0.048, 0.3]], [107, 0.25, [0, 1], [0.06, 0.4]], [86, 0.25, [0, 1], [0.052, 0.35]],        // the next ones: ching-a
-        [1, 0.38, [0, 0.55], [0.06, 0.6], [0.12, 0.7], [0.18, 0.8], [0.25, 1]]];        // the whole strap shaken
+        [41, 0.32, [0, 0.6], [0.06, 1], [0.118, 0.35]], [124, 0.32, [0, 0.55], [0.066, 1], [0.124, 0.3]], [15, 0.32, [0, 0.65], [0.054, 1], [0.112, 0.35]],        // the first of a row, or one by itself: chi-ching-a
+        [30, 0.25, [0, 1], [0.055, 0.35]], [55, 0.25, [0, 1], [0.048, 0.3]], [120, 0.25, [0, 1], [0.06, 0.4]], [39, 0.25, [0, 1], [0.052, 0.35]],        // the next ones: ching-a
+        [52, 0.38, [0, 0.55], [0.06, 0.6], [0.12, 0.7], [0.18, 0.8], [0.25, 1]]];        // the whole strap shaken
     const RATE = 44100, straps = [], strap = k => straps[k] = straps[k] || forge(k);
     function forge(k) {
         const [dice, long, ...strokes] = SHAKES[k], { n, from, to, dust, ring } = STRAP, R = S.rng(dice), N = Math.round((strokes[strokes.length - 1][0] + long * 1.1) * RATE), d = new Float32Array(N); let sum = 0;
@@ -1545,7 +1546,7 @@
         }
         if (me) for (const b of c.bells) { // only yours hang there: theirs would be a forest
             if (!shown(b.x)) continue;
-            const rung = ago('bell' + b.i); if (rung > 0.28 && rung < 1e8) continue;
+            const rung = ago('bell' + b.i); if (rung > 0.28 && rung < 1e8 || leaves(b)) continue;
             const x = riderX(b.x, laneZ(i, b.x, b.route === 'high')), y = riderY(b.y, laneZ(i, b.x, b.route === 'high')) - 4, t = rung < 1 ? G.t * 26 : calm ? 0 : G.t * 4.5 + b.k * 0.55;
             pic('bell' + [2, 1, 2, 3][Math.floor(t) & 3], x, y - (rung < 1 ? Math.round(rung * 40) : 0), true);
             if (rung < 1) pic('sparkle' + (1 + Math.min(2, rung * 11 | 0)), x + 9, y - 10 - Math.round(rung * 40), true);
@@ -1649,6 +1650,131 @@
             else if (r.vain >= G.race.Ts[i].vain && G.race.Ts[i].tired < 99) { puff(r.x + 1.9, r.y + 1.1, z + 0.2, 9, { w: 0.6, sp: 1.6, vx: v, vy: 1.2, r: 3.4, life: 0.7, col: '#8fc6f5' }); if (me) whoosh(700, 380, 0.16, 0.2); } break;       // hop, hop, hop over nothing: out of breath
         }
     }
+    // ── the bells you carry ──────────────────────────────────────────────────────────────────
+    // The rules count them (r.bag, at most FULL) and make him faster by them; here one sees it. A bell and a number at the top of the picture, and what you
+    // ring flies there. Under the number stand the arrows of the polished ice and the egg nog, the sign for fast: one, two, and three at ten, when all of it is gold and
+    // glows. Whoever has ten wears some round his middle and leaves light in the snow. Whoever comes to grief drops a few.
+    const FULL = 10, LEAVE = 0.16, WAY = 0.42, SHINE = 0.9, GOLD = '#ffe100', swift = n => n >= FULL ? 3 : n >= 6 ? 2 : n >= 2 ? 1 : 0;      // seconds a bell you have rung goes on hanging there, how long it is on its way, and how long the light lies in the snow. swift: so many arrows
+    let purse = {};      // this race's: what flies to the number, what tumbles over the snow, where the light lies
+    const mine = () => purse.race === G.race ? purse : purse = { race: G.race, fly: [], lost: [], wake: [], bag: 0, seen: 0, hop: 0, shake: 0, nod: 0 };
+    const belled = () => six() && G.race.c.bells.length > 0, leaves = b => mine().fly.some(f => f.b === b && f.x !== undefined);      // leaves: it is on its way there
+    function sack(race) { // once a tick, when the riders have moved
+        if (!belled()) return; const q = mine(), c = race.c;
+        for (const k of ['hop', 'shake', 'nod']) q[k] = Math.max(0, q[k] - DT);
+        race.riders.forEach((r, i) => {
+            const me = i === 1, z = laneZ(i, r.x, r.route === 'high'), v = r.air ? r.vx : r.v;
+            for (const e of r.events) {
+                if (e.type === 'spill') spill(r, i, z, v, e.n);
+                if (e.type === 'full') puff(r.x, r.y + 0.8, z, me ? 5 : 2, { w: 1.6, sp: 4, vx: v, vy: 2.4, life: 0.6, star: true });
+                if (!me || e.type !== 'bell') continue;
+                if (r.bag > q.bag) { q.bag++; q.fly.push({ b: c.bells[e.i], t: 0 }); } else q.nod = 0.3;      // it flies only while there is room for it. Afterwards that would be three a second, all the way down
+            }
+            if (me && r.bag !== q.bag) { if (r.bag < q.bag) q.fly.length = 0; q.bag = r.bag; }
+            // light in the snow, on either side of him: it stays where he left it, and pales
+            if (r.bag >= FULL && !r.air && !r.done && v > 6 && !(r.pack > 0 || r.roll > 0 || r.swim || r.deep || r.snowed > 0) && !(S.onDeck(c, r.x) && r.route !== 'high') && Math.abs(r.x - (r.lit || -9)) > (me ? 0.8 : 1.2)) {
+                r.lit = r.x; r.glim = -(r.glim || 1); q.wake.push({ x: r.x + 0.1, i, route: r.route, z: r.glim * 0.5, t: 0, long: me ? 1.25 : 0.9 });
+            }
+        });
+        q.wake = q.wake.filter(w => (w.t += DT) < SHINE);
+        q.fly = q.fly.filter(f => {
+            f.t += DT; if (f.t < LEAVE) return true;
+            if (f.x === undefined) { const z = laneZ(1, f.b.x, f.b.route === 'high'); f.x = riderX(f.b.x, z); f.y = riderY(f.b.y, z) - 4 - Math.round(LEAVE * 40); }
+            return f.t < LEAVE + WAY;
+        });
+        const n = clamp(q.bag - q.fly.length, 0, FULL);
+        if (swift(n) !== swift(q.seen)) q.pop = n > q.seen ? 0.3 : 0; q.pop = Math.max(0, (q.pop || 0) - DT);
+        if (n > q.seen && G.mode === 'race') { q.hop = 0.2; if (n === FULL) { q.gold = 0.5; q.gust = 0.7; whoosh(500, 2100, 0.4, 0.3); [1047, 1319, 1568].forEach((f, k) => note(f, k * 0.07, 0.3, 0.05, 'triangle')); } }
+        if (q.gust > 0) { const p = race.player; q.gust -= DT; if (!calm && race.tick % 2) puff(p.x + 3, p.y + RP() * 1.9 - 0.1, laneZ(1, p.x, p.route === 'high') + 0.3, 1, { vx: 0, vy: 0, r: 3.2, life: 0.45, star: 'wind' }); }      // the tenth: the wind goes by him all at once
+        q.gold = Math.max(0, (q.gold || 0) - DT); q.seen = n;
+        q.lost = q.lost.filter(b => { // they hop over the snow behind him, roll out, and are gone
+            const g = S.groundY(c, b.route, b.x), wet = b.route === 'low' && S.waterAt(c, b.x); b.t += DT; b.vy -= 11 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.turn += b.vx * DT / 0.42;
+            if (!(b.y <= g)) return b.t < 1.3;
+            if (wet) { puff(b.x, g, b.z, 3, { w: 0.4, sp: 2, vy: 2.2, r: 1.8, life: 0.4, col: DROPS }); return false; }
+            if (b.vy < -2) puff(b.x, g, b.z, 2, { w: 0.3, sp: 1.5, vx: b.vx * 0.4, vy: 1.2, r: 1.6, life: 0.3 });
+            b.y = g; b.vy = b.vy < -1.4 ? b.vy * -0.5 : 0; b.vx *= b.vy ? 0.8 : 0.97; return b.t < 1.3;
+        });
+    }
+    function spill(r, i, z, v, n) {
+        const q = mine(), me = i === 1, back = r.swim || r.pack > 0;
+        for (let k = 0; k < n; k++) q.lost.push({ i, me, route: r.route, x: r.x - 0.3 - k * 0.25, y: r.y + 0.9, z: z + 0.45 + k * 0.3, vx: back ? -1.6 - k * 0.8 : Math.min(v, 9) * 0.45 - k * 0.7, vy: 3.6 + (k * 2 % 3) * 0.7, turn: k, t: 0 });      // where he stops dead they go back, or they would fly past his face
+        if (me) { q.shake = 0.45; if (G.mode === 'race') [1319, 1109, 880].slice(0, n).forEach((f, k) => note(f, 0.12 + k * 0.1, 0.14, 0.05, 'sine')); }
+    }
+    const spun = {};
+    function lost(i) {
+        for (const b of mine().lost) {
+            if (b.i !== i) continue; const turn = (Math.floor(b.turn) % 4 + 4) % 4, a = rig.prop('bell2', b.me ? 1.5 : 1), key = turn + '/' + a.w; let s = spun[key];
+            if (!s) { s = spun[key] = document.createElement('canvas'); s.width = s.height = a.h; const g = s.getContext('2d'); g.translate(a.h / 2, a.h / 2); g.rotate(turn * Math.PI / 2); g.drawImage(a.c, -(a.w >> 1), -a.h / 2); }
+            ctx.globalAlpha = clamp((1.3 - b.t) / 0.3, 0, 1); ctx.drawImage(s, scrX(b.x, b.z) - (a.h >> 1), scrY(b.y, b.z) - a.h + 2);
+        }
+        ctx.globalAlpha = 1;
+    }
+    function wakes() { // two lines of light where he was a moment ago: gold, or nobody would see them on white snow
+        for (const w of mine().wake) {
+            const z = laneZ(w.i, w.x, w.route === 'high') + w.z, x0 = scrX(w.x - w.long, z), n = Math.round(w.long * PX / 5), k = Math.min(1, (SHINE - w.t) / 0.5) * 0.9, thick = w.i === 1 ? 2 : 1;
+            for (let a = 0; a < n; a++) {
+                const y = scrY(S.groundY(G.race.c, w.route, w.x - w.long + a * 5 / PX), z); if (y !== y) continue;
+                ctx.globalAlpha = k * (a ? 1 : 0.5); rect(x0 + a * 5, y - 1, 5, 1, '#fff3b0'); rect(x0 + a * 5, y, 5, thick, '#fcb82c');
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+    // Three small bells on a band round his middle, red, or cream on whoever wears red himself. Where that is, his picture says: the middle of all there is of him behind his head
+    const TINY = ['..11..', '.1431.', '143331', '133321', '111111', '.1321.', '..11..'], TINT = { 1: INK, 2: '#d6a43e', 3: '#fcc72c', 4: '#ffec96' }, waists = new WeakMap(), BAND = { ansel: '#fff6e0', gigi: '#fff6e0', dada: '#fff6e0' };
+    let tiny = null;
+    function waist(f, bones) {
+        if (bones) { const a = (bones.tilt || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a); return { x: f.fx - 27 * cs + 5 * sn, y: f.fy + 27 * sn + 5 * cs, ux: sn, uy: cs, a: -8, b: 8 }; }      // the snowman is drawn afresh every time, but his bones know how he lies
+        let w = waists.get(f.c); if (w) return w;
+        const W = f.c.width, H = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, W, H).data, hx = f.ox + f.fx, hy = f.oy + f.fy - 4, on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 127; let n = 0, mx = 0, my = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x, y) && (x - hx) * (x - hx) + (y - hy) * (y - hy) > 400 && x < hx) { n++; mx += x; my += y; }
+        if (!n) { mx = hx - 26; my = hy + 8; n = 1; } mx = lerp(mx / n, hx, 0.18); my = lerp(my / n, hy + 8, 0.18);
+        const far = Math.hypot(hx - mx, hy + 8 - my) || 1, ux = (hx - mx) / far, uy = (hy + 8 - my) / far, reach = s => { let k = 0; while (k < 14 && on(Math.round(mx - uy * s * (k + 1)), Math.round(my + ux * s * (k + 1)))) k++; return k * s; };
+        w = { x: mx - f.ox, y: my - f.oy, ux: -uy, uy: ux, a: reach(-1), b: reach(1) }; waists.set(f.c, w); return w;
+    }
+    function belt(r, i, s) {
+        if (!(r.bag >= FULL) || r.pack > 0 || r.roll > 0 || r.swim || !s.fr.c) return;
+        if (!tiny) { tiny = document.createElement('canvas'); tiny.width = 6; tiny.height = 7; const g = tiny.getContext('2d'); TINY.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = TINT[ch]; g.fillRect(x, y, 1, 1); } })); }
+        const w = waist(s.fr, r.id === 'snowman' && G.moods[i].bones), at = k => [Math.round(s.x + w.x + w.ux * k), Math.round(s.y + w.y + w.uy * k)];
+        for (let k = w.a; k <= w.b; k++) { const [x, y] = at(k); rect(x - 1, y, 3, 1, BAND[r.id] || '#d02228'); }
+        for (let k = 0; k < 3; k++) { const [x, y] = at(lerp(w.a + 2, w.b - 1, k / 2)); ctx.drawImage(tiny, x - 3, y - 3); }
+    }
+    // Where the bell and the number stand: beside the two faces of the start, or, where there is no room for that, under the mute button. Never over a face, its metres or a title
+    function hook() {
+        const k = W / window.innerWidth, mute = Math.round(60 * k), x = (W >> 1) + 56;
+        if (W > H && x + 54 < W - 116 - G.pad.r - mute) return [x, 7];
+        return [W - 60 - G.pad.r, Math.max(72, Math.round((58 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0)) * k))];
+    }
+    const tags = {};
+    function tag(text, col) { // the figures of digits(), kept
+        const key = text + col; let c = tags[key]; if (c) return c;
+        c = tags[key] = document.createElement('canvas'); c.width = text.length * 12 + 2; c.height = 18; const g = c.getContext('2d'), dots = [];
+        [...text].forEach((ch, i) => { const f = FIGURES[ch]; for (let q = 0; q < 35; q++) if (f[q] === '1') dots.push([2 + i * 12 + q % 5 * 2, 2 + (q / 5 | 0) * 2]); });
+        g.fillStyle = INK; for (const [a, b] of dots) g.fillRect(a - 2, b - 2, 6, 6); g.fillStyle = col; for (const [a, b] of dots) g.fillRect(a, b, 2, 2); return c;
+    }
+    function carried() {
+        if (G.mode !== 'race' || !belled() || G.race.player.bag === undefined) return;
+        const q = mine(), at = W + '|' + H + '|' + G.pad.r; if (q.at !== at) { q.at = at; q.spot = hook(); }
+        const full = q.seen >= FULL, up = q.hop > 0 ? Math.round(Math.sin(q.hop / 0.2 * Math.PI) * 4) : 0, off = q.shake > 0 && !calm ? Math.round(Math.sin(q.shake * 44) * 5 * q.shake) : 0, [x, y] = q.spot;
+        if (full) for (const [r, al] of [[21, 0.22], [17, 0.3], [13, 0.4]]) { ctx.globalAlpha = al; ctx.fillStyle = GOLD; for (let p = -r; p <= r; p++) { const hw = Math.sqrt(r * r - p * p) | 0; ctx.fillRect(x + 12 - hw, y + 15 + p, hw * 2 + 1, 1); } }
+        ctx.globalAlpha = 1; const a = rig.prop(q.nod > 0.15 || q.shake > 0.2 ? 'bell1' : q.nod > 0 || q.shake > 0 ? 'bell3' : 'bell2', true); ctx.drawImage(a.c, x + off, y);
+        ctx.drawImage(tag(String(q.seen), full ? GOLD : q.shake > 0 ? '#ffb8a8' : '#fff'), x + 26 + off, y + 4 - up);
+        for (let k = 0, on = swift(q.seen); k < on; k++) dart(full && !calm ? k - Math.floor(G.t * 6) : k, x + 27 + k * 9 + off, y + 28 - (k === on - 1 && q.pop > 0 ? Math.round(Math.sin(q.pop / 0.3 * Math.PI) * 3) : 0), 3);
+        for (const f of q.fly) { // up first, clear of his head, then across, and up again to the number, so that it passes under the two faces
+            if (f.x === undefined) continue; const u = smooth(clamp((f.t - LEAVE) / WAY, 0, 1)), v = 1 - u, tx = x + 10, ty = y + 14, p = rig.prop('bell' + [2, 1, 2, 3][Math.floor(f.t * 14) & 3], u < 0.3 ? true : u < 0.6 ? 1.5 : 1);
+            ctx.drawImage(p.c, Math.round(v * v * (v + 3 * u) * f.x + u * u * (u + 3 * v) * tx) - p.ax, Math.round(v * v * v * f.y + 3 * v * v * u * lerp(f.y, ty, 0.6) + 3 * v * u * u * lerp(ty, f.y, 0.45) + u * u * u * ty) - p.ay);
+        }
+        if (q.gold > 0) for (let k = 0; k < 4; k++) pic('sparkle' + (1 + Math.min(2, (0.5 - q.gold) * 6 | 0)), x + 12 + [-20, 14, -14, 26][k], y + 14 + [-6, -15, 15, 22][k], true);      // once, as the tenth comes
+    }
+    // At the finish: how many you have rung on this hill, of how many there are, and a star if you never had more. Each of the family has a best of his own: the bells
+    // hang where a rider's own hops go, so there are a few more of them for one than for another
+    // Where the road splits you can only take one: of the two rows of bells there the longer one counts
+    const most = c => c.forks.reduce((n, f) => { const on = c.bells.filter(b => b.x > f.x0 && b.x < f.end), high = on.filter(b => b.route === 'high').length; return n - Math.min(high, on.length - high); }, c.bells.length);
+    function rungs(keep) {
+        const race = G.race, id = bestKey() + '-' + race.player.id, n = race.player.bells, all = Math.max(n, most(race.c)), best = book('bells'), old = Number.isInteger(best[id]) && best[id] > 0 && best[id] <= all ? best[id] : 0;
+        if (keep) { G.star = opt.drive === 'you' && !G.test && !G.slowed && n > 0 && n >= old; if (G.star) store.set('bells', Object.assign(best, { [id]: n })); return; }
+        const box = $('rung'); box.hidden = !belled() || race.player.bag === undefined; if (box.hidden) return;
+        const g = $('rungbell').getContext('2d'), a = rig.prop('bell2'); g.clearRect(0, 0, 12, 14); g.drawImage(a.c, 0, 0);
+        $('rungsay').textContent = n + ' / ' + all; const star = G.star && !G.replaying; $('rungstar').style.display = star ? '' : 'none'; $('rungbest').textContent = !star && old ? 'BEST ' + old : '';
+    }
     // Going past somebody is an event: snow in their face, a bounce of the arrow, two notes up.
     // Being passed: they wave, two notes down.
     function passes() {
@@ -1718,6 +1844,7 @@
             G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
             const id = bestKey(), t = race.player.done, old = bestOf(id);
             G.record = opt.drive === 'you' && !G.test && !G.slowed && (!old || t < old);      // your own, at full speed
+            rungs(true);
             if (G.record) store.set('best3', Object.assign(bests(), { [id]: Math.round(t * 100) / 100 }));
         }
         G.place = mine.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === race.player && o.place === 2 ? 2 : 0; });
@@ -1802,6 +1929,7 @@
         if (paintShelf(L)) ctx.drawImage(shC, 0, 0);
         race.riders.forEach((r, i) => { if (!under(r, i) && S.onDeck(c, r.x)) shadow(r, i, spots[i], below(r)); });
         race.riders.forEach((r, i) => { if (!under(r, i)) stream(r, i, spots[i]); }); if (c.picks.length) signs();      // on the snow behind everybody, so that they hide no face, no heap and no hat
+        if (belled()) wakes();
         const cuts = [-LANE, 0, LANE, TRACK + 0.1];
         // over: whose face it would cross, if anybody's
         for (const p of puffs) { const x = scrX(p.x, p.z), y = scrY(p.y, p.z); p.over = p.star ? -1 : spots.findIndex(s => Math.abs(x - s.x - s.fr.fx) < 21 && y > s.y + s.fr.fy - 20 && y < s.y + s.fr.fy + 15); }
@@ -1818,7 +1946,7 @@
             if (!under(r, i)) rider(r, i, spots[i]);
             else if (room(r) < 2.3) { ctx.globalAlpha = 2.3 - room(r); rider(r, i, spots[i]); ctx.globalAlpha = 1; }      // where the bridge comes down he fades through it, not pops
             if (r.mound) pushed(r, spots[i], L);
-            wear(r, i, spots[i]); shows(i);
+            if (belled()) { if (!under(r, i)) belt(r, i, spots[i]); lost(i); } wear(r, i, spots[i]); shows(i);
             drawPuffs(L, -1, k ? spots[ORDER[k - 1]].z + 0.45 : -99, k < 2 ? spots[i].z + 0.45 : 99);
             bars.forEach(b => barSlice(b, cuts[k], cuts[k + 1], L, r.air ? 0 : clamp((1.7 - Math.abs(r.x - b.x)) / 0.4, 0, 1)));
             for (const b of c.boughs) if (shown(b.x, 4)) branch(b, i);      // over his back, and behind whoever is nearer
@@ -1834,6 +1962,7 @@
         if (G.scene.snow) snowfall(px);
         G.at = spots[1];                            // where he is in the picture, for film strips
         arrow(spots);
+        carried();
         edgeFaces(spots);
         if (six() && G.mode === 'race' && !race.player.done) course(race);
         if (six() && G.mode === 'race' && !G.replaying && race.tick < 150) versus(race);
@@ -2110,7 +2239,7 @@
             $('end').dataset.place = G.place;
             $('times').textContent = p.done.toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
             $('hillname').textContent = G.race.c.name; $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
-            head($('whoface'), me()); $('nextface').hidden = !six(); if (six()) head($('nextface'), G.coming || G.setup.near);
+            rungs(); head($('whoface'), me()); $('nextface').hidden = !six(); if (six()) head($('nextface'), G.coming || G.setup.near);
             $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : after().name;
         }
     }

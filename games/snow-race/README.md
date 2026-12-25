@@ -43,10 +43,11 @@ One for each of the family. The first four bring something new; the last two put
 
 What helps, and what doesn't:
 
-- **Egg nog** pushes you along for 2 seconds, on top of the speed you have. The further behind you are, the harder it pushes. It lies in the snow or comes in a present.
+- **Egg nog** pushes you along for 2 seconds, on top of the speed you have. The further behind you are, the harder it pushes. Orange arrows show which mug is yours, and stream out behind whoever is being pushed for as long as it lasts. Whoever drinks yells EGG NOG! It lies in the snow or comes in a present.
 - **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or a snowball to throw, and are kindest to whoever is behind.
 - **The top hat** is the magic one: 3 seconds of Jack Frost at your back, straight through any heap.
 - **The straw hat** packs you into a snowman for a second and a half. Tap to shake it off sooner.
+- **Every push sounds.** A swoosh up when it starts, a whirr for as long as you are being pushed, and a slide down when it is over: egg nog, polished ice, a whole trail of bells and the wind of the magic hat, each with a colour of its own.
 - **Polished ice** is quick if you stay down. **Branches** drop their snow on anyone who hops under them.
 
 ## Who is who
@@ -123,7 +124,7 @@ The look-back poses are drawings of their own, with the head really turned round
 - `game.js`: drawing, sound, input. It can't change a result.
 - `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
-- `places.js`: what stands along each hill and answers when you go up: the dog, the cows, the moose, the sleeping giant. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`.
+- `places.js`: what stands along each hill and answers when you go up: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the house with the lights. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.
@@ -158,4 +159,4 @@ These are the first two hills. The six have their own numbers: `SIX` and each le
 
 A recorded ghost to race against, two players, a proper finish photo, and family voices.
 
-Not yet tried on a physical phone, or by a child, and nobody has listened to the sounds yet.
+Not yet tried on a physical phone, or by a child, and the newest sounds have been measured but not listened to.

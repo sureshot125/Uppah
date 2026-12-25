@@ -50,7 +50,7 @@
     const OPT = { lit: false, alpha: undefined, flip: false, high: undefined }, opt = (lit, alpha, flip, high) => { OPT.lit = lit; OPT.alpha = alpha; OPT.flip = !!flip; OPT.high = high; return OPT; };      // always the same one: nothing for the dustman
     const LIT = { lit: true }, FLIP = { flip: true }, INK = '#1c1018';
     // Where the snow lies against the foot of each picture, from here to there. It is laid in the light of the hour: painted into the picture it went grey at night, a doormat. (draw.py writes this line.)
-    const LIP = { barrel: [-15, 15], birdbox1: [-9, 9], birdbox2: [-9, 9], blown0: [-16, 16], blown1: [-16, 16], book: [-48, 54], button: [-14, 14], candle: [-30, 38], clock1: [-27, 28], clock2: [-27, 28], comb: [-44, 48], curl1: [-29, 34], curl2: [-22, 35], curl3: [-11, 10], den: [-48, 50], fence: [-30, 30], gate1: [-36, 36], gate2: [-36, 36], home: [-70, 80], homesledge: [-14, 16], house0: [-51, 51], house1: [-71, 71], house2: [-45, 43], house3: [-59, 59], hurdle: [-16, 16], lampstump1: [-20, 20], lampstump2: [-20, 20], lpole: [-10, 10], mail1: [-10, 10], mail2: [-10, 10], mug: [-32, 40], pole: [-8, 9], shovel: [-21, 21], shroom0a: [-10, 10], shroom0b: [-10, 10], shroom1a: [-15, 15], shroom1b: [-15, 15], sign1: [-10, 10], sign2: [-10, 10], slamp: [-10, 10], slipper1: [-52, 54], slipper2: [-52, 54], snowman1: [-14, 14], snowman2: [-14, 14], sock: [-14, 28], souppot: [-26, 26], specs: [-48, 48], stump: [-20, 20], teddyflop: [-44, 26], teddysit: [-36, 36], teddyup: [-36, 36], woodpile: [-30, 30], zed1: [-20, 17], zed2: [-27, 23], zed3: [-36, 30] };
+    const LIP = { barrel: [-15, 15], birdbox1: [-9, 9], birdbox2: [-9, 9], blown0: [-16, 16], blown1: [-16, 16], book: [-48, 54], button: [-14, 14], candle: [-30, 38], clock1: [-27, 28], clock2: [-27, 28], comb: [-44, 48], crib: [-14, 14], curl1: [-29, 34], curl2: [-22, 35], curl3: [-11, 10], den: [-48, 50], fence: [-30, 30], gate1: [-36, 36], gate2: [-36, 36], home: [-70, 80], homesledge: [-14, 16], house0: [-51, 51], house1: [-71, 71], house2: [-45, 43], house3: [-59, 59], hurdle: [-16, 16], lampstump1: [-20, 20], lampstump2: [-20, 20], lpole: [-10, 10], mail1: [-10, 10], mail2: [-10, 10], mug: [-32, 40], pole: [-8, 9], shovel: [-21, 21], shroom0a: [-10, 10], shroom0b: [-10, 10], shroom1a: [-15, 15], shroom1b: [-15, 15], sign1: [-10, 10], sign2: [-10, 10], slamp: [-10, 10], slipper1: [-52, 54], slipper2: [-52, 54], snowman1: [-14, 14], snowman2: [-14, 14], sock: [-14, 28], souppot: [-26, 26], specs: [-48, 48], stump: [-20, 20], teddyflop: [-44, 26], teddysit: [-36, 36], teddyup: [-36, 36], woodpile: [-30, 30], zed1: [-20, 17], zed2: [-27, 23], zed3: [-36, 30] };
     const foot = (s, n, x, y, o) => { const l = LIP[n]; if (!l) return; const back = o && o.flip, a = x + (back ? -l[1] : l[0]), w = l[1] - l[0], col = s.L.css.bankHi; s.rect(a + 2, y - 1, w - 5, 1, col); s.rect(a, y, w, 2, col); s.rect(a + 3, y + 2, w - 9, 1, col); s.rect(a + w * 0.16, y - 2, w * 0.2, 1, col); s.rect(a + w * 0.6, y - 2, w * 0.24, 1, col); };
     const stand = (s, n, x, y, up, o) => { s.put(n, x, y - Math.round(up || 0), o); foot(s, n, x, y, o); };      // a picture that stands in the snow; up: how far it is off the ground just now
     const HALO = { lit: true, alpha: 1 }, HALOS = [6, 9, 14, 19, 26, 32], HALOES = HALOS.map((r, k) => 'halo' + k);
@@ -447,7 +447,37 @@
             const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); stand(s, HOUSES[o.k], x, y); s.put(HOUSESON[o.k], x, y, LIT); if (o.k !== 2) puffs(s, x + SMOKE[o.k][0], y + SMOKE[o.k][1], false, 3);
             const t = o.party ? (s.t + o.x) % 4 : ago(s, o, o.late || 0); if (t > 0 && t < 1.9) atDoor(s, x + DOORS[o.k], y, FOLK[o.who % 4], t, o.big || 0, o.deck);
         }, hop(s, o) { const x = s.X(o.x, o.z); if (x < s.W * 0.2 || o.party) return; if (ago(s, o) > 1.2) { o.big = Math.min(2, eve.doors / 3 | 0); eve.doors++; } o.late = x > s.W * 0.62 ? 0.16 : 0; hopped(s, o); } },
+        // The house with the lights. Here nobody comes to the door, every one of them stays shut: the lights themselves answer, one after the other from left to right, and twinkle for a while
+        lights: { wide: 8.7, draw(s, o) {
+            const X = o.x + 0.7, x = s.X(X, o.z), y = terrace(s, X, o.z), t = o.party ? (s.t + o.x) % 6 : ago(s, o, o.late); s.put('house4', x, y); s.put('house4on', x, y, LIT); snowed(s, X, o.z, 104, y);
+            const cx = X - 4.25, cy = s.Y(cx, o.z) + 3; s.put('crib', s.X(cx, o.z), cy); s.put('cribon', s.X(cx, o.z), cy, LIT); foot(s, 'crib', s.X(cx, o.z), cy);
+            for (let k = 0; k < GLEAM.length; k++) { const g = GLEAM[k]; gleam(s, g[0], k ? x + g[1] : s.X(cx, o.z), (k ? y : cy) + g[2], t - 0.04 - k * 0.06, k); }
+        }, hop(s, o) { if (o.party || !shows(s, o.x)) return; o.late = clamp((s.X(o.x + 0.7, LAWN) + 105 - s.W) / 350 - 0.35, 0, 0.5); hopped(s, o); } },       // on a narrow screen it is still coming in: then the lights wait for it a little
     };
+    const shows = (s, x) => { const q = s.X(x + 0.7, LAWN); return q > -60 && q < s.W + 120; };        // from its crib to its last garland, any of it that matters
+    const LAWN = -5.4;     // a little nearer than the other houses: it is the highest, and all of it has to be in the picture
+    // what shines on it, from left to right, measured from its middle
+    const GLEAM = [['crib', 0, -9], ['vine', -98, 0], ['star', -82, -28], ['vine', -58, 0], ['door', -37, -18], ['vine', -17, 0], ['bow', -9, -74], ['bow', 15, -74], ['vine', 25, 0], ['bow', 39, -74], ['vine', 97, 0]];
+    const SHINE = { crib: [0, 15, 0, 0], vine: [-16, 15, 3, 12], star: [0, 17, 0, 0], door: [0, 17, 0, 0], bow: [4, 14, 6, 5] }, BRIGHT = { vine: ['h4vine1', 'h4vine2'], star: ['h4star1', 'h4star2'], bow: ['h4bow1', 'h4bow2'] }, BOXES = ['h4box1', 'h4box2'];       // the middle of the light and how far it goes, and how far to the side and up and down it twinkles
+    const spark = (s, x, y, r) => { s.rect(x - r, y, r * 2 + 1, 1, '#fff3b8'); s.rect(x, y - r, 1, r * 2 + 1, '#fff3b8'); if (r > 2) s.rect(x - 1, y - 1, 3, 3, '#ffffff'); else s.rect(x, y, 1, 1, '#ffffff'); };
+    function gleam(s, what, x, y, t, k) { // one of them: it flares up, twinkles for some seconds and grows quiet again. Before that a little of it comes and goes by itself
+        const on = t > 0 && t < 3.6, q = on ? Math.max(0, 1 - t / 0.7) : 0, a = on ? Math.min(1, (3.6 - t) / 0.9) : s.calm ? 0 : 0.45 * Math.max(0, Math.sin(s.t * 1.1 + k * 2.3)), h = SHINE[what], pic = BRIGHT[what], f = s.calm ? 0 : (s.t * 2.2 + k * 0.6 | 0) & 1; if (a <= 0.03) return;
+        if (q) s.disc(x, y + h[0], h[1] + Math.round(q * 7), '#fff3b8', 0.42 * q);
+        if (pic) s.put(pic[f], x, y, opt(true, a)); if (what === 'bow') s.put(BOXES[f], x, y + 19, opt(true, a));
+        if (!on || s.calm) return; if (q > 0.1) spark(s, x, y + h[0], Math.round(q * 9));
+        if (h[2]) for (let j = 0; j < 2; j++) { const u = s.t * 1.3 + k * 0.37 + j * 0.5, n = Math.floor(u) * 7 + k * 5 + j * 3, r = Math.round(Math.sin((u % 1) * Math.PI) * 3 * a); if (r) spark(s, x + n % (h[2] * 2 + 1) - h[2], y + h[0] + n * 5 % (h[3] * 2 + 1) - h[3], r); }
+    }
+    // It is so wide that the bank falls away under it. So it stands a little deeper than the bank on the high side, and there is snow heaped up under it on the low side
+    const terrace = (s, x, z) => { let y = 1e9; for (let d = -3.4; d < 3.5; d += 1.7) y = Math.min(y, s.Y(x + d, z)); return y + 6; };
+    function snowed(s, x, z, half, y) {
+        const X = s.X(x, z), css = s.L.css;
+        for (let d = -half - 24; d < half + 24; d += 8) {
+            const g = Math.round(s.Y(x + (d + 4) / 29, z)), n = (d * 7 + 903) % 3, out = clamp((Math.abs(d + 4) - half) / 24, 0, 1), top = Math.round(s.lerp(Math.min(g, y - 1) - (n >> 1), g, s.smooth(out))), end = Math.max(g, out ? 0 : y) + 2 + n; if (end - top < 2) continue;
+            s.rect(X + d, top, 8, end - top, css.bankHi); if (end - top > 6) s.rect(X + d + n, top + 5 + n, 6, 1, css.bankLo); if (end - top > 13) s.rect(X + d + 2 - n, top + 12 - n, 5, 1, css.bankLo);
+        }
+    }
+    const CHIMES = [1047, 1319, 1568, 2093, 1760, 2093, 2637];
+    const chimes = s => { if (first(s)) CHIMES.forEach((f, k) => s.note(f, 0.2 + k * 0.1, 0.28, 0.03, 'triangle')); };      // a soft run of bells, as quick as the lights
     const BITS = [[['woodpile', -0.9], ['shovel', 1.2]], [['homesledge', -1], ['barrel', 0.1], ['barrel', 1.2]], [['shovel', -1.1], ['snowman1', 0.6]], [['barrel', -1.2], ['woodpile', 0.8]]];
     const DOORS = [-20, 18, -14, 0], SMOKE = [[27, -112], [-34, -102], [0, 0], [32, -88]], FOLK = ['gran', 'cook', 'cat', 'homekid'], ARM = { gran: [8, -18], cook: [10, -17], cat: [7, -13], homekid: [6, -13] };
     const SPOON = ['spoon0a', 'spoon1a', 'spoon2a'], SPOONB = ['spoon0b', 'spoon1b', 'spoon2b'], ARMA = { gran: 'granarma', cook: 'cookarma', cat: 'catarma', homekid: 'homekidarma' }, ARMB = { gran: 'granarmb', cook: 'cookarmb', cat: 'catarmb', homekid: 'homekidarmb' };
@@ -477,7 +507,7 @@
         build(c) {
             const a = part(6, 1, c), b = part(6, 2, c), L = c.length, ramp = c.ramps.length ? c.ramps[c.ramps.length - 1].x : L * 0.96, last = ramp > L - 60 ? ramp : L * 0.96, taken = [], out = [], many = {};
             VALE.forEach(h => { h.on.fill(0); h.lit = 0; });
-            Object.assign(eve, { c, a, b, n: 0, at: undefined, bell: -9, w: 0, cubs: [], back: -1, den: 0, home: -1, ramp: last, doors: 0, lamps: [], next: 0 });
+            Object.assign(eve, { c, a, b, n: 0, at: undefined, bell: -9, w: 0, cubs: [], back: -1, den: 0, home: -1, ramp: last, doors: 0, lamps: [], next: 0, lights: [] });
             const wood = x => x > a - 6 && x < b, wideOf = what => EVENING[what].wide;
             const put = (what, x, more) => { const w = EVENING[what]; out.push(Object.assign({ x, z: w.water ? -5 : wood(x) ? -6.5 : what === 'hogs' ? -4.7 : ZH, k: many[what] = (many[what] === undefined ? -1 : many[what]) + 1 }, w, { hop: w.hop === none ? none : answer, reply: w.hop }, more)); };      // in the wood behind the lanterns: the strip along the track belongs to the fox
             const g = c.gifts.find(q => q.x < a), low1 = spot(c, g ? g.x + 2.5 : 22, 10.4, taken); if (low1 !== null) put('gate', low1);      // the parcel hangs over the garden gate
@@ -492,15 +522,18 @@
             out.push(...strings(c, first, eve.den - 3.4), ...strings(c, eve.den + 3.6, b - 3));
             const hops = upAt(c, b + 1, last - 12).filter(o => o.sure && !o.water && !o.ramp && !c.forks.some(f => o.x > f.x0 - 9 && o.x < f.end)), shut = []; let h = 0;      // shut: from here to there a lamp would stand in front of something
             const house = (at, kind, w) => { put('house', at, { k: kind, who: h++, wide: w, z: -6.6, deck: c.forks.some(f => at + w / 2 > f.deck && at - w / 2 < f.end) }); shut.push(at + 2.1 - w / 2, at + 2.1 + w / 2); };
-            for (const o of hops.length > 2 ? [hops[0], hops[hops.length - 2]] : hops.slice(0, 1)) { const x = spot(c, o.x + 6.5, 5, taken, 3); if (x !== null) { put('soup', x); shut.push(x, x + 4.8); } }
+            const grand = (x, reach) => { if (eve.lights.length > 1 || eve.lights.some(q => Math.abs(q - x) < 40)) return; const w = EVENING.lights.wide, at = spot(c, x, w, taken.concat(c.forks.map(f => [(f.x0 + f.end) / 2, f.end - f.x0])), reach); if (at !== null) { taken.push([at, w]); put('lights', at, { z: LAWN, hop: EVENING.lights.hop }); eve.lights.push(at); shut.push(at + 1.73 - w / 2, at + 1.73 + w / 2); } };
+            if (hops.length) { grand(hops[0].x + 8, 2); grand(hops[hops.length - 1].x + 8, 2); } for (const f of [0.3, 0.8, 0.55]) grand(b + (last - b) * f, 12);       // and if there is no room there, anywhere: twice it has to be
+            for (const x of eve.lights) { const at = spot(c, x + 7.7, 6.2, taken, 2.5); if (at !== null) { out.push(...P.nuts(at, -5.6, 0.6, last - 8)); shut.push(at - 1.4, at + 5); } }       // the three nutcrackers beside it, before the soup takes their place. All they do is in places_12.js
+            for (const o of hops.length > 2 ? [hops[1], hops[hops.length - 2]] : hops.slice(0, 1)) { const x = spot(c, o.x + 6.5, 5, taken, 3); if (x !== null) { put('soup', x); shut.push(x, x + 4.8); } }
             const rows = []; for (let x = b + 1.5, k = 0, n = 0; x < last - 11; k++) { // the street, up to a little before the ramp: the last house is yours. Down beside the bridge only the tall houses show
                 const deep = c.forks.some(f => x + 4 > f.x0 && x < f.end), what = deep ? 'house' : STREET[k % STREET.length], kind = deep ? n % 2 * 2 : [0, 1, 3, 2][n % 4], w = what === 'house' ? BROAD[kind] : EVENING[what].wide, at = spot(c, x + w / 2, w, taken, 5); rows.push(x); x += w + 1.2;
                 if (at === null) continue; if (what === 'house') { house(at, kind, w); n++; } else { put(what, at); shut.push(at + 2 - w / 2, at + 2 + (what === 'mail' ? 3 : w / 2)); }
             }
             for (let x = b - 4, was = -99; x < last - 6; x += 0.25) if (x - was > 8 && !wetAt(c, x, 1.4) && !c.boughs.some(k => Math.abs(k.x - x) < 2.2) && !shut.some((q, k) => k % 2 === 0 && x + 1.54 > q - 0.25 && x + 1.54 < shut[k + 1] + 0.25)) { put('lamp', was = x, { z: -4.8 }); }       // in the gaps between the houses, never in front of a window
             out.push(Object.assign({ x: L + 0.5, z: -6.6, k: 1, who: 1, party: true, big: 1 }, EVENING.house));
-            for (const [d, what, k] of [[20.4, 'house', 1], [26.4, 'house', 0], [31.6, 'house', 3]]) again(out, Object.assign({ x: L + d, z: -6.6, k, who: k, party: true, big: 1 }, EVENING[what]));
-            for (const d of [17.2, 24.2]) again(out, Object.assign({ x: L + d, z: -4.8, k: 0 }, EVENING.lamp));
+            for (const [d, what, k] of [[20.4, 'house', 1], [27.7, 'lights', 0], [34.6, 'house', 0]]) again(out, Object.assign({ x: L + d, z: what === 'lights' ? LAWN : -6.6, k, who: k, party: true, big: 1 }, EVENING[what]));
+            for (const d of [17.2, 32.2]) again(out, Object.assign({ x: L + d, z: -4.8, k: 0 }, EVENING.lamp));
             out.push(...clear(1, a - 4, [9, 12, 8], [4.5, 3.5, 5]), ...clear(b, L + 9, [15, 19], [2.6, 3]));
             nearby(out, c, 0, a, 34, ['hog'], 6); nearby(out, c, a, b, 27, ['hog'], 6); nearby(out, c, b, last - 8, 36, ['hog'], 6);
             // the valley, the wood and the fox go along with you. This one is asked first, so its sound is the one that is heard
@@ -512,7 +545,8 @@
                     for (const l of eve.lamps) if (!l.at && s.X(l.x, -5) > x0 && many-- > 0) l.at = s.t + 0.05 + k++ * 0.05;
                     if (eve.w % 3 === 0 && eve.cubs.length < 3 && s.px > a) eve.cubs.push(s.t);
                     ring(s, WOODEN[eve.w % 4], 0.25, 0.04, 'triangle');
-                } else if (!field && s.px < last - 6) ring(s, PAN[eve.n % 3], 0.07, 0.06, 'square', PAN[eve.n % 3] * 4 / 3);       // a spoon on a pan
+                } else if (s.px < last - 8 && eve.lights.some(x => shows(s, x))) chimes(s);      // not in the last metres: your own windows have a tune, and it needs the room
+                else if (!field && s.px < last - 6) ring(s, PAN[eve.n % 3], 0.07, 0.06, 'square', PAN[eve.n % 3] * 4 / 3);       // a spoon on a pan
                 else if (!field) ring(s, 392, 0.9, 0.035, 'triangle', 523, 0.05);      // home
             } });
             out.push({ x: 0, z: -4.6, from: a - 10, to: eve.den + 12, draw: trotter });

@@ -1000,7 +1000,7 @@
     // them at once, and it is shut when a race begins, so that no cow goes on mooing on the next hill.
     let beside = [];       // from when to when each of them sounds
     function curtain() {
-        shouted = -9; const ac = snd.ac; if (!ac) return; if (snd.side) snd.side.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+        shouted = yell.at = -9; const ac = snd.ac; if (!ac) return; shut(); if (snd.side) snd.side.gain.setTargetAtTime(0, ac.currentTime, 0.03);
         snd.side = ac.createGain(); snd.side.gain.value = 2.2; snd.side.connect(snd.out); beside = [];
     }
     const aside = (make, when) => (...a) => { // when: which of the numbers says how much later
@@ -1033,18 +1033,46 @@
     let shouted = -9;
     function shout(big) {
         const ac = snd.ac; if (!ac) return;
-        const t = ac.currentTime, vol = 0.85 * (t - shouted < 0.7 ? 0.45 : 1), p = 1.06 * (1 + 0.14 * big); shouted = t;
-        if (!snd.crush) {
-            const c = new Float32Array(512); for (let i = 0; i < 512; i++) c[i] = Math.round((i / 256 - 1) * 128) / 128;
-            snd.crush = ac.createWaveShaper(); snd.crush.curve = c; snd.crush.connect(snd.out);
-        }
-        const g = ac.createGain(), o = ac.createOscillator(), f = ac.createBiquadFilter();
+        const t = ac.currentTime, vol = 0.85 * (t - shouted < 0.7 ? 0.45 : 1), p = 1.06 * (1 + 0.14 * big), ring = () => [523, 659, 784].forEach((n, i) => note(n * (1 + 0.12 * big), 0.15 + i * 0.05, 0.12, 0.06 * vol));
+        if (yell.mine && t - yell.at < 0.62) { ring(); return; }      // he is still saying the other thing: the hop rings all the same
+        shut(); shouted = t; const g = ac.createGain(), o = ac.createOscillator(), f = ac.createBiquadFilter();
         g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + 0.08); g.gain.linearRampToValueAtTime(vol * 0.02, t + 0.1);
         g.gain.setValueAtTime(vol * 0.02, t + 0.13); g.gain.linearRampToValueAtTime(vol, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
         o.type = 'sawtooth'; o.frequency.setValueAtTime(280 * p, t); o.frequency.exponentialRampToValueAtTime(480 * p, t + 0.09); o.frequency.exponentialRampToValueAtTime(340 * p, t + 0.2);
         f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1250, t + 0.09);
-        o.connect(f); f.connect(g); g.connect(snd.crush); o.start(t); o.stop(t + 0.36);
-        [523, 659, 784].forEach((n, i) => note(n * (1 + 0.12 * big), 0.15 + i * 0.05, 0.12, 0.06 * vol));
+        o.connect(f); f.connect(g); g.connect(snd.said = lips()); o.start(t); o.stop(t + 0.36); ring();
+    }
+    // What is said goes out through here, a little rough, like an old game, and one thing at a time: shut() stops an "egg nog" in the middle of a word
+    const shut = () => { if (yell.g) yell.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.012); yell.g = null; };
+    function lips() {
+        const ac = snd.ac, l = ac.createGain();
+        if (!snd.crush) {
+            const c = new Float32Array(512); for (let i = 0; i < 512; i++) c[i] = Math.round((i / 256 - 1) * 128) / 128;
+            snd.crush = ac.createWaveShaper(); snd.crush.curve = c; snd.crush.connect(snd.out);
+        }
+        l.connect(snd.crush); return l;
+    }
+    // "Egg nog!" The same buzz, but through a whole mouth: three filters, which stand where the tongue puts them. Egg: a short open e, and the
+    // tongue shuts it off. Nog: a hum through the nose, a long open o that slides down, shut off again, and a puff of air as the tongue lets go.
+    // Everybody has a voice of his own: how high it is, how small the mouth (a child's is), and how much louder it has to be to sound as loud as the others
+    const THROAT = { ansel: [365, 1.16, 0.95], mama: [268, 1.15, 0.95], gigi: [232, 1.14, 1.15], mario: [194, 1.04, 1.16], domdom: [178, 1, 1.2], dada: [160, 0.98, 1.45], papa: [142, 0.94, 1.4], snowman: [98, 0.9, 1.15] };
+    const TONGUE = [ // seconds, then where the three filters stand, in Hz, and how much of the upper two is let through
+        [0, 610, 1880, 2510, 1], [0.07, 595, 1880, 2510, 1], [0.14, 330, 2200, 2360, 0.8], [0.15, 220, 2200, 2360, 0], // egg
+        [0.2, 240, 1560, 2450, 0.22], [0.29, 264, 1560, 2500, 0.22], [0.31, 610, 1560, 2600, 0.8], [0.355, 720, 1210, 2510, 1], [0.565, 695, 1210, 2510, 1], [0.615, 360, 1480, 2220, 0.6], [0.625, 220, 1480, 2220, 0]]; // nog
+    const BREATH = [[0, 0], [0.037, 1], [0.105, 1], [0.14, 0.5], [0.15, 0.07], [0.2, 0.07], [0.215, 0.42], [0.29, 0.42], [0.355, 1.1], [0.545, 1], [0.615, 0.5], [0.625, 0.06], [0.675, 0]];
+    const TUNE_DOWN = [[0, 1], [0.105, 1.07], [0.15, 1.02], [0.2, 0.86], [0.29, 0.9], [0.355, 1], [0.615, 0.75]];
+    const yell = { at: -9, mine: false, g: null };
+    function eggnog(id, mine) {
+        const ac = snd.ac; if (!ac) return;
+        const t = ac.currentTime, [high, small, more] = THROAT[id] || THROAT.ansel, way = (what, list, n, k) => list.forEach((q, i) => what[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](q[n] * k, t + q[0]));
+        shut(); if (snd.said) snd.said.gain.setTargetAtTime(0, t, 0.012);
+        yell.at = t; yell.mine = mine; const out = yell.g = lips(), g = ac.createGain(), o = ac.createOscillator(); out.gain.value = more * (mine ? 1 : 0.4);
+        o.type = id === 'snowman' ? 'square' : 'sawtooth'; way(o.frequency, TUNE_DOWN, 1, high); way(g.gain, BREATH, 1, 1); g.connect(out);
+        [[1, 6], [-0.7, 11], [0.45, 10]].forEach(([much, q], i) => { // each the other way up than the one before, or they would eat each other in between
+            const f = ac.createBiquadFilter(), a = ac.createGain(); f.type = 'bandpass'; f.Q.value = q; way(f.frequency, TONGUE, i + 1, small); if (i) way(a.gain, TONGUE, 4, much); else a.gain.value = much; o.connect(f); f.connect(a); a.connect(g);
+        });
+        o.start(t); o.stop(t + 0.68);
+        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), p = ac.createGain(); s.buffer = snd.buf; f.type = 'bandpass'; f.Q.value = 2; f.frequency.value = 1700 * small; way(p.gain, [[0.665, 0], [0.67, 0.15], [0.71, 0]], 1, 1); s.connect(f); f.connect(p); p.connect(out); s.start(t + 0.665, 0.1, 0.06);
     }
     const jingle = place => (place === 1 ? [523, 659, 784, 1047, 1319] : place === 2 ? [523, 659, 784, 659] : [440, 523, 440]).forEach((f, i) => note(f, i * 0.1, 0.22, 0.12));
 
@@ -1084,7 +1112,7 @@
         G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune(), skill: G.setup.skill });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
         G.pilot = mode === 'title' || opt.drive === 'ai' ? S.makeBot(AI, c, seed + 3) : null;
-        G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.rocks = []; G.shows = []; G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null; G.gone = {}; G.gap = [];
+        G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.rocks = []; G.shows = []; G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.sips = [null, null, null]; G.tap = false; G.test = false; G.ahead = null; G.gone = {}; G.gap = [];
         G.scene = hills()[G.hill].scene || {}; G.lay = layout(c); G.light = lightCurve(c, G.scene.light);
         G.trail = [0, 1, 2].map(() => new Uint8Array(c.n)); drifts.forEach((d, k) => { if (k.startsWith(c.id + '|')) d.fresh = true; else drifts.delete(k); });
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
@@ -1142,7 +1170,7 @@
         parade();
         const held = G.pilot && !race.player.done ? G.pilot(race.player, race.Ts[1]) : G.replaying && !race.player.done ? G.replaying(race.tick)  : !G.fresh && (G.held || G.tap);
         if (G.fresh) G.fresh = false; else G.tap = false;     // a new finger while another rests: let go for one tick, then press
-        G.hopT += DT; G.bubble = Math.max(0, (G.bubble || 0) - DT); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
+        G.hopT += DT; G.bubble = Math.max(0, (G.bubble || 0) - DT); G.sips.forEach((q, i) => { if (q && (q.t += DT) > SIP) G.sips[i] = null; }); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
         G.shown = held;
         race.step(held);
         // the hand shows when to press, also to someone who has left a finger down
@@ -1171,7 +1199,7 @@
                     if (me && G.along) { G.hopT = 0; G.hops++; lend(c); for (const o of G.spots) if (o.hop && inView(o)) o.hop(kit, o); }
                     puff(r.x - 0.3, r.y, z, me ? 12 + e.up * 8 | 0 : 6, { w: 1.6, sp: 4, vx: v * 0.35, vy: 2.2, r: 2.8, life: 0.55 });
                     RIG.kick(G.moods[i]); r.self = e.size < 1;      // the arms are half-way up in the very first frame
-                    if (me) { if (e.size === 1) { shout(e.up); G.bubble = 0.62; } else { note(330, 0, 0.09, 0.07); note(440, 0.05, 0.12, 0.06); } G.bounce = 1; if (snd.g) snd.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.008); }
+                    if (me) { if (e.size === 1) { shout(e.up); G.bubble = 0.62; if (G.sips[1] && G.sips[1].t > SAID) G.sips[1] = null; } else { note(330, 0, 0.09, 0.07); note(440, 0.05, 0.12, 0.06); } G.bounce = 1; if (snd.g) snd.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.008); }
                 }
                 if (e.type === 'flap' && e.lift) again_up(r, i, z, v, me, e.n || 1);
                 else if (e.type === 'flap') { RIG.kick(G.moods[i]); if (me) whoosh(900, 1500, 0.09, 0.24); }       // a press in mid-air still gets an answer
@@ -1208,6 +1236,97 @@
         const t = snd.ac.currentTime, vol = t - chirped < 0.45 ? 0.7 : 1, f = 622 * Math.pow(2, CHIRP[Math.min(CHIRP.length, n) - 1] / 12); chirped = t;
         note(f, 0, 0.1, 0.17 * vol, 'triangle', f * 1.5); whoosh(700, 1300, 0.1, 0.14 * vol);
     }
+    // ── the sound of being fast ──────────────────────────────────────────────────────────────
+    // Whatever pushes you along sounds alike, so that one learns it: a gust that swoops up, a whirr that sings for exactly as long as the push lasts,
+    // higher the faster you go, and a sigh downwards when it is over. On top each has something of its own: the egg nog hums a merry tune, the ice is
+    // glass, the wind sparkles, and a row of bells has its bells. Noise alone would drown in the sliding, which is noise too: these have a pitch.
+    // Each is worked out once, while nobody is waiting for it, and from then on only played, one at a time: two sounds, turned up and down.
+    const dash = (() => {
+        const HZ = 32000, LONG = 1.5;       // samples a second; seconds of whirr, which goes round and round without a seam
+        // In C, like the other tunes. up: the swoops of the gust, [when, from where to where in Hz, in how many seconds, how much breath is in it, how loud]. chord: what the whirr sings, [Hz, how much].
+        // gust, whirr: its own notes in each, [when, Hz, how much, how long it rings]; wood: they are struck on wood, not on glass. loud: the gust, the whirr
+        const SORTS = {
+            nog: { up: [[0, 392, 1047, 0.3, 0.5, 1], [0.6, 523, 1319, 0.26, 0.5, 0.6]], chord: [[392, 0.45], [523, 0.9], [659, 0.8], [784, 1], [1047, 0.7], [1568, 0.35]], loud: [0.78, 0.5], wood: true,
+                gust: [[0.06, 523, 0.5, 0.2], [0.13, 659, 0.5, 0.2], [0.2, 784, 0.5, 0.2], [0.27, 1047, 0.7, 0.3], [0.7, 784, 0.6, 0.2], [0.79, 1047, 0.6, 0.2], [0.88, 1319, 0.7, 0.35]],
+                whirr: [523, 784, 659, 784, 1047, 784, 659, 784].map((f, k) => [k * LONG / 8, f, 0.55, 0.16]) },
+            ice: { up: [[0, 440, 2093, 0.36, 0.7, 1]], chord: [[523, 0.3], [784, 0.7], [1047, 1], [1568, 0.9], [2093, 0.5]], loud: [0.78, 0.5],
+                gust: [[0.1, 1568, 0.35, 0.4], [0.2, 2093, 0.4, 0.5], [0.3, 3136, 0.3, 0.5]], whirr: [[0.1, 2093, 0.3, 0.5], [0.5, 3136, 0.16, 0.5], [0.85, 2349, 0.28, 0.5], [1.2, 1568, 0.3, 0.5]] },
+            bells: { up: [[0, 440, 1568, 0.32, 0.7, 1]], chord: [[523, 0.3], [784, 0.9], [1047, 1], [1568, 0.7], [2093, 0.3]], loud: [0.65, 0.43], gust: [], whirr: [] },        // the softest: a good rider hears it twenty times in a race
+            wind: { up: [[0, 440, 1760, 0.48, 1, 1]], chord: [[587, 0.5], [784, 1], [1175, 1], [1568, 0.8], [2349, 0.4]], loud: [0.78, 0.5],
+                gust: [784, 988, 1175, 1568, 1976, 2349, 3136].map((f, k) => [0.06 + k * 0.065, f, 0.3, 0.25]), whirr: [2349, 1568, 3136, 1976, 2637, 1568, 2349, 3520, 1976, 3136, 1760, 2637].map((f, k) => [k * LONG / 12 + k % 3 * 0.02, f, 0.2, 0.16]) },
+        };
+        function strike(d, [at, f, much, ring], wood, round) {
+            const from = at * HZ | 0, n = ring * 2 * HZ | 0;
+            for (const [up, loud, soon] of [[1, 1, 1], wood ? [3.9, 0.22, 0.25] : [2.76, 0.12, 0.35]]) {
+                const w = 2 * Math.PI * f * up / HZ, keep = Math.exp(-4.6 / (ring * soon * HZ)), c = 2 * keep * Math.cos(w), e = keep * keep; let y2 = 0, y1 = much * loud * keep * Math.sin(w);
+                for (let i = 1; i < n && (round || from + i < d.length); i++) { d[(from + i) % d.length] += y1 * (i < 90 ? i / 90 : i > n - 400 ? (n - i) / 400 : 1); const y = c * y1 - e * y2; y2 = y1; y1 = y; }
+            }
+        }
+        const even = (d, n) => { let s = 0; for (let i = 0; i < n; i++) s += d[i] * d[i]; const g = 0.1 / Math.sqrt(s / n); for (let i = 0; i < d.length; i++) d[i] *= g; return d; };        // each as loud as the others
+        function gust(q) { // two voices a fifth apart that climb, and a breath of air that climbs with them. The higher, the rounder: never shrill
+            const R = S.rng(77), N = Math.round(HZ * (q.gust.length ? 1.3 : 0.9)), d = new Float32Array(N);
+            for (const [at, f0, f1, secs, breath, loud] of q.up) for (let i = at * HZ | 0, n = 0, a = 0, b = 0, lo = 0, air = 0; i < N; i++, n++) {
+                const t = n / HZ, u = Math.min(1, t / secs), f = f0 * Math.pow(f1 / f0, 1 - Math.pow(1 - u, 1.7)), c = 2 * Math.sin(Math.PI * Math.min(5000, f * 2) / HZ), h = Math.min(1, 900 / f);
+                a += 2 * Math.PI * f / HZ; b += 2 * Math.PI * f * 1.503 / HZ; lo += c * air; air += c * (R() * 2 - 1 - lo - 0.4 * air);
+                d[i] += loud * Math.min(1, t / 0.014) * (0.7 + 0.3 * u) * Math.exp(-Math.max(0, t - secs) / 0.13) * (Math.sin(a) + 0.55 * Math.sin(b) + h * (0.45 * Math.sin(2 * a) + 0.2 * Math.sin(2 * b) + 0.2 * h * Math.sin(3 * a)) + breath * air);
+            }
+            for (const n of q.gust) strike(d, n, q.wood); for (let i = 1; i < 900; i++) d[N - i] *= i / 900; return even(d, 0.45 * HZ);
+        }
+        function whirr(q) { // breath through a row of pipes, each fluttering a little after the one before, like a pinwheel. It begins a little before the beginning, so that what rings at the end is there already
+            const R = S.rng(31), N = LONG * HZ, d = new Float32Array(N), air = Float32Array.from({ length: N }, () => R() * 2 - 1);
+            q.chord.forEach(([f, much], n) => {
+                const w = 2 * Math.PI * f / HZ, a = Math.sin(w) / 44, c = 2 * Math.cos(w) / (1 + a), e = (1 - a) / (1 + a), g = much * a / (1 + a) * 9 / Math.sqrt(f / 1000), tone = 2 * Math.PI * Math.round(f * LONG) / N, c2 = 2 * Math.cos(tone); let y1 = 0, y2 = 0, s1 = 0, s2 = -Math.sin(tone) * much * 0.3, beat = 1;
+                for (let i = -8000; i < N; i++) {
+                    const y = g * (air[i < 0 ? i + N : i] - air[i < 2 ? i + N - 2 : i - 2]) + c * y1 - e * y2; y2 = y1; y1 = y; if (i < 0) continue;
+                    if (!(i & 15)) beat = 1 + 0.4 * Math.sin(2 * Math.PI * (14 * i / N + n * 0.23)); d[i] += (y + s1) * beat; const s = c2 * s1 - s2; s2 = s1; s1 = s;
+                }
+            });
+            for (const n of q.whirr) strike(d, n, q.wood, true); return even(d, N);
+        }
+        const made = {}, make = (k, what) => made[k + what] = made[k + what] || (what === 'gust' ? gust : whirr)(SORTS[k]);
+        (function ahead(l, wait) { if (l.length) setTimeout(() => { try { make(...l[0]); } catch (e) { console.error(e); } ahead(l.slice(1), 90); }, wait); })(['bells', 'ice', 'nog', 'wind'].flatMap(k => [[k, 'gust'], [k, 'whirr']]), 1500);
+        const key = () => { try { return Math.pow(2, (window.SnowMusic && SnowMusic.key ? SnowMusic.key() : 0) / 12); } catch (e) { return 1; } };        // so that it fits the music
+
+        let now = null, broken = false;       // what sounds: { k, race, at: since when, word: until when somebody says "egg nog", key, top: how loud its gust is, rate, vol, wide, whirr and gust: [the sound, its loudness] }
+        const awake = () => !broken && snd.ac && snd.ac.state === 'running', safe = (f, no) => (...a) => { try { return f(...a); } catch (e) { broken = true; console.error(e); return no; } };       // while the phone is locked the clock stands still. And if something in here breaks, the race goes on without it
+        function play(k, what, loop, rate) {
+            const ac = snd.ac, s = ac.createBufferSource(), g = ac.createGain(); let d = make(k, what);
+            if (!d.duration) { const b = ac.createBuffer(1, d.length, HZ); b.getChannelData(0).set(d); d = made[k + what] = b; }
+            s.buffer = d; s.loop = loop; s.playbackRate.value = rate; g.gain.value = 0; s.connect(g); g.connect(snd.out); s.onended = () => g.disconnect(); s.start(ac.currentTime); return [s, g.gain];
+        }
+        const fade = ([s, g], tc, wait) => { const t = snd.ac.currentTime + (wait || 0); g.cancelScheduledValues(t); g.setTargetAtTime(0, t, tc); s.stop(t + tc * 8); };
+        function stop(tc) { const q = now; now = null; if (q) { fade(q.whirr, tc); if (q.gust) fade(q.gust, tc); } }
+        function sigh() { // it is over: everything slides down and fades
+            const q = now, t = snd.ac.currentTime; now = null; if (q.gust) fade(q.gust, 0.05); q.whirr[0].playbackRate.setTargetAtTime(q.rate * 0.5, t, 0.16); q.whirr[1].setTargetAtTime(q.vol * 1.2, t, 0.03); fade(q.whirr, 0.1, 0.16);
+        }
+        function sing(k, anew) { // from now on it is this one that sounds
+            const t = snd.ac.currentTime, tune = key(), rate = anew ? 0.6 * tune : now.rate; stop(anew ? 0.03 : 0.1);
+            now = { k, race: G.race, at: anew ? t : -9, word: anew && yell.mine && t - yell.at < 0.6 ? yell.at + 0.64 : -9, key: tune, top: SORTS[k].loud[0], rate, vol: 0, wide: 0, whirr: play(k, 'whirr', true, rate), gust: anew ? play(k, 'gust', false, tune) : null };
+        }
+        const pushes = (k, r) => k === 'wind' ? r.wind > 0 : k === 'nog' ? r.nog > 0 : r.zip > 0 && r.zipV > 11, sort = r => pushes('wind', r) ? 'wind' : pushes('nog', r) ? 'nog' : pushes('ice', r) ? r.zipV < 13 ? 'bells' : 'ice' : '';
+        function steer(r) {
+            const t = snd.ac.currentTime, T = G.race.Ts[1], want = Math.max(r.wind > 0 ? T.windV : 0, r.nog > 0 ? r.nogTo || T.nogV : 0, r.zip > 0 ? r.zipV : 0) || 12, short = want - (r.air ? r.vx : r.v), word = t < now.word;       // while the word is said both make room for it
+            const rate = now.key * (1 - clamp((short - 0.3) * 0.035, 0, 0.25)), vol = SORTS[now.k].loud[1] * clamp(1 - short * 0.06, 0.5, 1) * (word ? 0.5 : 1), wide = now.top * (word ? t < now.at + 0.15 ? 0.6 : 0.5 : 1);
+            if (Math.abs(rate - now.rate) > 0.004) now.whirr[0].playbackRate.setTargetAtTime(now.rate = rate, t, 0.09);
+            if (Math.abs(vol - now.vol) > 0.01) now.whirr[1].setTargetAtTime(now.vol = vol, t, 0.09);
+            if (now.gust && wide !== now.wide) { now.gust[1].setTargetAtTime(wide, t, now.wide ? 0.03 : 0.003); now.wide = wide; }
+        }
+        // Something begins to push you: nog, ice, bells or wind
+        function go(k) {
+            const r = G.race.player; if (!awake() || G.mode !== 'race' || r.done || now && now.k === k && snd.ac.currentTime - now.at < 0.15) return;
+            if (k === 'bells' && now && now.k !== k && pushes(now.k, r)) { if (now.gust) fade(now.gust, 0.03); Object.assign(now, { at: snd.ac.currentTime, top: SORTS[k].loud[0], wide: 0, gust: play(k, 'gust', false, now.key) }); } else sing(k, true);      // bells in the middle of something bigger: only their gust, and the bigger one sings on
+            steer(r);
+        }
+        // Every frame: does it still, and is he free to be pushed? The answer is how much is left of the sliding noise: it steps back a little for the gust
+        function keep(r) {
+            if (!awake()) return 1;
+            if (now && (now.race !== G.race || G.mode !== 'race' || r.done)) stop(now.race === G.race && G.mode !== 'title' ? 0.06 : 0.012);
+            const stuck = r.pack > 0 || r.roll > 0, k = G.mode === 'race' && !r.done && !stuck && sort(r); if (!k) { if (now) { if (stuck) stop(0.03); else sigh(); } return 1; }
+            if (!now) sing(k, true); else if (!pushes(now.k, r)) sing(k, false);      // a push that nobody announced: out of a present, down from a long flight, or still there when he is out of the snowball. Or one is over and another goes on
+            steer(r); return snd.ac.currentTime - now.at < 0.5 ? 0.62 : 1;
+        }
+        return { go: safe(go), keep: safe(keep, 1) };
+    })();
     // ── power-ups: what you see and hear ─────────────────────────────────────────────────────
     const ICY = '#bfeaff', CREAM = '#e8b04a';
     function power(r, i, z, v, me) {
@@ -1216,16 +1335,18 @@
             if (t % 2 === 0) puff(r.x - 2.6 + RP() * 2, r.y + RP() * 2.1 - 0.1, z + 0.2, 1, { vx: v * 0.75, vy: 0, r: 2.6, life: 0.35, star: 'wind', col: ICY });
             if (t % 5 === i) puff(r.x - 1.2, r.y + 0.4, z + 0.2, 1, { w: 0.6, sp: 2, vx: v * 0.4, vy: 1.6, r: 2.2, life: 0.5, col: ICY });
         } else if (r.nog > 0 && t % 3 === i) puff(r.x - 1.1, r.y + 0.3, z + 0.2, 1, { w: 0.5, sp: 1.5, vx: v * 0.45, vy: 1.4, r: 2.6, life: 0.5, col: CREAM });
+        trail(r);
         for (const e of r.events) {
             const say = { nog: 'nog', magic: 'magic', straw: 'straw' }[e.type], what = e.type === 'gift' ? e.what : e.type;       // the same treat, unwrapped
             if (say) G.gone[i + ':' + e.i] = say;
             if (what === 'nog') {
+                cheers(r, i, z, me);
                 puff(r.x + 0.8, r.y + 0.9, z, 12, { w: 0.8, sp: 4, vx: v * 0.8, vy: 2.4, r: 2.4, life: 0.5, col: CREAM });
                 if (me) puff(r.x + 0.6, r.y + 1.2, z, 8, { w: 1.4, sp: 4, vx: v, vy: 2.8, life: 0.7, star: true });
-                if (me) { [262, 330, 392, 523].forEach((n, k) => note(n, k * 0.055, 0.1, 0.1, 'triangle')); whoosh(500, 2200, 0.5, 0.35); }
+                if (me) { dash.go('nog'); }
             } else if (what === 'magic') {
                 puff(r.x + 0.4, r.y + 1.4, z, 10, { w: 1.6, sp: 4, vx: v, vy: 2.6, life: 0.8, star: true });
-                if (me) { [784, 988, 1175, 1568, 1976].forEach((n, k) => note(n, k * 0.06, 0.2, 0.07, 'triangle')); whoosh(300, 3200, 1.1, 0.6); G.bounce = 1; }
+                if (me) { dash.go('wind'); G.bounce = 1; }
             } else if (e.type === 'straw') {
                 puff(r.x, r.y + 0.8, z, 26, { w: 1.8, sp: 5, vx: v * 0.3, vy: 3.4, r: 4, life: 0.7 });
                 if (me) { whoosh(900, 120, 0.3, 0.6); note(392, 0, 0.12, 0.12, 'triangle', 262); note(262, 0.13, 0.2, 0.12, 'triangle', 165); G.shake = 0.18; }
@@ -1238,6 +1359,47 @@
             } else if (e.type === 'burst') puff(r.x + 0.8, r.y + 0.5, z, 24, { w: 1.4, sp: 7, vx: v, vy: 4, r: 3.4, life: 0.7 });
         }
     }
+    // Whoever gets a mug says so, in a bubble by his head and out loud: a rival only if you can see him, and more quietly. There is never more than one
+    // voice, and a second's peace after it; and with a treat of yours just ahead a rival only gets his bubble, or he would take the word out of your mouth.
+    const SIP = 1.1, SAID = 0.5;      // seconds the bubble stays, and for how long not even an uppah takes its place
+    function cheers(r, i, z, me) {
+        const x = riderX(r.x, z); if (!me && (x < 0 || x > W - 10)) return;
+        G.sips[i] = { t: 0 }; if (!snd.ac) return;
+        const c = G.race.c, p = G.race.player, ahead = (p.air ? p.vx : p.v) * 1.3 + 1, now = snd.ac.currentTime, since = now - yell.at;
+        if (me ? since > 1 || !yell.mine : since > 1 && now - shouted > 0.36 && (p.done || ![c.picks, c.gifts].some(l => l.some(o => o.x > p.x - 1 && o.x < p.x + ahead)))) eggnog(r.id, me);
+    }
+    // The sign for fast: the arrows of the polished ice, standing up. They run over your mug, and stream out behind whoever is drinking, along the way
+    // he came, for exactly as long as it pushes him.
+    const DARTS = [['#cc5c1c', '#ffec96', '#fcc72c'], ['#784224', '#fcc72c', '#f68c28'], ['#784224', '#f68c28', '#cc5c1c']], darts = {}, third = n => (n % 3 + 3) % 3;      // outline, upper half, lower half
+    function dart(n, x, y, m) { // x: its left edge, y: its middle, m: half as high as it is
+        const key = m + '/' + third(n); let c = darts[key];
+        if (!c) {
+            c = darts[key] = document.createElement('canvas'); c.width = m * 2 + 2; c.height = m * 2 + 1; const g = c.getContext('2d'), [line, up, low] = DARTS[third(n)], bar = (x, y, w, col) => { g.fillStyle = col; g.fillRect(x, y, w, 1); };
+            for (let q = -m; q <= m; q++) { const at = Math.max(0, m - Math.abs(q) - 1), edge = Math.abs(q) === m; bar(at, q + m, edge ? m + 2 : m + 3, line); if (!edge) bar(at + 1, q + m, m + 1, q > 0 ? low : up); }
+        }
+        ctx.drawImage(c, x, y - m);
+    }
+    function trail(r) { // where he has been since the mug: the last second of it is enough
+        if (!(r.nog > 0) || r.done) { r.way = null; return; }
+        if (!r.way) { r.way = []; r.sipT = 0; }
+        r.sipT += DT; r.way.push(r.x, r.y); if (r.way.length > 120) r.way.splice(0, 2);
+    }
+    function stream(r, i, s) {
+        if (!r.way) return;
+        const w = r.way, me = i === 1, low = me && H > W, gap = low ? 15 : me ? 19 : 16, run = calm ? 0 : r.sipT * 80, n = Math.floor(run / gap); let q = w.length - 2;      // low: upright there is hardly any room behind you, so yours come out from under you, on the snow, closer together
+        for (let k = 0; k < (me ? 5 : 2); k++) {
+            const d = (low ? 0 : 34) + k * gap + run % gap, x = s.px - d / PX; while (q > 0 && w[q] > x) q -= 2; if (w[q] > x) break;      // that was before the mug
+            ctx.globalAlpha = 1 - k * 0.1; dart(n - k, s.x - d - 6, riderY(w[q + 1], s.z) + (low ? 12 : -11) + (n - k & 1 ? 1 : -1) * (low ? 3 : 6), me ? 5 : 4);
+        }
+        ctx.globalAlpha = 1;
+    }
+    const mugY = (g, z, high, i) => riderY(g + (high ? 1.75 : 0.05), z) + (high ? Math.round(Math.sin(G.t * 3.2 + i) * 2) : 0);
+    function signs() { // three over each mug of yours that is still there
+        for (const p of G.race.c.picks) {
+            const high = p.high === 'nog', z = laneZ(1, p.x, false), x = riderX(p.x, z), a = (high || p.low === 'nog') && !G.gone['1:' + p.i] && x > -40 && x < W + 40 && rig.prop('nog', true); if (!a) continue;
+            for (let k = 0; k < 3; k++) dart(k - (calm ? 0 : Math.floor(G.t * 9)), x - 15 + k * 10, mugY(S.groundY(G.race.c, 'low', p.x), z, high, 1) - a.h - 7, 4);
+        }
+    }
     // The mugs and hats themselves. Everybody has their own; yours are big and glow, theirs are small.
     function treats(i, L) {
         const c = G.race.c, me = i === 1;
@@ -1247,7 +1409,7 @@
             for (const [kind, high] of [[p.high, true], [p.low, false]]) {
                 if (!kind || got === kind) continue;
                 const a = rig.prop(kind === 'magic' ? 'tophat' : kind, me); if (!a) continue;
-                const bob = high ? Math.round(Math.sin(G.t * 3.2 + i) * 2) : 0, y = riderY(g + (high ? 1.75 : 0.05), z) + bob, tl = x - (a.w >> 1), tt = y - a.h;
+                const y = mugY(g, z, high, i), tl = x - (a.w >> 1), tt = y - a.h;
                 ctx.globalAlpha = got ? 0.35 : me ? 1 : 0.75;
                 if (me && !got) { // a soft light behind yours
                     const r = (a.w >> 1) + 7 + Math.round(Math.sin(G.t * 4) * 1.5), cy = y - (a.h >> 1);
@@ -1355,12 +1517,12 @@
         case 'bell': if (me) { G.gone['bell' + e.i] = t; ding(TUNE_UP[Math.min(10, e.k)], 0, 0.1); } break;
         case 'tune':
             puff(r.x, r.y + 0.8, z, me ? 9 : 3, { w: 2, sp: 5, vx: v, vy: 3, life: 0.8, star: true });
-            if (me) { [0, 4, 7, 12, 16].forEach((n, k) => ding(12 + n, 0.05 + k * 0.05, 0.07)); whoosh(500, 2600, 0.45, 0.3); G.bounce = 1; } break;
+            if (me) { [0, 4, 7, 12, 16].forEach((n, k) => ding(12 + n, 0.05 + k * 0.05, 0.07)); dash.go('bells'); G.bounce = 1; } break;
         case 'gift':
             G.gone[i + 'gift' + e.i] = t; show('giftopen', 3, 13, c.gifts[e.i].x + 0.3, c.gifts[e.i].y + (c.gifts[e.i].route === 'high' ? 1 : 1.9), i, z);
             puff(r.x + 0.8, r.y + 1.2, z, me ? 7 : 3, { w: 1.4, sp: 5, vx: v, vy: 3, life: 0.8, star: true });
             if (me) { note(523, 0, 0.08, 0.1, 'triangle'); note(784, 0.07, 0.08, 0.1, 'triangle'); note(1047, 0.14, 0.2, 0.1, 'triangle'); G.bounce = 1; } break;
-        case 'zoom': puff(r.x, r.y + 0.2, z, 10, { w: 1.6, sp: 4, vx: v * 0.4, vy: 2, r: 2.4, life: 0.5, col: ICY }); if (me) { whoosh(420, 3400, 0.7, 0.5); note(330, 0, 0.35, 0.08, 'triangle', 990); } break;
+        case 'zoom': puff(r.x, r.y + 0.2, z, 10, { w: 1.6, sp: 4, vx: v * 0.4, vy: 2, r: 2.4, life: 0.5, col: ICY }); if (me) { dash.go('ice'); } break;
         case 'under': if (me) { note(880, 0, 0.07, 0.06, 'triangle'); note(1175, 0.07, 0.12, 0.06, 'triangle'); } break;
         case 'dump':
             G.gone[i + 'dump' + e.i] = t; show('dump', 3, 11, c.boughs[e.i].x + 0.5, c.boughs[e.i].y, i, z, { stay: true }); puff(r.x + 0.4, r.y + 1, z, 26, { w: 1.8, sp: 5, vx: 2, vy: 2.4, r: 3.8, life: 0.7 });
@@ -1537,9 +1699,10 @@
         const under = (r, i) => below(r) && room(r) > 1.3 && laneZ(i, r.x, false) < G.lay.half[cell(r.x)] - G.lay.mid[cell(r.x)] + 0.3;
         const spots = race.riders.map((r, i) => place(r, i, pos[i]));
         race.riders.forEach((r, i) => shadow(r, i, spots[i], below(r)));
-        for (const i of ORDER) if (under(race.riders[i], i)) rider(race.riders[i], i, spots[i]);
+        for (const i of ORDER) if (under(race.riders[i], i)) { stream(race.riders[i], i, spots[i]); rider(race.riders[i], i, spots[i]); }
         if (paintShelf(L)) ctx.drawImage(shC, 0, 0);
         race.riders.forEach((r, i) => { if (!under(r, i) && S.onDeck(c, r.x)) shadow(r, i, spots[i], below(r)); });
+        race.riders.forEach((r, i) => { if (!under(r, i)) stream(r, i, spots[i]); }); if (c.picks.length) signs();      // on the snow behind everybody, so that they hide no face, no heap and no hat
         const cuts = [-LANE, 0, LANE, TRACK + 0.1];
         // over: whose face it would cross, if anybody's
         for (const p of puffs) { const x = scrX(p.x, p.z), y = scrY(p.y, p.z); p.over = p.star ? -1 : spots.findIndex(s => Math.abs(x - s.x - s.fr.fx) < 21 && y > s.y + s.fr.fy - 20 && y < s.y + s.fr.fy + 15); }
@@ -1575,7 +1738,7 @@
         edgeFaces(spots);
         if (six() && G.mode === 'race' && !race.player.done) course(race);
         if (six() && G.mode === 'race' && !G.replaying && race.tick < 150) versus(race);
-        if (G.bubble > 0) bubble(spots[1]);
+        if (G.bubble > 0 && !G.sips[1]) bubble(spots[1], 'UPPAH!', G.bubble > 0.56); if (G.sips.some(q => q)) toast(spots);
         if (G.mode === 'title' || opt.drive === 'ai' && G.mode === 'race') hand(G.shown, spots[1]);
         else if (G.mode === 'race' && !G.replaying && (opt.hand === true || opt.hand === 'first' && (G.coach || easy()))) hand(G.hint, spots[1]);      // on Easy it stays, race after race
         if (G.flash > 0) { ctx.globalAlpha = clamp(G.flash, 0, 1) * 0.4; rect(0, 0, W, H, '#fff'); ctx.globalAlpha = 1; }
@@ -1685,12 +1848,30 @@
         [...text].forEach((ch, i) => { const f = FIGURES[ch]; if (f) for (let q = 0; q < 35; q++) if (f[q] === '1') dots.push([x + i * 12 + q % 5 * 2, y + (q / 5 | 0) * 2]); });
         for (const [a, b] of dots) rect(a - 2, b - 2, 6, 6, INK);
         for (const [a, b] of dots) rect(a, b, 2, 2, col);
-    }    const LETTERS = { U: '10001100011000110001100011000101110', P: '11110100011000111110100001000010000', A: '01110100011000111111100011000110001', H: '10001100011000111111100011000110001', '!': '00100001000010000100001000000000100' };
-    function bubble(s) { // "UPPAH!" by his hat, as in the runner
-        const big = G.bubble > 0.56 ? 0 : 1, w = 46, h = 15, x = Math.max(6, s.x - w - 12), y = Math.max(6, s.y + Math.round(G.arrowTop || -40) - 18 - (big ? 0 : -3));
-        rect(x + 1, y - 1, w - 2, h + 2, INK); rect(x - 1, y + 1, w + 2, h - 2, INK); rect(x, y, w, h, INK);
-        rect(x + 1, y + 1, w - 2, h - 2, '#fff'); rect(x + w - 10, y + h - 1, 6, 2, '#fff'); rect(x + w - 8, y + h + 1, 6, 2, INK); rect(x + w - 8, y + h, 5, 2, '#fff');
-        [...'UPPAH!'].forEach((l, i) => { const m = LETTERS[l].padStart(35, '1'); for (let q = 0; q < 35; q++) if (m[q] === '1') rect(x + 5 + i * 6 + q % 5, y + 4 + (q / 5 | 0), 1, 1, '#e8332f'); });
+    }    const LETTERS = { U: '10001100011000110001100011000101110', P: '11110100011000111110100001000010000', A: '01110100011000111111100011000110001', H: '10001100011000111111100011000110001', '!': '00100001000010000100001000000000100', E: '11111100001000011110100001000011111', G: '01110100011000010111100011000101110', N: '10001110011010110011100011000110001', O: '01110100011000110001100011000101110', ' ': '' };
+    const wide = word => word.length * 6 + 10 - (word.includes(' ') ? 3 : 0);
+    const words = {};      // each bubble is drawn once and kept
+    function bubble(s, word, fresh, at, right) { // "UPPAH!" by his hat, as in the runner. fresh: it has only just popped up; right: it is on his other side
+        const w = wide(word), h = 15, key = word + (right ? 1 : 0), [x, y] = at || [Math.max(6, s.x - w - 12), Math.max(6, s.y + Math.round(G.arrowTop || -40) - 18 + (fresh ? 3 : 0))]; let c = words[key];
+        if (!c) {
+            c = words[key] = document.createElement('canvas'); c.width = w + 2; c.height = h + 4; const g = c.getContext('2d'), p = right ? 4 : w - 10, e = right ? -2 : 2, put = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x + 1, y + 1, w, h); }; let to = 5;
+            put(1, -1, w - 2, h + 2, INK); put(-1, 1, w + 2, h - 2, INK); put(0, 0, w, h, INK);
+            put(1, 1, w - 2, h - 2, '#fff'); put(p, h - 1, 6, 2, '#fff'); put(p + e, h + 1, 6, 2, INK); put(p + e + (right ? 1 : 0), h, 5, 2, '#fff');
+            for (const l of word) { const m = LETTERS[l]; for (let q = 0; q < m.length; q++) if (m[q] === '1') put(to + q % 5, 4 + (q / 5 | 0), 1, 1, word === 'UPPAH!' ? '#e8332f' : '#c4500c'); to += m ? 6 : 3; }
+        }
+        ctx.drawImage(c, (x | 0) - 1, (y | 0) - 1);
+    }
+    // "EGG NOG!", by whoever has got one. It looks for a side of his head where it covers nobody's face, nor the yellow arrow, and stays there until somebody comes along behind it. Yours comes first: another one that gets into its way is gone
+    function toast(spots) {
+        const word = 'EGG NOG!', w = wide(word), taken = [], tip = [spots[1].x + 4, spots[1].y + Math.round(G.arrowTop || -40) - 6], hits = (x, y, a, b, c, d) => x < c && x + w > a && y < d && y + 18 > b;
+        for (const i of [1, 2, 0]) {
+            const q = G.sips[i], s = spots[i]; if (!q || i !== 1 && (s.x > W + 16 || s.x < -30)) continue;
+            const top = s.y + (i === 1 ? Math.round(G.arrowTop || -40) : s.fr.top) - 18, at = ([dx, dy]) => [clamp(s.x + dx, 6, W - w - 6), Math.max(6, top + dy)];
+            const face = v => { const [x, y] = at(v); return hits(x, y, tip[0] - 12, tip[1] - 22, tip[0] + 12, tip[1]) || spots.some((o, k) => k !== i && hits(x, y, o.x + o.fr.fx - 16, o.y + o.fr.fy - 20, o.x + o.fr.fx + 16, o.y + o.fr.fy + 14)); }, said = ([x, y]) => taken.some(o => hits(x, y, o[0] - 2, o[1], o[0] + w + 2, o[1] + 18));
+            if (!q.at || face(q.at)) { const right = Math.max(18, s.fr.fx + 10), ways = [[-w - 12, 0], [-w - 12, -16], [right, 0, 1], [right, -16, 1], [-w - 12, -30], [right, -34, 1], [-w - 12, -48]], open = ways.filter(v => !face(v)); q.at = open.find(v => !said(at(v))) || open[0] || ways[0]; }
+            const p = at(q.at); if (said(p)) { G.sips[i] = null; continue; }
+            taken.push(p); bubble(s, word, false, [p[0], p[1] + (q.t < 0.06 ? 3 : 0)], q.at[2]);
+        }
     }
     function hand(down, s) { // the gesture, shown not told, just under him where you are already looking
         const x = s.x - 46, y = Math.min(G.mode === 'title' && W > H && window.innerHeight < 480 ? H * 0.47 | 0 : H - 34, scrY(S.groundY(G.race.c, 'low', G.race.player.x), LANE) + 16) + (down ? 5 : -3);
@@ -1857,8 +2038,8 @@
     }
     function sizeSound() {
         if (!snd.ac || !snd.g) return; muffled();
-        const r = G.race.player, on = G.mode !== 'title' && !G.paused && !r.air, v = r.v || 0;
-        snd.g.gain.setTargetAtTime(on ? clamp(v / 70, 0, 0.16) * (r.done ? 0.4 : 1) : 0, snd.ac.currentTime, on ? 0.05 : 0.012);
+        const r = G.race.player, on = G.mode !== 'title' && !G.paused && !r.air, v = r.v || 0, left = dash.keep(r);
+        snd.g.gain.setTargetAtTime(on ? clamp(v / 70, 0, 0.16) * (r.done ? 0.4 : 1) * left : 0, snd.ac.currentTime, on ? 0.05 : 0.012);
         snd.f.frequency.setTargetAtTime((r.ice ? 1400 : 460) + v * 60, snd.ac.currentTime, 0.05);
     }
     function frame(now) {

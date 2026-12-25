@@ -1,6 +1,6 @@
 // What stands along hills 1 and 2. places.js says how this works.
 //   1 BACK YARD: long johns on the line that kick, the dog who would like them, hens, a cat on the trampoline, gnomes, carrots that go down
-//     instead of up, breakfast in the kitchen window. At the line the dog is wearing them.
+//     instead of up, breakfast in the kitchen window. At the line the dog is wearing them. And twice three wooden nutcrackers.
 //   2 MOO HILL: cows along the fence that hop with all four feet and moo down the row, a mill whose wheel tips out ducks, a barn full of
 //     surprises, and a moon that grows until there are cows jumping over it.
 (function (root) {
@@ -337,6 +337,44 @@
     const proud = x => place({ x, z: -4.45, wide: 2.6, loop: true, rank: 2, sound(s, at) { woof(s, at); },
         draw(s, q) { const X = s.X(q.x, q.z), y = Math.round(s.Y(q.x, q.z)), a = arc(s, 0, 0.45), j = Math.round(a * 16); shade(s, X, y, 17); show(s, a ? 'dogjohnshop' : 'dogjohns', X, y - j); if (s.up < 0.7 && s.n) s.say('WOOF', X + 26, y - j - 52); } });
 
+    // Three wooden nutcrackers, side by side, each on his round stand. They answer in turn: a jaw clacks, and up go mug and heart; the next one's camera
+    // flashes, once and softly; the third shakes his maracas. Whoever goes up before they are in the picture is answered as soon as they are.
+    // Hill 6 has them too: P.nuts(x, z, glow, still) is a place like any other, wherever it stands. glow: how much light falls on them at night, 0 .. 1;
+    // still: once you are past this spot they only move and make no sound, because something else is about to be heard
+    const JAW = [3, 5, 5, 5, 0, 3, 5, 5, 5, 5, 2], NUTS = 1.95, NUTUP = 0.8;      // how far his jaw is down, sixteen times a second; metres from one to the next; how long each of them has his arms up
+    const nutsIn = (s, q) => s.X(q.x, q.z) < s.W - 20;      // two of them; by the time the third has his turn he is in as well
+    function nutsGo(s, q) { // each of them, unless he is still at it
+        q.asked = -9; const gap = s.W > s.H ? 0.3 : 0.16; for (let i = 0; i < 3; i++) { // upright they are soon past, so there they are quicker
+            const at = 0.05 + i * gap; if (s.t + at < q.at[i] + NUTUP && s.t + at > q.at[i]) continue; q.at[i] = s.t + at; if (!q.loud || s.px > q.still) continue;
+            s.note([950, 1130, 1340][i], at + 0.25, 0.05, 0.07, 'square', [620, 740, 880][i]);      // wood on wood
+            if (i === 1) { s.note(2700, at + 0.2, 0.02, 0.035, 'square', 1900); s.whoosh(5200, 3600, 0.09, 0.09, at + 0.22); }
+            if (i === 2) for (let k = 0; k < 5; k++) s.whoosh(6200, 5000, 0.07, k % 2 ? 0.08 : 0.13, at + 0.08 + k * 0.12, 0.02);
+        }
+    }
+    const GLOW = { lit: true, alpha: 1 }, wood = (s, q, name, X, Y) => { show(s, name, X, Y); if (q.glow) { GLOW.alpha = q.glow; s.put(name, X, Y, GLOW); } };
+    const nuts = P.nuts = (x, z, glow, still) => [bare(x, z || -4.6, 6), place({ kind: 'nuts', rank: 3, x, z: z || -4.6, wide: 6, half: 80, glow, still, at: [-9, -9, -9], asked: -9, loud: true, sound: none,
+        hop(s, q) {
+            if (s.X(q.x, q.z) < 30) return; const here = cast.includes(q); if (here && turn !== s.n) { turn = s.n; voices = choose(s); } q.k++;
+            q.loud = !here || !seen(s, q) || voices.includes(q); if (nutsIn(s, q)) nutsGo(s, q); else q.asked = s.t;
+        },
+        draw(s, q) {
+            if (q.asked > s.t - 1.4 && nutsIn(s, q)) nutsGo(s, q);
+            const bored = alone(s, q, 0.5) > 0.4 ? Math.floor(s.t / 2.4 + q.x) % 3 : -1;
+            for (let i = 0; i < 3; i++) {
+                const nx = q.x + (i - 1) * NUTS, X = s.X(nx, q.z), y = Math.round(s.Y(nx, q.z)) + 2, t = s.t - q.at[i], up = t > 0 && t < NUTUP, u = t / 0.3, j = up && u < 1 ? Math.round(4 * u * (1 - u) * 4) : 0, Y = y - j, jaw = Y + (up ? JAW[Math.floor(t * 16)] || 0 : i === bored ? 3 : 0);
+                if (X < -60 || X > s.W + 60) continue;
+                if (j) shade(s, X, y, 17); wood(s, q, 'nut' + (i + 1), X, Y);
+                if (i === 0) { wood(s, q, 'nut1jaw', X, jaw); const a = up ? 2 : ''; wood(s, q, 'nut1mug' + a, X, Y); wood(s, q, 'nut1heart' + a, X, Y); }
+                if (i === 1) { wood(s, q, 'nut2box', X, Y); if (!up) wood(s, q, 'nut2arm', X, Y); wood(s, q, 'nut2jaw', X, jaw); if (up) wood(s, q, 'nut2arm2', X, Y); flash(s, X + 1, Y - 19, t - 0.2); }
+                if (i === 2) { const k = up ? 1 + (s.calm ? 0 : Math.floor(t * 8.3) & 1) : 0; wood(s, q, 'nut3shawl', X, Y); wood(s, q, 'nut3jaw', X, jaw); wood(s, q, 'nut3l' + k, X, Y); wood(s, q, 'nut3r' + (k && 3 - k), X, Y); }
+                if (!j) { s.rect(X - 17, y - 1, 34, 3, s.L.css.bankHi); s.rect(X - 13, y - 2, 11, 2, s.L.css.hi); s.rect(X + 3, y - 2, 9, 2, s.L.css.hi); }      // a little snow against his stand
+            }
+        } })];
+    function flash(s, x, y, t) { // one soft light that opens and is gone
+        if (t < 0 || t > 0.36) return; const k = 1 - t / 0.36, r = Math.round(9 + 9 * (1 - k * k)); s.disc(x, y, r + 7, '#ffec96', 0.22 * k); s.disc(x, y, r, '#fff', (s.calm ? 0.35 : 0.7) * k);
+        if (!s.calm && k > 0.35) { const l = Math.round(26 * k); s.rect(x - l, y, l * 2 + 1, 1, '#fff'); s.rect(x, y - (l >> 1), 1, l + 1, '#fff'); s.rect(x - (l >> 1), y - 1, l, 3, '#fff'); s.rect(x - 1, y - (l >> 2), 3, l >> 1, '#fff'); }
+    }
+
     // Down on the near side, where only an upright picture reaches: what the children have lost, and who has found it. All of it under 30 high
     const PRINTS = [[0, 0], [9, 5], [21, -1], [30, 4], [42, -2], [51, 3], [63, -3], [72, 2]];
     const LOST = {
@@ -383,12 +421,15 @@
             // the shed roof, the kitchen, and home. Two pegs on the line, and nothing on them
             if (m) { taken.push([m.x - 6, m.x + 16.5]); add(shed(m, c)); }
             add(stand(c, hops(c, d - 2, end - 9).filter(x => !m || x < m.x - 3 || x > m.x + 3), [[[kitchen, 6.2, 7.2]], [[gap, 7.8, 6.6]], [[kitchen, 6.2, 7.2]], [[patch, 5.4, 6.8]], [[kitchen, 6.2, 8.4]], [[house, 6.8, 7.6]], [[kitchen, 6.2, 7.2]], [[bald, 9, 8]]], taken));
+            // the nutcrackers, further on than what already stands at that hop, so that nobody has to go for them: once before half-way, once shortly before the line
+            const guests = (spots, ahead) => { for (const x of spots) { const got = put(c, x + ahead, nuts, 6, taken); if (got.length) { add(got); return; } } }, mid = end * 0.38;
+            guests(hops(c, b - 4, d - 2).sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid)), 11.8); guests(hops(c, d - 2, end - 24).reverse(), 18.5);
             const fled = Math.min(roof + 78, end - 40), post = group(mail(-1.9, -4.4), fence('pickets', 4, 0.2, -4.5)), pair = group(thing('boots', -1, -4.3, { up: 11, lip: 15 }), thing('can', 0.9, -4.4, { up: 6, lip: 12 }));
             const old = group(thing('sledge', -1.4, -4.6, { up: 4 }), thing('barrow', 1.4, -4.5, { up: 4 })), spade = group(thing('spade', -1.2, -4.6, {}), fence('pickets', 4, 0.6, -4.7)), long = fence('pickets', 6, 0, -4.6);
             add(dress(c, 1, b, [[post, 5.4, 1], [bounce, 4.2, 1], [pair, 3.4, 1], [napper, 2.6, 1], [robins, 2.6, 1], [hens, 4.4, 1], [swing, 3.4, 1], [old, 5.6, 1], [gnomes, 4, 1], [spade, 5.4, 1]], taken));
             add(dress(c, b, d, [[gnomes, 4, 1], [post, 5.4, 1], [bounce, 4.2, 1], [hens, 4.4, 1], [spade, 5.4, 1], [napper, 2.6, 1], [robins, 2.6, 1], [old, 5.6, 1], [swing, 3.4, 1], [pair, 3.4, 1]], taken));
             add(dress(c, d, fled, [[bounce, 4.2, 1], [hens, 4.4, 1], [spade, 5.4, 1], [robins, 2.6, 1], [long, 6.2, 1], [pair, 3.4, 1], [post, 5.4, 1], [old, 5.6, 1]], taken));      // no gnomes where the thief would run through them
-            add(dress(c, fled, end - 5, [[swing, 3.4, 1], [gnomes, 4, 1], [napper, 2.6, 1], [post, 5.4, 1], [bounce, 4.2, 1], [hens, 4.4, 1], [long, 6.2, 1], [robins, 2.6, 1], [pair, 3.4, 1], [spade, 5.4, 1]], taken));
+            add(dress(c, fled, end - 5, [[pair, 3.4, 1], [gnomes, 4, 1], [napper, 2.6, 1], [post, 5.4, 1], [bounce, 4.2, 1], [hens, 4.4, 1], [long, 6.2, 1], [robins, 2.6, 1], [swing, 3.4, 1], [spade, 5.4, 1]], taken));      // the swing not first: he leaps just there, and its red posts look like legs of his
             out.push(thief(roof + 6, fled), proud(end - 2.6)); add(lost(c, ['hat', 'tops', 'prints', 'mitten']));
             for (const o of [gap(end + 23), bounce(end + 29.5)].flat()) out.push(Object.assign(o, { loop: true }));
             return number(out);

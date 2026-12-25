@@ -145,7 +145,7 @@
                         const kicks = s.n > 5 ? 2 : 1, u = t / (0.42 * kicks), f = t > 0 && u < 1 ? Math.min(3, Math.ceil(Math.abs(Math.sin(u * Math.PI * kicks)) * 3.4)) : itch && o.i === (q.id + Math.floor(s.t / 2.4)) % list.length ? Math.ceil(itch * 1.6) : 0;      // later on they kick twice
                         show(s, o.pic + f, X, y); if (f) bits(s, X, y + 58, t, 5, o.i);
                     }
-                    if (q.under && s.up > 0.05 && s.up < 0.7 && s.n) s.say('WOOF', lerp(xa, xb, q.sits) + 17, lerp(ya, yb, q.sits) - leap(s, q) - 38);      // in front of the line, or it goes through what he says
+                    if (q.under && s.up > 0.05 && s.up < 0.7 && q.k) s.say('WOOF', lerp(xa, xb, q.sits) + 17, lerp(ya, yb, q.sits) - leap(s, q) - 38);      // in front of the line, or it goes through what he says
                 } }, more))];
         };
     }
@@ -387,8 +387,8 @@
             const old = group(thing('sledge', -1.4, -4.6, { up: 4 }), thing('barrow', 1.4, -4.5, { up: 4 })), spade = group(thing('spade', -1.2, -4.6, {}), fence('pickets', 4, 0.6, -4.7)), long = fence('pickets', 6, 0, -4.6);
             add(dress(c, 1, b, [[post, 5.4, 1], [bounce, 4.2, 1], [pair, 3.4, 1], [napper, 2.6, 1], [robins, 2.6, 1], [hens, 4.4, 1], [swing, 3.4, 1], [old, 5.6, 1], [gnomes, 4, 1], [spade, 5.4, 1]], taken));
             add(dress(c, b, d, [[gnomes, 4, 1], [post, 5.4, 1], [bounce, 4.2, 1], [hens, 4.4, 1], [spade, 5.4, 1], [napper, 2.6, 1], [robins, 2.6, 1], [old, 5.6, 1], [swing, 3.4, 1], [pair, 3.4, 1]], taken));
-            add(dress(c, d, fled, [[bounce, 4.2, 1], [hens, 4.4, 1], [spade, 5.4, 1], [robins, 2.6, 1], [long, 6.2, 1], [pair, 3.4, 1], [post, 5.4, 1], [napper, 2.6, 1], [old, 5.6, 1]], taken));      // no gnomes where the thief would run through them
-            add(dress(c, fled, end - 5, [[swing, 3.4, 1], [gnomes, 4, 1], [post, 5.4, 1], [bounce, 4.2, 1], [hens, 4.4, 1], [long, 6.2, 1], [robins, 2.6, 1], [pair, 3.4, 1], [spade, 5.4, 1]], taken));
+            add(dress(c, d, fled, [[bounce, 4.2, 1], [hens, 4.4, 1], [spade, 5.4, 1], [robins, 2.6, 1], [long, 6.2, 1], [pair, 3.4, 1], [post, 5.4, 1], [old, 5.6, 1]], taken));      // no gnomes where the thief would run through them
+            add(dress(c, fled, end - 5, [[swing, 3.4, 1], [gnomes, 4, 1], [napper, 2.6, 1], [post, 5.4, 1], [bounce, 4.2, 1], [hens, 4.4, 1], [long, 6.2, 1], [robins, 2.6, 1], [pair, 3.4, 1], [spade, 5.4, 1]], taken));
             out.push(thief(roof + 6, fled), proud(end - 2.6)); add(lost(c, ['hat', 'tops', 'prints', 'mitten']));
             for (const o of [gap(end + 23), bounce(end + 29.5)].flat()) out.push(Object.assign(o, { loop: true }));
             return number(out);
@@ -408,9 +408,9 @@
     // At every third herd the dog from next door has got in among them. First he says WOOF. But he is learning
     const herd = x => {
         const z = -4.5, gap = 2.95;
-        return [...Array.from({ length: 15 }, (_, i) => thing('rail', i - 7, -5.5, { wide: 1.2 })(x)), bare(x, z, 14), place({ kind: 'herd', rank: 2, moo: true, x, z, wide: 8.4, half: 205, sound(s, at, q) { if (moo(s, at, q.nth % 2)) moo(s, at + 0.4, !(q.nth % 2)); },
+        return [...Array.from({ length: 15 }, (_, i) => thing('rail', i - 7, -5.5, { wide: 1.2 })(x)), bare(x, z, 14), place({ kind: 'herd', rank: 2, moo: true, x, z, wide: 8.4, half: 205, sound(s, at, q) { if (q.nth === 2 && q.k < 2) woof(s, at + 0.2); else if (moo(s, at, q.nth % 2)) moo(s, at + 0.4, !(q.nth % 2)); },
             draw(s, q) {
-                const guest = q.nth % 3 === 1 ? 2 + q.nth % 2 : -1, talk = Math.min(5, Math.max(q.k, 1 + (s.n >> 1))), high = 13 + 3 * Math.min(6, q.k), bored = alone(s, q, 0.9) > 0.3 ? Math.floor(s.t / 2.4 + q.id) % 5 : -1;
+                const guest = q.nth === 2 || q.nth > 2 && q.nth % 3 === 1 ? 2 + q.nth % 2 : -1, talk = Math.min(5, Math.max(q.k, 1 + (s.n >> 1))), high = 13 + 3 * Math.min(6, q.k), bored = alone(s, q, 0.9) > 0.3 ? Math.floor(s.t / 2.4 + q.id) % 5 : -1;
                 for (let i = 0; i < 5; i++) {
                     const cx = q.x + (i - 2) * gap, X = s.X(cx, z), y = Math.round(s.Y(cx, z)) + (i % 2) * 2, beat = 0.02 + i * 0.075, t = s.up - beat, a = q.k ? arc(s, beat, 0.44) : 0, j = Math.round(a * high), says = q.k && i < talk && t > 0.3 && t < 1.05;
                     if (X < -60 || X > s.W + 60) continue;
@@ -465,7 +465,7 @@
             draw(s, o) {
                 const X = s.X(x, z), y = foot(s, x, z, 50), w = wetY(s, c, q, z), ax = X + way * 86, ay = w - 33, ducks = Math.min(6, had + o.k * 2), t = s.up;
                 const spun = o.k ? Math.floor(28 * s.smooth(clamp(t / 1.1, 0, 1))) : 0, idle = s.calm ? 0 : Math.floor(s.t * 2.5), f = ((spun + idle) * way % 4 + 4) % 4;
-                show(s, 'mill', X, y, !left); smoke(s, X - way * 20, y - 96, 0.4); bed(s, x, z, 56, y);
+                show(s, 'mill', X, y, !left); smoke(s, X - way * 20, y - 96, 0.4); bed(s, x, z, 64, y);
                 show(s, 'wheel' + f, ax, ay); show(s, 'gutter', ax - way * 26, ay - 50, !left);
                 const drip = o.k && t < 0.9, sx = ax + way * 4, sy = ay - 46;      // the water: a bucketful at an uppah, a trickle the rest of the time
                 for (let i = 0; i < 5; i++) { const u = s.calm ? i / 5 : (s.t * 1.1 + i / 5) % 1; s.rect(sx + way * (2 + 34 * Math.sqrt(u)), sy + (w - sy) * u * u, 3, 5, '#68c4ee'); s.rect(sx + way * (2 + 34 * Math.sqrt(u)), sy + (w - sy) * u * u, 2, 3, '#ceecff'); }
@@ -560,7 +560,7 @@
             add(stand(c, hops(c, d - 2, top - 8).filter(dry), [[[herd, 14.8, 13]], [[barn, 6.4, 7.6]], [[cow, 3.2, 6.6], [stack, 3.6, 10.6]], [[herd, 14.8, 13]], [[barn, 6.4, 7.8]], [[tractor, 3.8, 6], [bath, 4, 10.6]], [[barn, 6.4, 7.6]], [[herd, 14.8, 13]], [[tractor, 3.8, 6.2], [cow, 3.2, 10.4]], [[barn, 6.4, 7.6]], [[herd, 14.8, 13]]], taken));
             const milk = group(churns, reeds(2)), rails = fence('rail', 4, -1, -5), barrow = thing('barrow', 0, -4.5, { up: 5 }), sledge = thing('sledge', 0, -4.6, { up: 4, wide: 2.4 });
             const pair = group(thing('boots', -1, -4.4, { up: 11, lip: 15 }), thing('can', 0.8, -4.5, { up: 6, lip: 12 }));
-            add(dress(c, 4, b, [[milk, 4, 1], [bales, 3.6, 2], [hens, 4.4, 1], [crow, 2.6, 1], [sign, 2, 1], [rails, 4.4, 2], [barrow, 2.6, 1], [sledge, 2.8, 1], [pair, 3.4, 1]], taken));
+            add(dress(c, 4, b, [[milk, 4, 1], [bales, 3.6, 2], [hens, 4.4, 1], [sign, 2, 1], [rails, 4.4, 2], [barrow, 2.6, 1], [sledge, 2.8, 1], [pair, 3.4, 1]], taken));
             add(dress(c, b, d, [[pair, 3.4, 1], [milk, 4, 1], [rails, 4.4, 2], [hens, 4.4, 1], [bales, 3.6, 1], [crow, 2.6, 1], [sign, 2, 1], [barrow, 2.6, 1]], taken));
             add(dress(c, d, top - 5, [[milk, 4, 2], [crow, 2.6, 2], [bales, 3.6, 2], [hens, 4.4, 2], [barrow, 2.6, 2], [rails, 4.4, 3], [bath, 4, 1], [cow, 3.2, 2], [sign, 2, 2], [pair, 3.4, 1], [sledge, 2.8, 1]], taken));
             out.push(bare(top + 8.5, -6.7, 6), watcher(top + 8.5, -6.7));      // the last hill is hers

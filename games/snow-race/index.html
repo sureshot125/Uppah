@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ansel &amp; Frosty's Bellywhopping</title>
-    <meta name="claude:search" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race. Three belly-sliders race down a snowy hill: tap anywhere and up you go, hold to stay in the air, and land on the next downhill. Hop the striped bars, leap onto the bridge or slide along the icy brook, and watch the sun set on the way down. A small arcade racing game in the spirit of Tiny Wings and Excitebike.">
+    <meta name="description" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of seven riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
+    <meta name="claude:search" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of seven riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23141a44' d='M4 1h8v2h2v10h-2v2H4v-2H2V3h2z'/%3E%3Cpath fill='%23fff' d='M4 3h8v10H4z'/%3E%3Cpath fill='%23141a44' d='M5 5h2v2H5zM9 5h2v2H9zM6 11h4v1H6z'/%3E%3Cpath fill='%23ff8a1f' d='M7 8h5v2H7z'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
@@ -37,7 +39,7 @@
         .card canvas { width: 100%; max-width: 104px; image-rendering: pixelated; }
         .card b { font-weight: 400; font-size: clamp(9px, 1.45vw, 13px); line-height: 1.2; }
         .card span { font-size: clamp(6px, 0.95vw, 8px); line-height: 1.45; min-height: 2.9em; color: #34407c; text-wrap: balance; }
-        .card[aria-pressed="true"] { background: var(--gold); }
+        .card[aria-pressed="true"], .card[aria-pressed="true"]:hover:not(:disabled) { background: var(--gold); }
 
         #end { justify-content: space-between; }
         #end .head { display: grid; gap: 10px; justify-items: center; }
@@ -64,10 +66,11 @@
         @keyframes card { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
         .corner { position: fixed; top: calc(8px + var(--sat)); right: calc(8px + var(--sar)); display: flex; gap: 8px; }
+        .corner.left { right: auto; left: calc(8px + var(--sal)); }
         .corner button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; opacity: 0.82; }
         .corner svg { width: 26px; height: 22px; display: block; }
         #mute[aria-pressed="false"] .off, #mute[aria-pressed="true"] .on { display: none; }
-        body[data-mode="done"]:not(.ready) #gear { display: none; }
+        body[data-mode="done"]:not(.ready) #gear, body[data-mode="done"]:not(.ready) #home { display: none; }
         .turn { display: none; }
         @media (orientation: portrait) and (max-width: 660px) { .turn { display: block; margin: 14px 0 0; padding: 8px 12px; background: var(--ink); color: var(--gold); font-size: 11px; } }
         .corner button:hover, .corner button:focus-visible { opacity: 1; }
@@ -86,6 +89,7 @@
         .acts button { font-size: 10px; min-height: 40px; }
         #panel a { color: #8fd8ff; display: inline-block; margin-top: 14px; }
         @media (max-width: 660px) { #title { padding-top: calc(68px + var(--sat)); } #who { --n: 4; } .card b { font-size: 9px; } .card span { font-size: 7px; } }
+        @media (orientation: landscape) and (max-width: 660px) { #title { padding-top: calc(8px + var(--sat)); } #who { --n: 7; gap: 4px; } .card b { font-size: 7px; } .card span { font-size: 6px; } }     /* a small phone on its side: all seven in one row */
         @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
         @media (orientation: landscape) and (max-height: 480px) { #hillname, #times { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: min(118px, 16.5vw); text-align: left; white-space: normal !important; } }
@@ -119,6 +123,7 @@
     <div id="card" hidden><b id="cardname"></b><span id="cardsay"></span></div>
     <div id="paused" hidden>TAP TO KEEP SLIDING</div>
 
+    <div class="corner left"><button id="home" type="button" aria-label="Back to all the Uppah games" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M6 0h1v1H6zM5 1h3v1H5zM4 2h5v1H4zM3 3h7v1H3zM2 4h9v1H2zM1 5h11v1H1zM2 6h9v5H2z"/><path fill="#e8332f" d="M5 7h3v4H5z"/></svg></button></div>
     <div class="corner">
         <button id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 4h2v3H0zM2 3h2v5H2zM4 1h2v9H4z"/><path class="on" d="M8 4h1v3H8zM10 2h1v7h-1zM12 0h1v11h-1z"/><path class="off" fill="#e8332f" d="M8 3h1v1H8zM9 4h1v1H9zM10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1zM12 3h1v1h-1zM11 4h1v1h-1zM9 6h1v1H9zM8 7h1v1H8z"/></svg></button>
         <button id="gear" type="button" aria-label="Try different rules, cameras and light"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 1h13v1H0zM0 5h13v1H0zM0 9h13v1H0z"/><path fill="#e8332f" d="M8 0h3v3H8zM2 4h3v3H2zM6 8h3v3H6z"/></svg></button>

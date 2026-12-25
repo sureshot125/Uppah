@@ -11,6 +11,7 @@
         get(k, d) { try { const v = JSON.parse(localStorage.getItem('uppah.snowrace.' + k)); return v === null ? d : v; } catch (e) { return d; } },
         set(k, v) { try { localStorage.setItem('uppah.snowrace.' + k, JSON.stringify(v)); } catch (e) {} },
     };
+    const bests = () => { const b = store.get('best3', {}); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; };      // whatever is lying about in there, a race must be able to end
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, me: 'ansel' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
     const saveOpt = () => store.set('options3', opt);
@@ -1178,7 +1179,7 @@
         if (G.mode === 'title' && race.player.x > c.length + 14) { if (!six()) G.hill = (G.hill + 1) % hills().length; begin('title'); }
     }
     // ── power-ups: what you see and hear ─────────────────────────────────────────────────────
-    const ICY = '#bfeaff', CREAM = '#fff0c2';
+    const ICY = '#bfeaff', CREAM = '#e8b04a';
     function power(r, i, z, v, me) {
         const t = G.race.tick;
         if (r.wind > 0 && !calm) { // Jack Frost at his back: long pale ribbons, and a glitter of ice
@@ -1190,6 +1191,7 @@
             if (say) G.gone[i + ':' + e.i] = say;
             if (what === 'nog') {
                 puff(r.x + 0.8, r.y + 0.9, z, 12, { w: 0.8, sp: 4, vx: v * 0.8, vy: 2.4, r: 2.4, life: 0.5, col: CREAM });
+                if (me) puff(r.x + 0.6, r.y + 1.2, z, 8, { w: 1.4, sp: 4, vx: v, vy: 2.8, life: 0.7, star: true });
                 if (me) { [262, 330, 392, 523].forEach((n, k) => note(n, k * 0.055, 0.1, 0.1, 'triangle')); whoosh(500, 2200, 0.5, 0.35); }
             } else if (what === 'magic') {
                 puff(r.x + 0.4, r.y + 1.4, z, 10, { w: 1.6, sp: 4, vx: v, vy: 2.6, life: 0.8, star: true });
@@ -1352,7 +1354,8 @@
         case 'throw': if (me) { whoosh(500, 1500, 0.2, 0.3); note(440, 0, 0.12, 0.08, 'triangle', 660); } break;
         case 'hit': if (me) { note(659, 0, 0.08, 0.1); note(880, 0.07, 0.08, 0.1); note(1319, 0.14, 0.2, 0.1); G.bounce = 1; } break;
         case 'keep': if (me) [0, 4, 7].forEach((n, k) => ding(n, k * 0.06, 0.07)); break;
-        case 'uppah': if (e.from === 'water') { show('splash', 4, 13, r.x + 0.2, S.groundY(c, 'low', r.x), i, z + 0.1); puff(r.x, r.y + 0.2, z, 14, { w: 1.4, sp: 5, vx: v * 0.4, vy: 4, r: 2.4, life: 0.5, col: DROPS }); } break;
+        case 'uppah': if (e.from === 'water') { show('splash', 4, 13, r.x + 0.2, S.groundY(c, 'low', r.x), i, z + 0.1); puff(r.x, r.y + 0.2, z, 14, { w: 1.4, sp: 5, vx: v * 0.4, vy: 4, r: 2.4, life: 0.5, col: DROPS }); }
+            else if (r.vain >= G.race.Ts[i].vain && G.race.Ts[i].tired < 99) { puff(r.x + 1.9, r.y + 1.1, z + 0.2, 9, { w: 0.6, sp: 1.6, vx: v, vy: 1.2, r: 3.4, life: 0.7, col: '#8fc6f5' }); if (me) whoosh(700, 380, 0.16, 0.2); } break;       // hop, hop, hop over nothing: out of breath
         }
     }
     // Going past somebody is an event: snow in their face, a bounce of the arrow, two notes up.
@@ -1421,8 +1424,8 @@
         if (!G.replaying) {
             tally('races');
             G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
-            const best = store.get('best3', {}), id = race.c.id, t = race.player.done;
-            G.record = opt.drive === 'you' && !G.test && !G.slowed && (!best[id] || t < best[id]);      // your own, at full speed
+            const best = bests(), id = race.c.id, t = race.player.done;
+            G.record = opt.drive === 'you' && !G.test && !G.slowed && (!(best[id] > 0) || t < best[id]);      // your own, at full speed
             if (G.record) { best[id] = Math.round(t * 100) / 100; store.set('best3', best); }
         }
         G.place = mine.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === race.player && o.place === 2 ? 2 : 0; });
@@ -1515,8 +1518,8 @@
             const early = i === 1 && !down && !r.swim && !(r.roll > 0) && (!r.air || [-1.4, 0, 1.4].some(q => lump(1, pos[1].x + q)));
             if (early) ring(r, spots[1], below(r));      // a heap in his way, or under him, hides it; when he is down in one the arrow is enough
             if (c.heaps.length) { heaps(i, L); if (r.air && lump(i, pos[i].x)) shadow(r, i, spots[i], false); }
-            if (c.picks.length) treats(i, L);
             wares(i, L, shown);
+            if (c.picks.length) treats(i, L);      // after the bells, so that a mug in the snow stands in front of one
             if (i === 1 && r.air && !early && !(r.roll > 0)) ring(r, spots[1], below(r));
             drawPuffs(L, i, -99, 99);      // what would cross his face flies behind his head
             if (!under(r, i)) rider(r, i, spots[i]);
@@ -1625,8 +1628,8 @@
             const s = spots[i], off = s.x > W + 16 ? 1 : s.x < -30 ? -1 : 0, g = G.gap[i] || (G.gap[i] = { was: r.x - p.x, at: G.t, near: 0 }), d = r.x - p.x;
             if (G.t - g.at > 0.4) { g.near = Math.abs(d) < Math.abs(g.was) - 0.15 ? 1 : 0; g.was = d; g.at = G.t; }
             if (!off) return;
-            const m = Math.max(1, Math.round(Math.abs(d))), past = (off > 0 ? s.x - W : -s.x) / PX, n = past < 5 ? 36 : 24, w = n + 4, slot = i ? 0 : 58, corner = Math.round(60 * W / window.innerWidth);     // corner: the mute button's
-            const mid = off > 0 ? W - 32 - G.pad.r - corner - slot : 32 + G.pad.l + slot, x = mid - (w >> 1), y = 7 + (36 - n >> 1) - (g.near ? Math.round(Math.abs(Math.sin(G.t * 7)) * 3) : 0);
+            const m = Math.max(1, Math.round(Math.abs(d))), past = (off > 0 ? s.x - W : -s.x) / PX, n = past < 5 ? 36 : 24, w = n + 4, slot = i ? 0 : 58, corner = Math.round(60 * W / window.innerWidth), door = $('home').hidden ? 0 : corner, pair = $('gear').hidden ? corner : Math.round(112 * W / window.innerWidth);     // corner: the mute button's; door: the Home button's, when it is there
+            const mid = off > 0 ? W - 32 - G.pad.r - pair - slot : 32 + G.pad.l + door + slot, x = mid - (w >> 1), y = 7 + (36 - n >> 1) - (g.near ? Math.round(Math.abs(Math.sin(G.t * 7)) * 3) : 0);
             portrait(r.id, x, y, n, r.pack > 0, r.hat === 'magic' ? 'tophat' : '');
             for (let k = 0; k < 7; k++) { rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 7 + k, 1, 15 - k * 2, INK); if (k < 6) rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 5 + k, 1, 11 - k * 2, '#fff'); }       // which way he is
             digits(m + 'M', mid, y + w + 5, off > 0 ? '#ffd0c4' : '#c9f5c4');
@@ -1717,7 +1720,7 @@
     // goes with whoever it was last time, so nobody is ever stuck on a page.
     const cards = PEOPLE.map(id => {
         const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), say = document.createElement('span');
-        b.type = 'button'; b.className = 'card'; b.dataset.id = id; n.textContent = NAMES_OF[id]; say.textContent = (S.CAST[id] || {}).caption || ''; c.width = 78; c.height = 66;
+        b.type = 'button'; b.className = 'card'; b.dataset.id = id; n.textContent = NAMES_OF[id]; say.textContent = (S.CAST[id] || {}).caption || ''; c.width = 92; c.height = 80;
         b.append(c, n, say); b.onclick = () => { audio(); opt.me = id; saveOpt(); start(); G.tap = true; };
         $('who').append(b);
         return { id, b, g: c.getContext('2d') };
@@ -1728,7 +1731,7 @@
     }
     function lineup() { // drawn again only when it changes: the one you were last time jumps for joy
         const beat = calm ? 0 : Math.floor(G.t * 3.5) % 2, key = me() + beat; if (lineup.key === key) return; lineup.key = key;
-        for (const { id, b, g } of cards) { const on = id === me(); b.setAttribute('aria-pressed', String(on)); pose(g, 78, 66, id, on ? [beat ? 'cheer2' : 'cheer1', 'cheer1', 'slide'] : ['slide']); }
+        for (const { id, b, g } of cards) { const on = id === me(); b.setAttribute('aria-pressed', String(on)); pose(g, 92, 80, id, on ? [beat ? 'cheer2' : 'cheer1', 'cheer1', 'slide'] : ['slide']); }
     }
     function head(canvas, id) { const f = rig.face(id, 24), g = canvas.getContext('2d'); g.clearRect(0, 0, 24, 24); if (f) g.drawImage(f[0], f[1], f[2], 24, 24, 0, 0, 24, 24); }
     const start = () => { panel.hidden = true; G.hill = six() ? G.hill : 0; drop(); begin('race', false, true); };
@@ -1765,6 +1768,7 @@
         $('replay').disabled = !G.last;
     }
     const after = () => hills()[(G.hill + 1) % hills().length];
+    const HOME = /\/games\/snow-race\//.test(location.pathname);      // the page with all the games is two folders up, but only on the games' own site
     function ui() {
         const done = G.mode === 'done';
         document.body.dataset.mode = G.mode; buttons(); hush();
@@ -1773,9 +1777,10 @@
         if (G.mode === 'title') lineup.key = '';
         $('title').hidden = G.mode !== 'title'; $('end').hidden = !done; $('paused').hidden = !(G.paused && panel.hidden && G.mode === 'race');
         $('gear').hidden = G.mode === 'race' && !G.paused;  // a stray thumb must not stop the race and open a page of words
+        $('home').hidden = !HOME || $('gear').hidden;
         $('mute').setAttribute('aria-pressed', String(opt.mute));
         if (done) {
-            const p = G.race.player, best = store.get('best3', {})[G.race.c.id];
+            const p = G.race.player, best = bests()[G.race.c.id];
             $('place').textContent = ['', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
             $('times').textContent = p.done.toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
@@ -1785,11 +1790,13 @@
         }
     }
     $('again').onclick = () => { if (G.ready) again(); }; $('next').onclick = () => { if (G.ready) next(); }; $('change').onclick = () => { if (G.ready) change(); }; $('mute').onclick = () => setMute(!opt.mute);
+    $('home').onclick = () => { location.href = '../../'; };
     $('gear').onclick = () => togglePanel(panel.hidden); $('close').onclick = () => togglePanel(false);
     $('replay').onclick = () => { panel.hidden = true; G.paused = false; replay(); };
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
     $('other').onclick = () => { panel.hidden = true; G.paused = false; next(); };
     $('paused').onclick = () => pause(false);
+    addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.corner, .row')) e.preventDefault(); });     // pressed, then slid off: it must not keep the Space bar
     addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });     // after a click on a button, Space is a hop again
 
     // ── the loop: fixed 60 Hz ticks, drawn between them at whatever rate the screen has ──────

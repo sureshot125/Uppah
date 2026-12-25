@@ -1,20 +1,72 @@
-# Ansel & Frosty's Bellywhopping (prototype)
+# Ansel & Frosty's Bellywhopping
 
-A one-finger belly-slide race for a phone held sideways. Built from [the design draft](../../docs/game-design/snow-race.md). What was learned is in [the review](../../docs/game-design/snow-race-review.md).
+A one-finger belly-slide race for a phone held sideways: six hills, seven people to be, and a snowman. Built from [the design draft](../../docs/game-design/snow-race.md). What an early version taught is in [the review](../../docs/game-design/snow-race-review.md); it was written when there were two hills and other rules.
 
-Open `index.html`. There is no build step. It isn't on the home page yet.
+Open `index.html`. There is no build step.
 
 ## How to play
 
-- **Tap** anywhere (or Space, Up, W or Enter): Uppah! Up you go, from anywhere on the snow.
-- **Keep holding** to stay in the air longer. **Let go** to drop. A finger left down hops again on nearly every rise, only smaller.
-- Hop on the way up a rise, sail over the top and land on the far side: that gives you speed.
-- Hang on to clear the striped bars. At the orange flags, hop to reach the bridge or slide down to the icy brook.
+Pick a character. Then there is one button, and it is the whole screen (or Space, Up, W or Enter).
+
+- **Tap**: Uppah! A small hop, over a short heap of snow.
+- **Hold**: a big one, over a long heap or a creek. **Let go** to come down.
+- **Follow the bells.** They always hang on the right answer: low means stay down, a small arch means tap, a big arch means hold.
+- Miss, and you plough through the heap or get wet. It costs a second or two, never the race.
 - Never touching the screen still gets you to the finish.
 
-You are the one with the gold ring and the yellow arrow.
+You are the one with the gold ring and the yellow arrow. Somebody who is out of the picture shows as a face at the edge, with how many metres ahead or behind.
 
-After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter) or the next hill. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. AGAIN is a rematch with the same rivals. P or Escape pauses, M mutes. The gear opens **Try it**: camera, light, waiting rivals, the coaching hand, half speed, letting the AI drive, and *Replay last run*, which reruns your exact inputs.
+After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. P or Escape pauses, M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
+
+## Six hills
+
+One for each of the family. The first four bring something new; the last two put it together.
+
+| | Length | What is new | Practised | Beginner | Never touching |
+| --- | --- | --- | --- | --- | --- |
+| 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 51 s | 61 s | 69 s |
+| 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 58 s | 71 s | 79 s |
+| 3 Hat Day | 625 m | the two hats, branches full of snow | 55 s | 65 s | 73 s |
+| 4 Moose Lake | 591 m | a fork: the bridge or the ice | 53 s | 65 s | 74 s |
+| 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 58 s | 70 s | 78 s |
+| 6 Home Time | 671 m | one tune three times, each time quicker | 60 s | 75 s | 85 s |
+
+What helps, and what doesn't:
+
+- **Egg nog** pushes you along for 2 seconds. It lies in the snow or comes in a present.
+- **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or a snowball to throw, and are kindest to whoever is behind.
+- **The top hat** is the magic one: 3 seconds of Jack Frost at your back, straight through any heap.
+- **The straw hat** packs you into a snowman for a second and a half. Tap to shake it off sooner.
+- **Polished ice** is quick if you stay down. **Branches** drop their snow on anyone who hops under them.
+
+## Who is who
+
+| | | |
+| --- | --- | --- |
+| Ansel | NEVER GIVES UP | springs straight out of a heap |
+| Papa | SMALL TIDY HOPS | low hops, down again at once |
+| Gigi | LANDS RUNNING | quicker out of every good landing |
+| Mama | TIME FOR A SIP | egg nog lasts longest |
+| Dada | LAUGHS IT OFF | soonest out of any snow |
+| DomDom | BIGGEST JUMPS EVER | the highest hops on the hill |
+| Mario | FIRST AWAY | gone before you have blinked |
+
+Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
+
+**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
+
+How often each kind of player comes first, 420 races on each hill:
+
+| | Best and worst hill |
+| --- | --- |
+| Beginner | 22 to 34% (last in 28 to 47%) |
+| Learner | 50 to 55% |
+| Practised | 77 to 82% |
+| Sharp | 83 to 89% |
+| A small child pressing at random | 0 to 2% |
+| Never touching, holding all day or drumming | 0% |
+
+These are bots, not people.
 
 ## Two games on trial
 
@@ -56,14 +108,16 @@ The look-back poses are drawings of their own, with the head really turned round
 
 ## Files
 
-- `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics, rivals and every tuning number (`TUNE`, `HILLS`).
+- `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics and every tuning number (`TUNE`, `HILLS`, and `SIX` and `LEVELS` for the six).
+- `rivals.js`: who the seven are, how they ride, and the race director that keeps them near you. Loaded after `rules.js`; without it the rivals ride as they used to.
 - `game.js`: drawing, sound, input. It can't change a result.
-- `art/riders/`: Ansel, Papa and Gigi as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor.
+- `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
+- `places.js`: what stands along each hill and answers when you go up: the dog, the cows, the moose, the sleeping giant. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.
-- `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node.
+- `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node. One part at a time: `node sim.js checks promises levels`. All of it takes about a quarter of an hour; a check that fails is listed at the end.
 - `film.js`: film strips for looking at motion. Open `index.html?film` and run `SnowFilm.strip(0, 46)` in the console.
 - `make_art.py`: cuts the first drawings of the riders and the cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Only the snowman and cabin are still used. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
 
@@ -76,6 +130,8 @@ The look-back poses are drawings of their own, with the head really turned round
 5. **Check.** `checks` in the lab has to pass: same seed gives the same race, a press lifts you from every quarter metre of snow, ice and bridge, both ways through each fork can be reached, never touching still finishes.
 
 ## Tuning
+
+These are the first two hills. The six have their own numbers: `SIX` and each level's `pace` in `rules.js`, and `PACE` in `rivals.js`.
 
 | | Value |
 | --- | --- |
@@ -90,6 +146,6 @@ The look-back poses are drawings of their own, with the head really turned round
 
 ## Not built
 
-A recorded ghost to race against, two players, Mama, Dada, DomDom and Mario, more than two hills, a proper finish photo, and family voices.
+A recorded ghost to race against, two players, a proper finish photo, and family voices.
 
-Not yet tried on a physical phone, or by a child.
+Not yet tried on a physical phone, or by a child, and nobody has listened to the sounds yet.

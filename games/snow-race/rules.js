@@ -1,4 +1,4 @@
-// The Great Snow Race: rules, hills, riders and bots. No drawing and no DOM in here, so the
+// Ansel & Frosty's Bellywhopping: rules, hills, riders and bots. No drawing and no DOM in here, so the
 // game (game.js) and the self-play loop (sim.js) run exactly the same race.
 //
 // One rule everywhere: PRESS AND YOU GO UP. A press on the snow is an uppah: you hop that very
@@ -49,6 +49,8 @@
         fly: 0, ease: 5,        // no hop is slower than this through the air; how quickly he gets there
         sail: 1.2,              // above that only the wind slows him, so a hop for joy costs next to nothing. The hill's pull while he hangs on (pull: once he lets go)
         rush: 1,                // how much harder a downhill pulls
+        breath: 0.02, vain: 4, tired: 99, // hop, hop, hop, each this soon after the last and none of them over anything: after so many in a row he is out of breath, and they start
+                                // no quicker than this. One that goes over something, or a moment on the snow, and he has it back. Whoever looks where he is going never notices
         heavy: 1, toil: 1,      // game B: how much harder a slope pulls with the finger down, going down and going up
         short: [1.8, 0], long: [2.9, 3.7], // a heap: from this far before the top of a rise to this far past it. A long one needs a real hold
         heapV: 2.5, heapK: 8, heapUp: 4.5, // ploughing through one: the speed you sink to, how fast, and the hop that gets you out
@@ -63,28 +65,28 @@
         aidA: 2.5, aidFly: 0.2,                 // on the snow, m/s each second; in the air, this share of his speed
         // bells: how near one you have to pass, up or down (on the snow, in the air along an arch), and how high it hangs over your path; metres between them along the snow and
         // along an arch; the push each gives, up to a top speed; and the whoosh for a whole trail: seconds, and more for every bell in it, and speed (for a trail
-        // you have to hang on for: more)
-        ring: [0.45, 0.95], bellH: 0.4, lowGap: 2.2, arcGap: 1.2, bellV: 0.12, bellTop: 12, tuneT: [0.4, 0.1], tuneV: [11.5, 13],
+        // you have to hang on for: more). deck: the same for the bells on a bridge. There is no ice up there, so they push harder, and both roads are worth taking
+        ring: [0.45, 0.95], bellH: 0.4, lowGap: 2.2, arcGap: 1.2, bellV: 0.12, bellTop: 11, deckV: 0.6, deckTop: 13, tuneT: [0.4, 0.1], tuneV: [11.5, 12],
         // creek: how wide; or [the first floe, the others], and the gap before each: the first is a big one, for nobody comes at it at the same
         // speed. A belly this far over the near edge is not in yet, and this close to the far one is out already
         water: 7, floe: [4.8, 3.2], gap: [2.2, 1.8], edge: 0.35, brink: 0.5,
         swimV: 4.2, swimK: 9, wetUp: 4.4, wetFly: 6,            // bobbing across; and a press in the water, a leap like a fish
-        climbT: 0.45, climbV: 4, wetT: 1.6,                    // climbing out: seconds and speed; and how long he drips
+        climbT: 0.5, climbV: 4,  wetT: 1.6,                    // climbing out: seconds and speed; and how long he drips
         backT: 0.4, backV: 7.5,                                 // whatever stopped him, he shakes himself and is off again: a push, seconds and speed
         floeV: 7.5, floeK: 12,                                  // a floe rocks and slows you to this, so the beat is the same for everybody
         bank: 8, bankV: 9, bankK: 4,                            // and in the soft snow this far before the first one nobody goes faster than this, or he would fly right over it
         most: 99,                                               // nobody goes faster than this, whatever he has picked up: he has to see what is coming
         // ramp: from how far before the lip a press is the big one (and how long after it); the wedge's height; the throw with an uppah and
         // without one; the least speed through the air for each; and the seconds of whoosh for coming down from a really long one
-        lip: 2.6, lipLate: 0.15, kick: 0.5, rampUp: 6.6, rampSelf: 2.4, rampV: 11, rampFly: 8, rampT: 0.8,
-        stripL: 6, stripT: 1, stripV: 13,                       // strip of ice: metres; the push, seconds and speed
+        lip: 2.6, lipLate: 0.15, kick: 0.5, rampUp: 6.6, rampSelf: 3, rampV: 11, rampFly: 9, rampT: 0.6,
+        stripL: 6, stripT: 1.1, stripV: 13.8,                     // strip of ice: metres; the push, seconds and speed
         boughL: 1.6, boughAt: 0.5, boughTop: 3.4, dumpT: 0.7, dumpV: 3.6, // bough: metres of track, from how high to how high; seconds under its snow, and the speed
         // roller: its speed, and how near you are when it sets off. [half its length, how high is high enough, how tall]. Between those two heights he bounces off the top
         rollV: 3, rollSee: 18, small: [0.7, 0.35, 1.3], big: [1.2, 0.7, 2], boing: 3.2,
         rollT: 0.9, rollIn: 4.2, wriggle: 0.1, spitV: 8, spitUp: 3.6, // rolled up in it: seconds, speed, what a press saves; and how he comes out
         behind: 9, burstT: 1.2, burstV: 11.5,                   // gifts: this many metres after the leader is well behind; what a burst of bells gives
         // snowballs: winding up; how long he waits for a fair moment; speed, and the least and most time in the air; how far anyone throws; seconds of peace for the player after one
-        windup: 0.35, patience: 4, ballV: 14, ballMin: 1, ballMax: 1.5, ballFar: 28, peace: 12,
+        windup: 0.35, patience: 4, ballV: 14, ballMin: 1.3, ballMax: 1.6, ballFar: 28, peace: 12,
         duck: 0.35, splatV: 0.6, splatMin: 4.5,                 // this high it goes under you; the speed you keep, but never less than this
     };
 
@@ -159,292 +161,282 @@
     //   { type: 'creek', L: 22 } has a bank to jump from; floes: 1 to 3 makes stepping stones of it (L: 22, 27, 32).
     //   { type: 'fork', high: 'bells' or 'gift' (bells and a gift), low: 'strip' (and bells) or 'bells' }: a treat on each road.
     //   { type: 'drop', L: 20, A: 2 }: a longer way down, anywhere.
-    const SIX = Object.assign({}, TRIALS.a.tune);
-    // idea, beats and clap are for people: what the level is about, what comes when, and its rhythm. parts say where each third starts,
-    // and what stands there. pace is for rivals.js: loose is how sloppy the two of them are in the race to the line.
-    // Bells always hang on the right answer: low = stay down, hop = tap, fly = hold. At a fork the low road is the quick one and the high road the pretty one.
-    // The last 80 m or so decide a race, so there is no branch there (the rivals hop into it, and somebody who never touches would win).
+    // Their own numbers. On these hills, full of bells and ice, Game A's made everybody so quick that a tap flew over everything and nothing was
+    // in sight for long. So: a gentler pull and more air to push through, a shorter tap, a longer hang, a longer long heap, and quicker egg nog. And whoever
+    // only hops and hops gets out of breath (tired), or he would be home before a beginner who looks.
+    const SIX = Object.assign({}, TRIALS.a.tune, { rush: 1.6, k: 0.0135, kAir: 0.0185, drop: 22, glide: 4.8, long: [2.9, 5.2], nogV: 11.5, tired: 8 });
     const LEVELS = [
+        // 1. The very first race. Tap for a small bump, hold for a big one, and the bells show you which. Clap it: tap . tap . | tap tap HOOOLD
         {
-            rival: 'papa', name: 'BACK YARD',
-            idea: 'The very first race. Tap for a small bump, hold for a big one, and the bells show you which.',
-            clap: 'tap . tap . | tap tap HOOOLD',
-            beats: 'free hop, bump, slide, bump bump bump | free long jump, big bump, mug, big bump, slide, bump, big bump | bump bump, off the shed roof, slide, bump, slide, bump, slide, the last hill',
-            scene: { light: [0.2, 0], snow: 0.25 },     // the sun comes up over the fence and it is a bright morning
+            name: 'BACK YARD', rival: 'papa', scene: { light: [0.2, 0], snow: 0.25 }, pace: { loose: 2.4, ace: [-8, 3], knack: [0.006, 0.03] },
             parts: [
                 { from: 0, name: 'THE YARD', landmark: 'The washing line, with long johns frozen stiff on it. At every uppah near it the long johns kick both legs.' },
-                { from: 0.26, name: 'THE VEGETABLE PATCH', landmark: 'The doghouse, snow up to its door. At every uppah the dog pops his head out, snow on his nose, and says woof.' },
-                { from: 0.56, name: 'THE SHED ROOF', landmark: 'The shed you jump off, and past it the kitchen window. At every uppah somebody inside lifts a mug to you. By the finish line sits the dog, and he is wearing the long johns.' },
+                { from: 0.259, name: 'THE VEGETABLE PATCH', landmark: 'The doghouse, snow up to its door. At every uppah the dog pops his head out, snow on his nose, and says woof.' },
+                { from: 0.559, name: 'THE SHED ROOF', landmark: 'The shed you jump off, and past it the kitchen window. At every uppah somebody inside lifts a mug to you. By the finish line sits the dog, and he is wearing the long johns.' },
             ],
             items: [
                 // the yard: tap
-                { type: 'flat', L: 22, bells: 'hop' },                              // the touch that starts the race is the first uppah, and it rings: you cannot do it wrong
-                { L: 22, A: 1.5, heap: 'short', bells: 'hop' },                     // the first bump, with the bells going over it: do that again, here
-                { type: 'flat', L: 16, bells: 'low' },                              // bells along the snow: sliding is good too
-                { L: 21, A: 1.5, heap: 'short' },                                   // a bump without bells: now you know it yourself
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // and again, on the beat
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // three in a row is the first little tune of your own
-                { type: 'flat', L: 14, bells: 'low' },                              // a breath before something new
+                { type: 'flat', L: 22, bells: 'hop' },                      // the touch that starts the race is the first uppah, and it rings: you cannot do it wrong
+                { L: 22, A: 1.5, heap: 'short', bells: 'hop' },             // the first bump, with the bells going over it: do that again, here
+                { type: 'flat', L: 16, bells: 'low' },                      // bells along the snow: sliding is good too
+                { L: 19, A: 1.2, heap: 'short' },                           // a bump without bells, and a little one: now you know it yourself
+                { type: 'flat', L: 16, strip: true, bells: 'low' },         // the puddle by the pump has frozen, with bells along it: stay down and WHOOSH
+                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },               // tap, on the beat
+                { L: 23, A: 1.7, peak: 0.5, heap: 'short' },                // and tap, over a bigger one: the first little tune of your own
+                { type: 'flat', L: 14, bells: 'low' },                      // a breath before something new
                 // the vegetable patch: hold
-                { type: 'flat', L: 22, bells: 'fly' },                              // bells in a long high arch and nothing under them: try holding, a mistake costs nothing
-                { L: 26, A: 1.7, peak: 0.7, heap: 'long', bells: 'fly' },           // the first long bump, the same arch over it. A slow climb, so there is time to see it
-                { L: 22, A: 1.5, peak: 0.55, nog: 'air', bells: 'hop' },            // the one mug, up in the air: the treat for having held, and it takes only a tap
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                      // a long bump with the mug's help: feel how far you fly now
-                { type: 'flat', L: 16, bells: 'low' },                              // slide, and laugh at the dog
-                { L: 21, A: 1.5, heap: 'short' },                                   // tap ...
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                      // ... then hold: the first time you have to tell them apart
+                { type: 'flat', L: 22, bells: 'fly' },                      // bells in a long high arch and nothing under them: try holding, a mistake costs nothing
+                { L: 26, A: 1.7, peak: 0.7, heap: 'long', bells: 'fly' },   // the first long bump, the same arch over it. A slow climb, so there is time to see it
+                { L: 22, A: 1.2, peak: 0.4, nog: 'snow', bells: 'low' },    // the one mug, set down in the snow with bells up to it: the treat for having held, and all it takes is to stay down
+                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },              // a long bump with the mug's help: feel how far you fly now
+                { L: 20, A: 1.4, gift: true, bells: 'hop' },                // the first present, on a balloon over the doghouse, with bells up to it: jump at it and see. Nothing is in the way
+                { type: 'flat', L: 16, bells: 'low' },                      // slide, and laugh at the dog
+                { L: 21, A: 1.5, heap: 'short' },                           // tap ...
+                { L: 25, A: 2, peak: 0.45, heap: 'long', bells: 'fly' },    // ... then hold: the first time you have to tell them apart
                 // the shed roof: tap tap HOLD
-                { type: 'flat', L: 14, bells: 'low' },                              // a breath, and the shed comes into the picture
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // tap
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // tap
-                { L: 30, A: 2.2, peak: 0.4, ramp: true, bells: 'fly' },             // HOOOLD: the big moment, off the shed roof and over the doghouse
-                { type: 'drop', L: 22, A: 2.2 },                                    // the snow falls away under you, so the flight goes on
-                { type: 'flat', L: 16, bells: 'low' },                              // down, and nothing to do but shout
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // one bump: the race home starts
-                { type: 'flat', L: 16, bells: 'low' },                              // slide: here the ones who only drum fall behind
-                { L: 22, A: 1.5, peak: 0.55, heap: 'short' },                       // the last small bump, wide and kind, without bells: you have to see it
-                { type: 'flat', L: 16, bells: 'low' },                              // slide, and take a deep breath
-                { L: 42, A: 3.6, peak: 0.55, heap: 'long', bells: 'fly' },          // the biggest hill of the morning: a long climb to see it coming, the heap on top, and a hold flies you to the line
+                { type: 'flat', L: 14, bells: 'low' },                      // a breath, and the shed comes into the picture
+                { L: 18, A: 1.3, peak: 0.4, heap: 'short' },                // tap
+                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },               // tap
+                { L: 30, A: 2.2, peak: 0.4, ramp: true, bells: 'fly' },     // HOOOLD: the big moment, off the shed roof and over the doghouse
+                { type: 'drop', L: 22, A: 2.2 },                            // the snow falls away under you, so the flight goes on
+                { type: 'flat', L: 16, bells: 'low' },                      // down, and nothing to do but shout
+                { L: 28, A: 2.1, peak: 0.55, heap: 'long', bells: 'fly' },  // hold, once more, now that you know what it is for
+                { L: 20, A: 1.2, bells: 'low' },                            // the second hump to slide over, and no mug on it this time: not everything that goes up wants a hop
+                { L: 17, A: 1.2, peak: 0.5, heap: 'short' },                // one bump: the race home starts
+                { type: 'flat', L: 14, bells: 'low' },                      // slide: here the ones who only drum fall behind
+                { L: 22, A: 1.5, peak: 0.55, heap: 'short' },               // the last small bump, wide and kind, without bells: you have to see it
+                { type: 'flat', L: 10, bells: 'low' },                      // slide, and take a deep breath
+                { L: 42, A: 3.6, peak: 0.5, heap: 'long', bells: 'fly' },  // the biggest hill of the morning: a long climb to see it coming, the heap on top, and a hold flies you to the line
             ],
         },
+        // 2. Everything comes in threes, like the cows: three bumps, three hops over the creek, and a snowball that says it too. Clap it: moo moo moo . | moo
+        // moo MOOOO
         {
-            rival: 'mama', name: 'MOO HILL',
-            idea: 'Everything comes in threes, like the cows: three bumps, three hops over the creek, and a snowball that says it too.',
-            clap: 'moo moo moo . | moo moo MOOOO',
-            beats: 'bump, slide, bump, gift, slide, moo moo moo | one floe, big bump, slide, two floes, gift, over the mill stream, slide | small snowball, bump, big bump, slide, the one that moos, moo moo moo, slide, big bump, bump, slide, over the moon',
-            scene: { light: [0.25, 0.6], snow: 0.25, mist: 0.3, moon: true },       // gold, then rose, and the moon is up over the last hill
+            name: 'MOO HILL', rival: 'gigi', scene: { light: [0.25, 0.6], snow: 0.25, mist: 0.3, moon: true }, pace: { loose: 2.65, ace: [-5, -2.5], great: [0.12, 10], gentle: 2 },
             parts: [
                 { from: 0, name: 'THE COW FIELD', landmark: 'Five cows along the fence, all looking at you. At every uppah near them they hop too, all four feet at once, and look surprised.' },
-                { from: 0.28, name: 'THE MILL CREEK', landmark: 'The old water mill. At every uppah its wheel gives a turn, tips out a bucketful and a duck comes down it.' },
+                { from: 0.275, name: 'THE MILL CREEK', landmark: 'The old water mill. At every uppah its wheel gives a turn, tips out a bucketful and a duck comes down it.' },
                 { from: 0.55, name: 'THE BARN HILL', landmark: 'The red barn, and the moon behind the last hill. At every uppah the barn doors bang open and the farmer waves his lantern. On the last hill one cow sits and watches you jump over the moon.' },
             ],
             items: [
-                // the cow field: bumps you know, and a gift
-                { type: 'flat', L: 6 },                                             // room for the start, no more: the first bump is already in the picture
-                { L: 21, A: 1.5, heap: 'short', bells: 'hop' },                     // a bump you know, with bells: hello again
-                { L: 20, A: 1.2, bells: 'low' },                                    // slide past the first cow
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // one more you know
-                { L: 20, A: 1.4, gift: true, bells: 'hop' },                        // the first gift, under its balloon, with bells up to it: jump at it and see. Nothing is in the way
-                { type: 'flat', L: 16, bells: 'low' },                              // time to find out what was in it
-                { L: 18, A: 1.4, heap: 'short' },                                   // moo
-                { L: 18, A: 1.4, heap: 'short' },                                   // moo
-                { L: 18, A: 1.4, heap: 'short' },                                   // moo: the hops for the creek, tried out on dry snow
-                { type: 'flat', L: 14, bells: 'low' },                              // a breath, and there is water ahead
+                // the cow field: bumps you know, and a mug
+                { type: 'flat', L: 6 },                                   // room for the start, no more: the first bump is already in the picture
+                { L: 21, A: 1.5, heap: 'short', bells: 'hop' },           // a bump you know, with bells: hello again
+                { L: 20, A: 1.1, nog: 'snow', bells: 'low' },             // slide past the first cow: the farmer has set his mug down in the snow
+                { L: 22, A: 1.6, peak: 0.6, heap: 'short' },              // one more you know, with a slow climb
+                { type: 'flat', L: 18, strip: true, bells: 'low' },       // the cows' pond has frozen: stay down and WHOOSH, past all of them
+                { type: 'flat', L: 16, bells: 'low' },                    // they all look round. Get your breath back
+                { L: 16, A: 1.1, heap: 'short' },                         // moo, says the calf
+                { L: 18, A: 1.4, heap: 'short' },                         // moo, says the cow
+                { L: 21, A: 1.7, heap: 'short' },                         // moo, says the bull: the hops for the creek, tried out on dry snow
+                { type: 'flat', L: 14, bells: 'low' },                    // a breath, and there is water ahead
                 // the mill creek: tap tap tap
-                { type: 'creek', L: 22, floes: 1, bells: 'hop' },                   // the first creek: one floe in the middle, two hops, and the bells hop first
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                      // up the bank with one long jump, so it is not all taps
-                { L: 20, A: 1.2, bells: 'low' },                                    // slide down to the water again
-                { type: 'creek', L: 27, floes: 2, bells: 'hop' },                   // two floes: tap tap tap, the tune from the field
-                { L: 22, A: 1.4, peak: 0.5, gift: true, bells: 'hop' },             // a gift for getting over, and good for whoever got wet
-                { L: 30, A: 2.2, ramp: true, creek: 7, bells: 'fly' },              // the first big moment: off the mill's ramp and over the stream in one
-                { type: 'flat', L: 26, bells: 'low' },                              // land anywhere here. Nothing to do but shout
+                { type: 'creek', L: 22, floes: 1, bells: 'hop' },         // the first creek: one floe in the middle, two hops, and the bells hop first
+                { L: 27, A: 2, peak: 0.5, heap: 'long', bells: 'fly' },   // up the bank with one long jump, so it is not all taps
+                { type: 'drop', L: 18, A: 1.5 },                          // and down to the water again, all by itself
+                { type: 'creek', L: 27, floes: 2, bells: 'hop' },         // two floes: tap tap tap, the tune from the field
+                { L: 22, A: 1.4, peak: 0.5, gift: true, bells: 'hop' },   // a gift for getting over, and good for whoever got wet
+                { L: 30, A: 2.2, ramp: true, creek: 7, bells: 'fly' },    // the first big moment: off the mill's ramp and over the stream in one
+                { type: 'flat', L: 26, bells: 'low' },                    // land anywhere here. Nothing to do but shout
                 // the barn hill: the snowballs, and home
-                { L: 24, A: 1.5, roller: 'small', bells: 'low' },                   // the first snowball, a small one, seen a long way off and coming slowly: hop it
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // a bump you know, to settle down
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                      // and a long one
-                { type: 'flat', L: 14, bells: 'low' },                              // what is that noise?
-                { L: 26, A: 1.5, roller: 'big', bells: 'low' },                     // the joke: a very big snowball, and it goes MOOOO. Hold for this one
-                { L: 18, A: 1.4, heap: 'short' },                                   // moo
-                { L: 18, A: 1.4, heap: 'short' },                                   // moo
-                { L: 18, A: 1.4, heap: 'short' },                                   // moo: the tune once more, and then the race home starts
-                { L: 22, A: 1.2, bells: 'low' },                                    // slide: no drumming here
-                { L: 24, A: 1.8, heap: 'long' },                                    // a long one without bells: the one that sorts them out
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // and a small one right after: long, short, can you tell them apart?
-                { type: 'flat', L: 14, bells: 'low' },                              // slide, and the moon fills the end of the lane
-                { L: 52, A: 3.4, peak: 0.34, ramp: true, bells: 'fly' },            // the last hill is a ramp: over the moon, and you come down past the line
+                { L: 24, A: 1.5, roller: 'small' },                       // the first snowball, a small one, seen a long way off and coming slowly: hop it. No bells: low ones would say stay down
+                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },             // a bump you know, to settle down
+                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },            // and a long one
+                { type: 'flat', L: 14, bells: 'low' },                    // what is that noise?
+                { L: 26, A: 1.5, roller: 'big' },                         // the joke: a very big snowball, and it goes MOOOO. Hold for this one
+                { L: 21, A: 1.7, heap: 'short' },                         // moo: the tune once more, and now the bull comes first
+                { L: 18, A: 1.4, heap: 'short' },                         // moo
+                { L: 16, A: 1.1, heap: 'short' },                         // moo, and the calf is last. Then the race home starts
+                { L: 22, A: 1.2, bells: 'low' },                          // slide: no drumming here
+                { L: 26, A: 1.6, peak: 0.6, heap: 'long' },               // a long one without bells: the one that sorts them out
+                { L: 18, A: 1.3, peak: 0.5, heap: 'short' },              // and a small one right after: long, short, can you tell them apart?
+                { type: 'flat', L: 14, bells: 'low' },                    // slide, and the moon fills the end of the lane
+                { L: 52, A: 3.4, peak: 0.34, ramp: true, bells: 'fly' },  // the last hill is a ramp: over the moon, and you come down past the line
             ],
         },
+        // 3. The door of the hat shop blew open and the hats are out. Hush under the boughs, slide with the wind, and choose your hat. Clap it: hush . hush .
+        // HOP
         {
-            rival: 'dada', name: 'HAT DAY',
-            idea: 'The door of the hat shop blew open and the hats are out. Hush under the boughs, slide with the wind, and choose your hat.',
-            clap: 'hush . hush . HOP',
-            beats: 'bump, wind, big bump, hop, HATS, slide, bump bump | big bump, hush, bough, bump, creek, wind, off the ramp, slide | gift, slide, HATS, BOOF, slide, bump, hush, bough, creek, bump, hush, hush, the last hill',
-            scene: { light: [0, 0.08], snow: 0.35, wind: 1.6 },                     // noon, very bright, and the snow goes by sideways
+            name: 'HAT DAY', rival: 'dada', scene: { light: [0, 0.08], snow: 0.35, wind: 1.6 }, pace: { loose: 1.95, ace: [-7.5, 5], gentle: 8, soft: 1.6 },
             parts: [
                 { from: 0, name: 'THE WINDY LANE', landmark: 'The scarecrow. At every uppah his hat goes straight up, turns over once and comes down on his head again. Near the end of the lane it comes down on the crow.' },
-                { from: 0.27, name: 'THE PINE WOOD', landmark: 'The great pine, all its boughs loaded. At every uppah one bough lets go and springs up, and the owl on it pulls down his nightcap.' },
-                { from: 0.56, name: 'THE HAT SHOP', landmark: 'The little shop on the hill with its door blown open. At every uppah one more hat sails out of the door, and the hatter runs after it.' },
+                { from: 0.258, name: 'THE PINE WOOD', landmark: 'The great pine, all its boughs loaded. At every uppah one bough lets go and springs up, and the owl on it pulls down his nightcap.' },
+                { from: 0.539, name: 'THE HAT SHOP', landmark: 'The little shop on the hill with its door blown open. At every uppah one more hat sails out of the door, and the hatter runs after it.' },
             ],
             items: [
-                // the windy lane: the first strip, the first hats
-                { type: 'flat', L: 6 },                                             // room for the start
-                { L: 21, A: 1.5, heap: 'short', bells: 'hop' },                     // a bump you know
-                { type: 'flat', L: 14, strip: true, bells: 'low' },                 // the first strip, with bells along it: stay down and WHOOSH. Somebody who does nothing gets it too
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                      // what the speed is for: a very long jump
-                { L: 22, A: 1.4, peak: 0.5, bells: 'hop' },                         // an easy hop with bells and nothing under it, just how high the hats will hang
-                { L: 20, A: 1.2, hats: ['magic', 'straw'] },                        // the first pair: the top hat hangs high, the straw one low. Hop for the good one
-                { type: 'flat', L: 14, bells: 'low' },                              // look what it does. Whatever you got, nothing is in the way
-                { L: 18, A: 1.4, heap: 'short' },                                   // go straight through it in a top hat, or hop it in a straw one
-                { L: 18, A: 1.4, heap: 'short' },                                   // and again
+                // the windy lane: ice, and the first hats
+                { type: 'flat', L: 6 },                                     // room for the start
+                { L: 21, A: 1.5, heap: 'short', bells: 'hop' },             // a bump you know
+                { type: 'flat', L: 14, strip: true, bells: 'low' },         // ice, with bells along it: stay down and WHOOSH. Somebody who does nothing gets it too
+                { L: 26, A: 1.9, peak: 0.45, heap: 'long', bells: 'fly' },  // what the speed is for: a very long jump
+                { L: 22, A: 1.5, heap: 'short', bells: 'hop' },             // a small bump under bells that hang just as high as the hats will: the hop you need next
+                { L: 20, A: 1.2, hats: ['magic', 'straw'] },                // the first pair: the top hat hangs high, the straw one low. Hop for the good one
+                { type: 'flat', L: 14, bells: 'low' },                      // look what it does. Whatever you got, nothing is in the way
+                { L: 18, A: 1.4, heap: 'short' },                           // go straight through it in a top hat, or hop it in a straw one
+                { L: 20, A: 1.4, bells: 'hop' },                            // and a clear one, under bells: a hop for joy
                 // the pine wood: hush
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                      // in under the trees with a long jump
-                { type: 'flat', L: 14, bells: 'low' },                              // hush: low bells lead in under the bough
-                { L: 20, A: 1.2, bough: true, bells: 'low' },                       // the first bough: doing nothing is right. Hop and you wear it
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // now a hop is right again
-                { L: 26, A: 1.5, creek: 8, bells: 'fly' },                          // the brook in the wood: hold, all the way over
-                { type: 'flat', L: 14, strip: true, bells: 'low' },                 // the wind picks you up ...
-                { L: 30, A: 2.2, peak: 0.4, ramp: true, bells: 'fly' },             // ... and throws you out of the wood: the longest flight so far
-                { type: 'flat', L: 24, bells: 'low' },                              // room to land, and to shout
+                { L: 25, A: 1.6, peak: 0.6, heap: 'long', bells: 'fly' },   // in under the trees with a long jump
+                { type: 'flat', L: 14, bells: 'low' },                      // hush: low bells lead in under the bough
+                { L: 20, A: 1.2, bough: true, bells: 'low' },               // the first bough: doing nothing is right. Hop and you wear it
+                { L: 19, A: 1.3, peak: 0.5, heap: 'short' },                // now a hop is right again
+                { L: 26, A: 1.5, creek: 8, bells: 'fly' },                  // the brook in the wood: hold, all the way over
+                { type: 'flat', L: 18, strip: 9, bells: 'low' },            // the wind picks you up, on the longest ice so far ...
+                { L: 30, A: 2.2, peak: 0.4, ramp: true, bells: 'fly' },     // ... and throws you out of the wood: the longest flight so far
+                { type: 'flat', L: 24, bells: 'low' },                      // room to land, and to shout
                 // the hat shop: everything together
-                { L: 22, A: 1.4, peak: 0.5, gift: true, bells: 'hop' },             // a gift from the shop door
-                { type: 'flat', L: 14, bells: 'low' },                              // look up: more hats
-                { L: 20, A: 1.2, hats: ['straw', 'magic'] },                        // the joke: this time the good one hangs low. Hush, and it is yours
-                { L: 24, A: 1.8, heap: 'long' },                                    // at once, so the hat has something to do: BOOF, a hole in it your shape. In the straw one you hold. No bells, because it depends
-                { type: 'flat', L: 14, bells: 'low' },                              // slide, and shake the snow out of your ears
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // a small one, back in your own hat
-                { type: 'flat', L: 14, bells: 'low' },                              // hush
-                { L: 20, A: 1.2, bough: true, bells: 'low' },                       // hush: the second bough, just before the race home starts and not in it
-                { L: 26, A: 1.5, creek: 8, bells: 'fly' },                          // HOP: over the brook
-                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },                       // hop: a little one without bells, so whoever holds at everything sails too far
-                { type: 'flat', L: 16, bells: 'low' },                              // hush
-                { L: 20, A: 1.2, bells: 'low' },                                    // hush: no strip here, or somebody who never touches would now and then win
-                { L: 46, A: 3.6, peak: 0.52, heap: 'long', bells: 'fly' },          // HOP: a long climb over the shop's roof, then hold, and you land just before the line, hats and all
+                { L: 24, A: 1.6, gift: true, bells: 'hop' },                // a gift from the shop door
+                { type: 'flat', L: 12, bells: 'low' },                      // look up: more hats
+                { L: 20, A: 1.2, hats: ['straw', 'magic'] },                // the joke: this time the good one hangs low. Hush, and it is yours
+                { L: 24, A: 1.8, heap: 'long' },                            // at once, so the hat has something to do: BOOF, a hole in it your shape. In the straw one you hold. No bells, because it depends
+                { type: 'flat', L: 16, bells: 'low' },                      // slide, and shake the snow out of your ears
+                { L: 20, A: 1.4, peak: 0.45, heap: 'short' },               // a small one, back in your own hat
+                { L: 18, A: 1, bells: 'low' },                              // hush
+                { L: 28, A: 2, peak: 0.6, heap: 'long', bells: 'fly' },     // HOP: a long one, in under the trees behind the shop
+                { L: 20, A: 1.3, bells: 'low' },                            // hush: up and over without a hop
+                { L: 27, A: 1.7, creek: 9, bells: 'fly' },                  // HOP: over the brook, and it is wider here
+                { L: 17, A: 1.2, peak: 0.5, heap: 'short' },                // hop: a little one without bells, so whoever holds at everything sails too far
+                { type: 'flat', L: 12, bells: 'low' },                      // hush
+                { L: 20, A: 1.2, bough: true, bells: 'low' },               // hush: the last bough, and then nothing stands between you and the shop
+                { L: 44, A: 3.6, peak: 0.4, heap: 'long', bells: 'fly' },  // HOP: a long climb over the shop's roof, then hold, and you land just before the line, hats and all
             ],
         },
-        // ── 4 ────────────────────────────────────────────────────────────────────────────────────────────────────
-        { rival: 'mario', name: 'MOOSE LAKE',
+        // 4. Long glides against quick steps. A lake is the one place where the fastest thing you can do is nothing, and the next moment you have to be quick on
+        // your feet. Clap it: gliiiide - step, step (long, short, short)
+        {
+            name: 'MOOSE LAKE', rival: 'mama', scene: { light: [0.94, 1], aurora: true, moon: true, snow: 0.08, wind: 0.15 }, pace: { loose: 2.1, ace: [-4.5, 3.5], great: [0.29, 11], gentle: 1, up: 0.5, leg: 60, stay: 35, ahead: [8.5, 12.5], behind: [-7, -6] },
+            parts: [
+                { from: 0, name: 'THE SHORE', landmark: 'A row of penguins with their skates on, waiting politely for the lake to open. At every uppah of yours the whole row hops, one after the other, and the last one is always late and sits down.' },
+                { from: 0.289, name: 'THE ICE', landmark: 'The moose, on skates, for the first time in his life. He slides along beside you with a leg going each way. At every uppah of yours he tries to jump too, and sits down. At the ramp he looks at the skates, takes them off, and lies on his belly.' },
+                { from: 0.672, name: 'THE FAR SHORE', landmark: 'The moose on his belly, going like a rocket, just behind the riders and under the northern lights. Now he goes up with every uppah, and the lights ripple each time. He comes over the last hill with you and slides across the line on his chin, delighted.' },
+            ],
             items: [
                 // THE SHORE: learn the tune. Glide, step, step
                 { type: 'flat', L: 14, bells: 'low' },                                  // a quiet start: look at the moon, ring a few bells, do nothing
                 { L: 18, A: 1.4, heap: 'short' },                                       // step: a tap, as on every hill so far
                 { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // step: the same again, and the bells say yes, that was it
-                { type: 'flat', L: 14, strip: true, bells: 'low' },                     // gliiide: the first ice. It is faster if you leave it alone
-                { L: 18, A: 1.4, heap: 'short' },                                       // step
-                { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // step. Now you can clap it
+                { type: 'flat', L: 14, strip: true, bells: 'low' },                     // gliiide: ice. It is faster if you leave it alone
+                { L: 20, A: 1.6, peak: 0.5, heap: 'short' },                            // step, up a slower one
+                { L: 17, A: 1.3, heap: 'short', bells: 'hop' },                         // step. Now you can clap it
                 { type: 'creek', L: 22, bells: 'fly' },                                 // the lake peeps through: a narrow one, so a tap at speed will do, and it is only wet
-                { L: 20, A: 1.2, bells: 'low' },                                        // breathe out
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                          // the big one between you and the lake: hold, and there it all is
+                { L: 22, A: 1, peak: 0.5, bells: 'low' },                               // breathe out
+                { L: 26, A: 2.1, peak: 0.55, heap: 'long', bells: 'fly' },              // the big one between you and the lake: hold, and there it all is
                 // THE ICE: everything the lake can do
                 { type: 'fork', L: 23, A: 1.7, len: 32, high: 'gift', low: 'strip' },   // NEW, and nothing can go wrong: a parcel up on the bridge, quick ice under it
                 { type: 'flat', L: 14, bells: 'low' },                                  // the two roads come together: see who chose better
                 { type: 'creek', L: 22, floes: 1, bells: 'hop' },                       // one floe: hop, hop
                 { L: 20, A: 1.3, strip: true },                                         // a glide over a hump, with your stomach left behind. No bells: enjoy it
                 { L: 26, A: 1.5, creek: 8, bells: 'fly' },                              // too wide for a tap: the first water that has to be held over
-                { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // a tap again at once, to set your feet for the floes
+                { L: 17, A: 1.1, peak: 0.45, heap: 'short', bells: 'hop' },             // a tap again at once, to set your feet for the floes
                 { type: 'creek', L: 27, floes: 2, bells: 'hop' },                       // two floes: hop, hop, hop. Quick steps against the long glides
-                { L: 20, A: 1.4, gift: true },                                          // well done: a parcel on a balloon, and it is kindest to whoever is behind
+                { type: 'flat', L: 18, gift: true },                                    // well done: a parcel on a balloon, and it is kindest to whoever is behind
                 { type: 'flat', L: 12, bells: 'low' },                                  // run up. The ramp is already in sight
                 { L: 30, A: 2.2, ramp: true, creek: 8, bells: 'fly' },                  // the big moment: off the end of the ice, over open water, under the northern lights
                 // THE FAR SHORE: all of it at once, under the firs
                 { type: 'flat', L: 14, bells: 'low' },                                  // somewhere clear to land, and a breather
-                { type: 'fork', L: 23, A: 1.7, len: 32, high: 'bells', low: 'strip' },  // the fork once more, for real: a long tune up there, or speed down here
+                { type: 'fork', L: 24, A: 1.9, len: 36, high: 'gift', low: 'strip' },   // the fork once more, for real: a longer bridge with another parcel up there, or speed down here
                 { L: 16, A: 1.2, heap: 'short' },                                       // step, and quicker than on the other shore
-                { L: 16, A: 1.2, heap: 'short', bells: 'hop' },                         // step
+                { L: 16, A: 1, heap: 'short', bells: 'hop' },                           // step
                 { type: 'creek', L: 24, W: 9, bells: 'fly' },                           // the last arm of the lake is wide: hold
                 { type: 'flat', L: 16, strip: true, bough: true, bells: 'low' },        // gliiide, now under a fir. Whoever drums on the button gets it down his neck
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                          // hold
+                { L: 19, A: 1.6, peak: 0.4, heap: 'short', bells: 'hop' },              // step, one last time
                 { L: 20, A: 1.2, bough: true, bells: 'low' },                           // one more duck, to get your breath for the last one
-                { L: 34, A: 3.2, peak: 0.353, heap: 'long', bells: 'fly' },             // the last hill: hold, and come down on the line
+                { L: 38, A: 3.2, peak: 0.4, heap: 'long', bells: 'fly' },               // the last hill: hold, and come down on the line
             ],
-            scene: { light: [0.94, 1], aurora: true, moon: true, snow: 0.08, wind: 0.15 },     // clear, still and dark, so the lights in the sky are the brightest thing
-            parts: [
-                { from: 0, name: 'THE SHORE', landmark: 'A row of penguins with their skates on, waiting politely for the lake to open. At every uppah of yours the whole row hops, one after the other, and the last one is always late and sits down.' },
-                { from: 0.285, name: 'THE ICE', landmark: 'The moose, on skates, for the first time in his life. He slides along beside you with a leg going each way. At every uppah of yours he tries to jump too, and sits down. At the ramp he looks at the skates, takes them off, and lies on his belly.' },
-                { from: 0.675, name: 'THE FAR SHORE', landmark: 'The moose on his belly, going like a rocket, just behind the riders and under the northern lights. Now he goes up with every uppah, and the lights ripple each time. He comes over the last hill with you and slides across the line on his chin, delighted.' },
-            ],
-            pace: { loose: 1.5 },
-            idea: 'Long glides against quick steps. A lake is the one place where the fastest thing you can do is nothing, and the next moment you have to be quick on your feet.',
-            beats: 'Glide, step, step on the shore, where the water is narrow. Then the ice: two roads for the first time, one floe, water that needs a hold, two floes, a parcel, and a ramp over open water. On the far shore the same tune comes quicker and under fir trees, two roads again, and ends duck, HOLD, duck, HOLD.',
-            clap: 'gliiiide - step, step (long, short, short)' },
-
-        // ── 5 ────────────────────────────────────────────────────────────────────────────────────────────────────
-        { rival: 'gigi', name: 'SNORE HILL',
-            items: [
-                // THE BLANKET: breathe with him. In is a hold, out is staying down
-                { type: 'flat', L: 12, bells: 'low' },                                  // out... he is asleep, and the hill goes up and down
-                { L: 26, A: 1.9, bells: 'fly' },                                        // in: the first big swell with nothing on it. Miss it and nothing happens
-                { type: 'flat', L: 14, bells: 'low' },                                  // out
-                { L: 28, A: 2.2, heap: 'long', bells: 'fly' },                          // in: the same swell, now with a fold of blanket on it
-                { L: 20, A: 1.2, bells: 'low' },                                        // out, a long one
-                { L: 26, A: 1.8, creek: 8, bells: 'fly' },                              // in: over the puddle where he dribbles. The joke, and too wide for a tap
-                { type: 'flat', L: 14, bells: 'low' },                                  // out
-                { L: 28, A: 2.2, heap: 'long', bells: 'fly' },                          // in: the biggest breath, on top of his belly
-                // THE BEARD: shh. Not one hop too many
-                { type: 'flat', L: 14, bells: 'low' },                                  // out, and it goes quiet
-                { type: 'flat', L: 16, bough: true, bells: 'low' },                     // tiptoe under the first bough: you have held and held, and now you must not
-                { L: 16, A: 1.2, heap: 'short', bells: 'hop' },                         // one small hop
-                { L: 16, A: 1.2, heap: 'short', bells: 'hop' },                         // and another. Very quietly
-                { type: 'flat', L: 16, bough: true },                                   // tiptoe, in the dark this time: no bells, you know it by now
-                { L: 20, A: 1.2, hats: ['straw', 'magic'] },                            // still on tiptoe? Then the top hat is yours. The one who jumps gets the straw one
-                { type: 'flat', L: 16, bells: 'low' },                                  // the wind at your back, and nothing in your way to spoil it
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                          // a big heap to blow straight through, if you have the wind
-                { type: 'flat', L: 14, bells: 'low' },                                  // hold your breath: this is the bridge of his nose
-                // ACHOO
-                { L: 20, A: 1.4, gift: true },                                          // a... the ribbon of the parcel tickles his nose
-                { type: 'flat', L: 5, roller: 'small' },                                // a... one snowball rolls down and falls to bits. That is what is coming
-                { type: 'flat', L: 14, strip: true, bells: 'low' },                     // CHOO! The sneeze is behind you: hold on to your hat
-                { L: 28, A: 2, ramp: true, bells: 'fly' },                              // off the end of his nose, the big moment
-                { type: 'drop', L: 22, A: 2.2 },                                        // and down, and down
-                { type: 'flat', L: 10, bells: 'low' },                                  // a moment to look round and see what you have done
-                { L: 24, A: 1.5, roller: 'small' },                                     // bump: the first ball of the avalanche. A tap goes over it, and landing on it is even better
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                          // a hold in the middle, so that it is not just ball after ball
-                { L: 24, A: 1.5, roller: 'small' },                                     // bump
-                { L: 24, A: 1.5, roller: 'big' },                                       // BUMP: one with half a snowman in it
-                { type: 'flat', L: 16, bough: true, bells: 'low' },                     // and he is asleep again already. Tiptoe!
-                { type: 'creek', L: 24, W: 9, bells: 'fly' },                           // in: he is dribbling again too
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                          // in, before you have quite breathed out
-                { type: 'flat', L: 16, bough: true, bells: 'low' },                     // out, the very last tiptoe, past his ear. Drumming on the button wakes nobody, but it does fetch the snow down
-                { L: 34, A: 3.2, peak: 0.353, heap: 'long', bells: 'fly' },             // in: the longest breath of all, and out on the line
-            ],
-            scene: { light: [1, 0.74], mist: 0.7, snow: 0.35, wind: 0.2 },              // backwards: from blue half light to the first pink. Morning comes while you race
+        },
+        // 5. The hill is asleep. First you breathe with it, then you creep past it, and then, whatever you did, it sneezes. Clap it: innnnn - ouuuut (hold, two,
+        // three - rest, two, three), then tip-toe, tap, tap, tip-toe, then a - a - CHOO, bump, bump, BUMP
+        {
+            name: 'SNORE HILL', rival: 'domdom', scene: { light: [1, 0.74], mist: 0.15, snow: 0.35, wind: 0.2 }, pace: { loose: 2.5, ace: [-7, -3], chaser: [-7.5, -7.5], gentle: 6, leg: 40, stay: 25, ahead: [7.5, 11.5], behind: [-7, -6] },
             parts: [
                 { from: 0, name: 'THE BLANKET', landmark: 'What you thought was a hill is a belly under a patchwork blanket, going up and down in time with the swells. At an uppah he smacks his lips, or gives one hiccup, and the whole belly wobbles.' },
-                { from: 0.275, name: 'THE BEARD', landmark: 'His beard is the wood you creep through, and an owl sits in his ear with a nightcap on. At every uppah the owl puts a wing to its beak, shh, and the ear twitches. The more you hop, the more his nose wrinkles.' },
-                { from: 0.52, name: 'ACHOO', landmark: 'The nose. It wrinkles at the parcel, takes a breath at the little snowball, and sneezes as you reach the ice: hat, owl and snow all fly. After that, at every uppah, one eye opens, finds you, and shuts again. At the line he turns over, and the hills behind you turn over with him.' },
+                { from: 0.267, name: 'THE BEARD', landmark: 'His beard is the wood you creep through, and an owl sits in his ear with a nightcap on. At every uppah the owl puts a wing to its beak, shh, and the ear twitches. The more you hop, the more his nose wrinkles.' },
+                { from: 0.501, name: 'ACHOO', landmark: 'The nose. It wrinkles at the parcel, takes a breath at the little snowball, and sneezes as you reach the ice: hat, owl and snow all fly. After that, at every uppah, one eye opens, finds you, and shuts again. At the line he turns over, and the hills behind you turn over with him.' },
             ],
-            pace: { loose: 1.7 },
-            idea: 'The hill is asleep. First you breathe with it, then you creep past it, and then, whatever you did, it sneezes.',
-            beats: 'Slow big swells, held and let go, the first one free. Then a hush: bough, hop, hop, bough, and the good hat hangs low for whoever is still creeping. A parcel, a tickle, one little ball, and the sneeze: ice, ramp, drop, and four quick things rolling at you. Then he is asleep again, and you have to creep past him once more with your heart thumping, and breathe in twice.',
-            clap: 'innnnn - ouuuut (hold, two, three - rest, two, three), then tip-toe, tap, tap, tip-toe, then a - a - CHOO, bump, bump, BUMP' },
-
-        // ── 6 ────────────────────────────────────────────────────────────────────────────────────────────────────
-        { rival: 'domdom', name: 'HOME TIME',
+            items: [
+                // THE BLANKET: breathe with him. In is a hold, out is staying down
+                { type: 'flat', L: 12, bells: 'low' },                       // out... he is asleep, and the hill goes up and down
+                { L: 26, A: 1.9, bells: 'fly' },                             // in: the first big swell with nothing on it. Miss it and nothing happens
+                { type: 'flat', L: 16, nog: 'snow', bells: 'low' },          // out: his bedtime mug still stands on the blanket. Stay down and it is yours
+                { L: 28, A: 2.2, heap: 'long', bells: 'fly' },               // in: the same swell, now with a fold of blanket on it
+                { L: 22, A: 1.2, peak: 0.5, bells: 'low' },                  // out, a long one
+                { L: 26, A: 1.8, creek: 8, bells: 'fly' },                   // in: over the puddle where he dribbles. The joke, and too wide for a tap
+                { type: 'flat', L: 14, bells: 'low' },                       // out
+                { L: 32, A: 2.5, peak: 0.45, heap: 'long', bells: 'fly' },   // in: the biggest breath, on top of his belly
+                // THE BEARD: shh. Not one hop too many
+                { type: 'flat', L: 12, bells: 'low' },                       // out, and it goes quiet
+                { type: 'flat', L: 16, bough: true, bells: 'low' },          // tiptoe under the first bough: you have held and held, and now you must not
+                { L: 16, A: 1.2, heap: 'short', bells: 'hop' },              // one small hop
+                { L: 16, A: 1, heap: 'short', bells: 'hop' },                // and another, even smaller. Very quietly
+                { type: 'flat', L: 18, bough: true },                        // tiptoe, in the dark this time: no bells, you know it by now
+                { L: 20, A: 1.2, hats: ['straw', 'magic'] },                 // still on tiptoe? Then the top hat is yours. The one who jumps gets the straw one
+                { type: 'flat', L: 16, bells: 'low' },                       // the wind at your back, for 34 m, and nothing in your way to spoil it
+                { L: 26, A: 2, peak: 0.5, heap: 'long', bells: 'fly' },      // in: it sets you down 4 m in front of a big one, so be ready. (Any nearer, and it would blow the one who never hops through as well: he would be quicker than the one who taps away)
+                { type: 'flat', L: 14, bells: 'low' },                       // hold your breath: this is the bridge of his nose
+                // ACHOO
+                { L: 20, A: 1.4, gift: true },                               // a... the ribbon of the parcel tickles his nose
+                { type: 'flat', L: 5, roller: 'small' },                     // a... one snowball rolls down and falls to bits. That is what is coming
+                { type: 'flat', L: 14, strip: true, bells: 'low' },          // CHOO! The sneeze is behind you: hold on to your hat
+                { L: 29, A: 2.1, ramp: true, bells: 'fly' },                 // off the end of his nose, the big moment
+                { type: 'drop', L: 22, A: 2.2 },                             // and down, and down
+                { type: 'flat', L: 10, bells: 'low' },                       // a moment to look round and see what you have done
+                { L: 24, A: 1.5, roller: 'small' },                          // bump: the first ball of the avalanche. A tap goes over it, and landing on it is even better
+                { L: 23, A: 1.6, peak: 0.4, heap: 'long', bells: 'fly' },    // a hold in the middle, so that it is not just ball after ball
+                { L: 22, A: 1.2, peak: 0.45, roller: 'small' },              // bump
+                { L: 24, A: 1.1, bells: 'low' },                             // and a long breath: whoever was rolled up in that one gets the snow out of his ears before the next
+                { L: 26, A: 1.6, roller: 'big' },                            // BUMP: one with half a snowman in it
+                { type: 'flat', L: 16, bough: true, bells: 'low' },          // and he is asleep again already. Tiptoe!
+                { type: 'creek', L: 24, W: 9, bells: 'fly' },                // in: he is dribbling again too
+                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },               // in, before you have quite breathed out
+                { L: 20, A: 1.2, bough: true, bells: 'low' },                // out, the very last tiptoe, past his ear. Drumming on the button wakes nobody, but it does fetch the snow down
+                { L: 40, A: 3.4, peak: 0.4, heap: 'long', bells: 'fly' },    // in: the longest breath of all, and out on the line
+            ],
+        },
+        // 6. Everything you have learnt, on the way home to supper. One tune, tap, tap, HOLD, three times, each time quicker, and your hops switch the lights
+        // on. Clap it: tap, tap, HOOOLD (short, short, long), three times, each time quicker
+        {
+            name: 'HOME TIME', rival: 'mario', scene: { light: [0.62, 1], moon: true, snow: 0.3, wind: 0.25 }, pace: { loose: 2.2, ace: [-4.5, 2], chaser: [-6, -6], great: [0.29, 10], gentle: 6, leg: 40, stay: 35, ahead: [8.5, 12.5], behind: [-7, -6] },
+            parts: [
+                { from: 0, name: 'LAST LIGHT', landmark: 'The village, small and dark, down in the valley. At every uppah of yours one more window lights up, with a tiny pling. Somebody down there has heard you.' },
+                { from: 0.256, name: 'THE WOODS', landmark: 'Lanterns on strings between the trees, and a fox who carries one in his teeth. At every uppah the next lantern goes on ahead of you, and the fox hops. Over the brook the lanterns hang on the bridge.' },
+                { from: 0.618, name: 'THE VILLAGE', landmark: 'The street, all windows. At every uppah a door opens and somebody waves a spoon. Your own house is at the end of it, dark, with smoke from the chimney. You fly over the roof, every window in it goes on at once, and you come down at the front door.' },
+            ],
             items: [
                 // LAST LIGHT: tap, tap, HOLD, at a walk
                 { type: 'flat', L: 12, bells: 'low' },                                  // supper is ready. You can see the village from up here
-                { L: 21, A: 1.5, heap: 'short' },                                       // tap
-                { L: 21, A: 1.5, heap: 'short', bells: 'hop' },                         // tap
-                { L: 26, A: 2, heap: 'long', bells: 'fly' },                            // HOLD. This is the tune of the level; it comes back twice, quicker
-                { L: 20, A: 1.4, gift: true },                                          // something for the journey, before anything can go wrong
-                { L: 24, A: 1.5, roller: 'small' },                                     // hello again from level five, a little one
+                { type: 'flat', L: 18, nog: 'snow', bells: 'low' },                     // something for the journey: a mug in the snow by the garden gate. Stay down and it is yours
+                { L: 22, A: 1.4, peak: 0.5, heap: 'short' },                            // tap
+                { L: 22, A: 1.6, peak: 0.5, heap: 'short', bells: 'hop' },              // tap
+                { L: 28, A: 2.2, peak: 0.45, heap: 'long', bells: 'fly' },              // HOLD. This is the tune of the level; it comes back twice, quicker
+                { type: 'flat', L: 14, bough: true, bells: 'low' },                     // come down under the first tree: duck, and stay down for the ice
                 { type: 'flat', L: 14, strip: true, bells: 'low' },                     // hello again from level four: leave it alone and fly along
                 { type: 'creek', L: 24, W: 9, bells: 'fly' },                           // straight off the ice into a hold
-                { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // and a tap to come down on. Every toy so far, once each
+                { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // and a tap to come down on
                 // THE WOODS: tap, tap, HOLD, at a trot
                 { L: 20, A: 1.2, bough: true, bells: 'low' },                           // in under the trees: duck
-                { L: 18, A: 1.4, heap: 'short' },                                       // tap
-                { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // tap
-                { L: 24, A: 1.8, heap: 'long', bells: 'fly' },                          // HOLD
-                { type: 'fork', L: 23, A: 1.7, len: 32, high: 'gift', low: 'strip' },   // the bridge with the lanterns, or the ice underneath it
+                { L: 19, A: 1.3, peak: 0.45, heap: 'short' },                           // tap
+                { L: 19, A: 1.5, peak: 0.45, heap: 'short', bells: 'hop' },             // tap
+                { L: 25, A: 1.9, heap: 'long', bells: 'fly' },                          // HOLD
+                { type: 'fork', L: 22, A: 1.6, len: 30, high: 'gift', low: 'strip' },   // the bridge with the lanterns, or the ice underneath it
                 { type: 'flat', L: 12, bells: 'low' },                                  // together again: look up, two hats are coming
                 { L: 20, A: 1.2, hats: ['magic', 'straw'] },                            // the last two hats, and this time the good one hangs high. Look before you creep
                 { type: 'flat', L: 14, bells: 'low' },                                  // room to enjoy it, or to get the straw one off
-                { L: 24, A: 1.5, roller: 'big' },                                       // something big is rolling: a tap goes over it, late rather than early
+                { L: 24, A: 1.5, roller: 'big' },                                       // something big is rolling: MOO HILL's big one again. Hold for it
                 { L: 20, A: 1.4, bells: 'hop' },                                        // one plain hop, to find the beat for the floes
                 { type: 'creek', L: 32, floes: 3, bells: 'hop' },                       // the big moment of the woods: three floes, hop, hop, hop, hop, and you are in the village
                 // THE VILLAGE: tap, tap, HOLD, at a gallop
-                { type: 'fork', L: 23, A: 1.7, len: 32, high: 'bells', low: 'strip' },  // over the roofs or down the street. The last time you choose
-                { L: 30, A: 2.2, ramp: true, creek: 8, bells: 'fly' },                  // off the mill and over the mill stream
+                { type: 'fork', L: 25, A: 2, len: 34, high: 'gift', low: 'strip' },     // over the roofs, where somebody has left a parcel, or down the street. The last time you choose
+                { L: 32, A: 2.4, ramp: true, creek: 9, bells: 'fly' },                  // off the mill and over the mill stream
                 { type: 'flat', L: 14, bells: 'low' },                                  // somewhere clear to land: breathe now, there is no time later
                 { L: 16, A: 1.2, heap: 'short' },                                       // tap: somebody has swept his doorstep into the road
-                { L: 16, A: 1.2, heap: 'short', bells: 'hop' },                         // tap: so has the neighbour
+                { L: 16, A: 1.4, heap: 'short', bells: 'hop' },                         // tap: so has the neighbour
                 { L: 22, A: 1.7, heap: 'long', bells: 'fly' },                          // HOLD
                 { type: 'creek', L: 25, W: 10, bells: 'fly' },                          // HOLD again, over the duck pond, the widest water there is. That was not in the tune!
                 { L: 20, A: 1.2, bough: true, bells: 'low' },                           // duck under the big tree in the square: the only rest from here to the door
-                { L: 18, A: 1.4, heap: 'short' },                                       // tap, a little taller. You know what comes now
-                { L: 18, A: 1.4, heap: 'short', bells: 'hop' },                         // tap
+                { L: 17, A: 1.3, heap: 'short' },                                       // tap. You know what comes now
+                { L: 17, A: 1.5, heap: 'short', bells: 'hop' },                         // tap, a little taller
                 { L: 48, A: 3.2, peak: 0.25, ramp: true, bells: 'fly' },                // HOOOLD: the biggest jump in the game, over your own house and down on the line
             ],
-            scene: { light: [0.62, 1], lamps: true, moon: true, snow: 0.3, wind: 0.25 },       // the sun goes as you start, and it is night when you get in
-            parts: [
-                { from: 0, name: 'LAST LIGHT', landmark: 'The village, small and dark, down in the valley. At every uppah of yours one more window lights up, with a tiny pling. Somebody down there has heard you.' },
-                { from: 0.27, name: 'THE WOODS', landmark: 'Lanterns on strings between the trees, and a fox who carries one in his teeth. At every uppah the next lantern goes on ahead of you, and the fox hops. Over the brook the lanterns hang on the bridge.' },
-                { from: 0.626, name: 'THE VILLAGE', landmark: 'The street, all windows. At every uppah a door opens and somebody waves a spoon. Your own house is at the end of it, dark, with smoke from the chimney. You fly over the roof, every window in it goes on at once, and you come down at the front door.' },
-            ],
-            pace: { loose: 1.2 },
-            idea: 'Everything you have learnt, on the way home to supper. One tune, tap, tap, HOLD, three times, each time quicker, and your hops switch the lights on.',
-            beats: 'On the ridge at sunset every toy says hello once. In the woods the tune comes quicker, there is a bridge, the last two hats, a big roller and three floes in a row. In the village it hardly stops: two roads, a ramp over the mill stream, tap, tap, hold, hold, duck, tap, tap, and the longest hold in the game.',
-            clap: 'tap, tap, HOOOLD (short, short, long), three times, each time quicker' },
+        },
     ];
     LEVELS.forEach((l, i) => { l.id = 'level' + (i + 1); l.level = i + 1; l.play = 'heaps'; l.start = [7, 0, 3.6]; l.tail = -14; l.tune = SIX; });
     const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario'];         // everybody Ansel can meet
@@ -558,7 +550,7 @@
         if (s.creek) s.creek.y = sample(c.low, c.n, s.creek.a + 0.2);
         if (fork) {
             if (it.low === 'strip') strip((fork.foot + fork.up) / 2, T.stripL);
-            if (it.high === 'gift') { const at = lerp(fork.deck, fork.end, 0.5); add(c.gifts, { x: at, y: sample(c.high, c.n, at), route: 'high' }); }
+            if (it.high === 'gift') { const at = lerp(fork.deck, fork.end, 0.3); add(c.gifts, { x: at, y: sample(c.high, c.n, at), route: 'high' }); }   // soon after the climb, so what is in it can still be used up there
             if (it.high) trails.push({ kind: 'low', route: 'high', a: fork.deck + 4, b: fork.end - 3 });
             if (it.low) trails.push({ kind: 'low', route: 'low', a: fork.foot, b: fork.up + 3 });
             return;
@@ -578,7 +570,7 @@
         if (s.at) c.things.push({ kind: 'arch', a: s.at, b: s.at + 2, long: kind === 'fly' });
         trails.push({ kind, route: 'low', a: kind === 'low' ? a + 1.6 : a - 1, b: kind === 'low' ? b - 1.4 : b, at: s.at || top - 2.7, many: !!(s.creek && s.creek.floes.length) });
     }
-    // Everything that asks for a decision, in the order he comes to it. The bots read this. k: its number, which is what they draw lots for.
+    // Everything that asks for a decision, in the order he comes to it. The bots read this. k (and no, on the heap, water or roller itself): its number, which is what they draw lots for.
     function plot(c, T) {
         const t = c.things;
         for (const h of c.heaps) t.push({ kind: 'over', a: h.a, b: h.b, lead: 1.1, tail: 0.4, ref: h });
@@ -591,7 +583,7 @@
         for (const f of c.forks) t.push({ kind: 'fork', a: f.x0 - 1.8, b: f.x0 + 0.6, ref: f });
         for (const b of c.rollers) t.push({ kind: 'roller', a: b.a, b: b.b, ref: b });
         t.sort((p, q) => p.a - q.a || p.b - q.b);
-        t.forEach((p, k) => { p.k = k; if (p.ref) p.ref.k = k; });
+        t.forEach((p, k) => { p.k = k; if (p.ref) p.ref.no = k; });
         c.next = new Int16Array(Math.ceil(c.length / 4) + 1);       // the first one still ahead, every 4 m: so nobody has to look through them all
         for (let i = 0, k = 0; i < c.next.length; i++) { while (k < t.length && t[k].b <= i * 4 && t[k].kind !== 'roller') k++; c.next[i] = k; }
     }
@@ -681,7 +673,7 @@
     function makeRider(id, c, T, x0) {
         const x = x0 || 0;
         return { id, x, y: groundY(c, 'low', x), v: T.start, vx: T.start, vy: 0, air: false, route: 'low', ice: false,
-            held: false, tick: 0, asked: -99, hopAt: 0, hopX: 0, flapAt: 0, pace: 0, low: T.vMin, over: false, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
+            held: false, tick: 0, asked: -99, hopAt: 0, hopX: 0, flapAt: 0, pace: 0, low: T.vMin, over: false, vain: 0, puffT: 0, landT: 99, airT: 0, streak: 0, best: 0, slow: false,
             aid: 0, nog: 0, wind: 0, pack: 0, hat: '', took: [], // seconds left of each power-up; the hat he has on; what he picked up
             deep: false, sunk: 0, slip: -1, // in a heap; one bit for every heap he has ploughed; how often he muffs one just now
             // which bell, treat, ramp... comes next for him, and the last place he was clearly off the snow. Plain numbers, so a look ahead costs little
@@ -844,17 +836,18 @@
         if (Math.abs(r.y + T.bellH - b.y) > T.ring[b.kind !== 'low' && r.air ? 1 : 0] || (b.route === 'high') !== over && onDeck(c, b.x)) return;
         if (r.trail !== b.trail) { r.trail = b.trail; r.rung = 0; }
         r.rung++; r.bells++;
-        if (r.air) r.vx = Math.max(r.vx, Math.min(T.bellTop, r.vx + T.bellV)); else r.v = Math.max(r.v, Math.min(T.bellTop, r.v + T.bellV));
+        const high = b.route === 'high', push = high ? T.deckV : T.bellV, top = high ? T.deckTop : T.bellTop;
+        if (r.air) r.vx = Math.max(r.vx, Math.min(top, r.vx + push)); else r.v = Math.max(r.v, Math.min(top, r.v + push));
         say(r, { type: 'bell', i: b.i, trail: b.trail, k: b.k, n: b.n });
         if (b.k === b.n - 1 && r.rung >= b.n * (b.kind === 'low' ? 1 : 0.8)) {     // one missed in a long arch is forgiven
-            r.tunes++; zip(r, T.tuneT[0] + T.tuneT[1] * b.n, T.tuneV[b.kind === 'fly' ? 1 : 0]); say(r, { type: 'tune', trail: b.trail, n: b.n });
+            r.tunes++; zip(r, T.tuneT[0] + T.tuneT[1] * b.n, T.tuneV[b.kind === 'fly' || high ? 1 : 0]); say(r, { type: 'tune', trail: b.trail, n: b.n });
         }
     }
     // In the water he bobs along on his belly. A press is a leap like a fish. On the far side he climbs out slowly, dripping.
     function wade(r, water, T) {
-        if (water && r.wind > 0) { if (r.wetK !== water.k) { r.wetK = water.k; say(r, { type: 'skim', x: r.x }); } return; }     // the wind takes him over it like a skipping stone
+        if (water && r.wind > 0) { if (r.wetK !== water.no) { r.wetK = water.no; say(r, { type: 'skim', x: r.x }); } return; }     // the wind takes him over it like a skipping stone
         if (water) {
-            if (!r.swim) { r.swim = true; r.streak = 0; const again = r.wetK === water.k; if (!again) { r.dips++; r.muffs++; } say(r, { type: 'splash', hit: r.v, again }); r.wetK = water.k; }
+            if (!r.swim) { r.swim = true; r.streak = 0; const again = r.wetK === water.no; if (!again) { r.dips++; r.muffs++; } say(r, { type: 'splash', hit: r.v, again }); r.wetK = water.no; }
             r.v += (T.swimV - r.v) * Math.min(1, T.swimK * DT); r.low = T.swimV; r.climb = T.climbT; r.wet = T.wetT;
         } else if (r.swim) { r.swim = false; say(r, { type: 'climb' }); }
         if (!water && r.climb > 0) { r.climb = Math.max(0, r.climb - DT); r.v = Math.min(r.v, T.climbV); r.low = Math.min(r.low, T.climbV); if (!r.climb) zip(r, T.backT, T.backV); }
@@ -923,6 +916,7 @@
         const from = r.swim ? 'water' : r.deep ? 'heap' : r.snowed > 0 ? 'snow' : '';
         r.vy = Math.max(r.vy, -1) + (r.swim ? T.wetUp : from ? T.heapUp : T.uppah) * size;         // the same hop on the way down a slope as on the flat
         if (r.air === false && r.x > 0 && c.creeks.length && floeAt(c, r.x)) r.vx = Math.min(r.vx, T.floeV);   // tap, tap, tap: always as far
+        if (r.landT > T.breath) r.vain = 0; else if (r.vain >= T.vain) r.vx = Math.min(r.vx, T.tired);     // drumming away without looking
         r.fly = r.swim ? T.wetFly : r.snowed > 0 ? 4.5 : T.fly;
         r.deep = r.swim = r.big = r.leapt = false; r.lipT = 0;
         r.air = true; r.airT = 0; r.asked = -99; r.hopAt = r.tick; r.hopX = r.x; r.flapAt = 0; r.uppahs++; r.over = size === 1 && s > T.climb;
@@ -985,6 +979,7 @@
         else if (square > T.flop && flown > T.flopAir && land !== 'high') { how = 'flop'; r.v = Math.max(T.vMin, along * T.flopKeep); r.flops++; r.puffT = T.puff; r.streak = 0; }
         else if (flown > T.settle && square < T.clean && s < -0.1 && r.over && !(r.flapAt && (r.tick - r.flapAt) * DT > T.early)) { how = 'swoosh'; r.v += T.swoosh; r.swooshes++; r.streak++; r.best = Math.max(r.best, r.streak); }
         else if (flown > T.settle) r.streak = 0;
+        r.vain = over ? 0 : r.vain + 1;                              // how many in a row went over nothing
         say(r, { type: how, hit, square, flown, held, route: land, streak: r.streak, over: over || '' });
         const floe = c.creeks.length && land === 'low' ? floeAt(c, r.x) : null; if (floe) say(r, { type: 'floe', i: floe.i, k: floe.k });
     }
@@ -1052,7 +1047,7 @@
         if (r.swim) return !skip(r.wetK);                   // out of the water like a fish
         if (r.coming > 0.08 && r.coming < 0.32 && !(o.duck && !o.duck(r.comingId))) return true;       // a snowball: be in the air when it lands
         const gap = rollerAhead(r, c, T);
-        if (gap < 9) { const b = c.rollers[r.rollI], t = (gap - b.w) / Math.max(0.5, r.v - T.rollV); if (t < (b.big ? 0.3 : 0.2) && t > -0.1 && !skip(b.k)) return true; }
+        if (gap < 9) { const b = c.rollers[r.rollI], t = (gap - b.w) / Math.max(0.5, r.v - T.rollV); if (t < (b.big ? 0.3 : 0.2) && t > -0.1 && !skip(b.no)) return true; }
         for (let i = firstAt(c, x); i < c.things.length; i++) {
             const t = c.things[i];
             if (t.a > x + 4) break;
@@ -1161,25 +1156,25 @@
     // ── a race ───────────────────────────────────────────────────────────────────────────────
     // riders[1] is always the player, in the middle lane, whoever they are (me). Anybody but Ansel races
     // Ansel and the snowman; Ansel races the snowman and whoever turns up (near).
-    // director: { make(race) } gives { step(race) }, called once a tick before anybody moves. It may set slip
-    // and aid on the rivals, and wave (he looks back and slows down), and nothing else. rivals.js sets it; without one the old rule below holds.
+    // director: { make(race) } gives { step(race) }, called once a tick before anybody moves. It may set slip,
+    // aid and wave on the rivals and nothing else. rivals.js sets it; without one the old rule below holds.
     const plug = { director: null };
     class Race {
         constructor(o) {
             this.T = tuned(o.hill, o.tune);
-            this.c = makeCourse(o.hill, this.T);
+            this.hill = o.hill;    // the director reads the level's own pace, if it has one
             this.seed = o.seed >>> 0;
             this.me = o.me || 'ansel';
             this.ids = [o.far || 'snowman', this.me, this.me !== 'ansel' ? 'ansel' : o.near || o.hill.rival || 'papa'];
             const cast = o.hill.level ? CAST : {};          // in the six levels everybody is a little different
             this.Ts = this.ids.map(id => cast[id] ? bodied(this.T, cast[id]) : this.T);
+            this.c = makeCourse(o.hill, this.Ts[1]);       // laid out for the player: the bells hang where his own hops go, high ones or low ones
             this.tempers = this.ids.map(id => cast[id] && cast[id].slips || [this.T.slipMore, this.T.slip, 0]);
             this.riders = this.ids.map((id, i) => makeRider(id, this.c, this.Ts[i], this.c.start[i]));
             this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || cast[id] && cast[id].habits || this.c.play && (TRIAL_RIVALS[id] || TRIAL_RIVALS.papa) || Object.assign({}, RIVALS[id] || RIVALS.gigi, { rest: (RIVALS[id] || RIVALS.gigi).rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
             this.tick = 0;
             this.edges = [];        // the player's presses and releases, [tick, held]
             this.last = false;
-            this.hill = o.hill;                             // the director reads the level's own pace, if it has one
             this.director = o.hill.level && plug.director ? plug.director.make(this) : null;
             this.balls = [];        // snowballs in the air, and the ones about to be: { id, from, to, t, secs, x, y }, secs 0 while still in his hand
             this.thrown = 0; this.hitAt = -1e9;     // how many so far; when the last one was meant for the player
@@ -1241,8 +1236,9 @@
                     b.x = a.x + 0.9; b.y = a.y + 1.4;
                     if (b.t < 0) continue;
                     if (b.to === 1 && !this.riders.some(q => q !== r && q.x < r.x) || r.done || b.t > T.patience) { b.over = true; gain(a, 'bells', T); say(a, { type: 'keep', id: b.id }); continue; }
-                    if (!this.fairTo(r)) continue;
-                    b.secs = clamp(Math.abs(r.x - a.x) / T.ballV, T.ballMin, T.ballMax); b.t = 0; b.x0 = b.x; b.y0 = b.y;
+                    const secs = clamp(Math.abs(r.x - a.x) / T.ballV, T.ballMin, T.ballMax);
+                    if (!this.fairTo(r) || b.to === 1 && (this.tick % 5 || !this.dodges(r, secs))) continue;
+                    b.secs = secs; b.t = 0; b.x0 = b.x; b.y0 = b.y;
                     r.coming = b.secs; r.comingId = b.id; if (b.to === 1) this.hitAt = this.tick;      // the peace is counted from the throw, not from when he picked it up
                     say(r, { type: 'incoming', from: b.from, id: b.id, secs: b.secs });
                     continue;
@@ -1259,8 +1255,18 @@
         }
         // Nobody should have to hop a snowball and stay under a bough at once, or be hit as he jumps a creek, or hop it into a heap.
         fairTo(r) {
-            const c = this.c, x = r.x + (r.air ? r.vx : r.v) * 1.2, near = (a, b) => x > a - 5 && x < b + 4;
+            const c = this.c, x = r.x + (r.air ? r.vx : r.v) * 1.4, near = (a, b) => x > a - 5 && x < b + 4;
             return !(c.boughs.some(b => near(b.a, b.b)) || c.heaps.some(h => x > h.a - 7 && x < h.a) || c.creeks.some(w => near(w.lip, w.b)) || c.ramps.some(m => near(m.a, m.x)) || c.rollers.some(b => near(b.a, b.b)) || r.pack > 0 || r.roll > 0 || r.swim);
+        }
+        // And for the player it is tried out first: would somebody who rides well be in the air when it lands, and in no trouble for a second after that?
+        dodges(r, secs) {
+            const c = this.c, T = this.Ts[1], g = Object.assign(ghost(r), { coming: secs }), n = Math.ceil(secs / DT - 1e-6);
+            for (let k = 1, h = r.held; k <= n + 60 && !g.done; k++) {
+                if (k % 2) h = wants(g, c, T, {});
+                stepRider(g, h, c, T);
+                if (g.muffs > r.muffs || k === n && !(g.air && g.y - groundY(c, g.route, g.x) > T.duck)) return false;
+            }
+            return true;
         }
 
         get over() { return this.riders.every(r => r.done); }

@@ -4,6 +4,8 @@ Everything here is composed from the games' own pixel art, nothing is drawn as
 vector shapes:
   - card_runner.png   the zoo from the runner, with Ansel, a ballball and Hoppah
   - card_pumpkin.png  Ansel's Pumpkin Patch: the barn, the silo, a tower on the bale
+  - card_snow.png     (not made here) a moment of the snow race itself: BACK YARD, just
+                      after the start, 368 x 230 at double size, without the race's readouts
   - card_lumber.png   coming soon: a lumber pile at the edge of the patch, locked
   - card_leaves.png   coming soon: leaf piles under the autumn trees, locked
   - sky.png           the patch's night-to-dusk sky, for the page background

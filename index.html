@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>UPPAH! Games starring Ansel</title>
     <meta name="description" content="Little pixel-art games starring Ansel. Pick a game.">
+    <link rel="icon" href="games/pumpkin-patch/art/icon_home.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
@@ -88,9 +89,10 @@
             padding: 0;
             display: grid;
             gap: var(--gap);
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
         }
-        .levels > li { display: flex; min-width: 0; }
+        .levels > li { display: flex; min-width: 0; grid-column: span 3; }
+        .levels > li.game { grid-column: span 2; }
 
         /* a wooden sign: the game's 9-slice panel, edges and planks tiled */
         .card {
@@ -121,6 +123,7 @@
             border: 4px solid var(--ink2);
             background: var(--ink2);
         }
+        .newest .thumb { image-rendering: auto; }     /* drawn at double size: shrinks without chewing up the faces */
         .name {
             margin: 12px 2px 0;
             font-size: clamp(14px, 1.5vw, 18px);
@@ -171,8 +174,12 @@
         }
         @keyframes poke { 50% { transform: translateY(-6px); } }
 
-        .card.locked { cursor: default; }
-        .card.locked .play { margin-top: auto; padding-top: 12px; }
+        /* coming soon: a low sign, its picture beside the words */
+        .card.locked { cursor: default; display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 12px; align-content: center; }
+        .card.locked .thumb { grid-row: 1 / span 3; align-self: center; }
+        .card.locked .name { margin-top: 0; }
+        .card.locked .play { margin-top: 0; padding-top: 10px; font-size: 14px; line-height: 1.4; }
+        .card.locked .hand { width: 18px; height: 24px; margin: -4px 0; }
         .card.locked .name { color: var(--dim); }
         .card.locked .play { color: var(--dim); }
         .card.locked.shake { animation: shake 0.3s steps(3); }
@@ -206,23 +213,35 @@
             100% { transform: translateX(calc(100vw + 20px)); }
         }
 
-        /* tablets: two across */
+        /* tablets: the newest game across the top, then two and two */
         @media (max-width: 1100px) {
-            .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .levels > li.game { grid-column: span 3; }
+            .levels > li.newest { grid-column: 1 / -1; }
         }
-        /* phones: the two games full width, the coming-soon signs side by side and small */
+        @media (min-width: 641px) and (max-width: 700px) {
+            .card.locked { grid-template-columns: 104px minmax(0, 1fr); }
+        }
+        @media (min-width: 641px) and (max-width: 1100px) {
+            .newest .card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; column-gap: 16px; }
+            .newest .thumb { grid-row: 1 / span 4; }
+            .newest .name { margin-top: 4px; }
+        }
+        /* phones: the games full width, the coming-soon signs side by side and small */
         @media (max-width: 640px) {
             :root { --gap: 18px; }
             header { padding-top: 28px; }
-            .levels > li.game { grid-column: span 2; }
-            .locked .blurb { display: none; }
-            .locked .name { font-size: 12px; }
-            .locked .play { font-size: 12px; }
+            .levels > li.game { grid-column: 1 / -1; }
+            .card.locked { display: flex; }
+            .card.locked .blurb { display: none; }
+            .card.locked .thumb { align-self: auto; }
+            .card.locked .name { font-size: 12px; margin-top: 12px; }
+            .card.locked .play { font-size: 12px; margin-top: auto; padding-top: 12px; }
             .card { border-width: 16px; border-image-width: 16px; }
             h1 { font-size: 44px; }
             footer { height: 124px; }
         }
         @media (prefers-reduced-motion: reduce) {
+            .card.locked.shake { animation: none; }
             .runner { animation: none; left: 24px; }
             .card, .card:hover, .card:focus-visible, .card.on { transition: none; transform: none; }
             .card .hand { animation: none !important; }
@@ -238,6 +257,15 @@
 
     <main>
         <ul class="levels" aria-label="Pick a game">
+            <li class="game newest">
+                <a class="card" href="games/snow-race/" data-game="snow">
+                    <img class="thumb" src="home/art/card_snow.png" alt="Ansel leaping off the snow beside Papa and Frosty the snowman, who slide on their bellies">
+                    <span class="name">ANSEL &amp; FROSTY'S BELLYWHOPPING</span>
+                    <span class="blurb">SIX SNOWY HILLS ON YOUR BELLY. TAP TO UPPAH, HOLD TO FLY.</span>
+                    <span class="stats" id="stats-snow"><span class="none">NOT PLAYED YET</span></span>
+                    <span class="play">PLAY <img class="hand" src="games/pumpkin-patch/art/hand.png" alt=""></span>
+                </a>
+            </li>
             <li class="game">
                 <a class="card" href="games/pumpkin-patch/" data-game="pumpkin">
                     <img class="thumb" src="home/art/card_pumpkin.png" alt="Ansel beside a tower of pumpkins on a hay bale">
@@ -304,6 +332,8 @@
                 ppStats.appendChild(s);
             }).catch(() => {});
         }
+        const hills = Object.keys(read('uppah.snowrace.best3') || {}).filter(id => /^level[1-6]$/.test(id)).length;
+        if (hills) stat(document.getElementById('stats-snow'), '<span>HILLS RACED ' + hills + '/6</span>');
         const run = read('uppah.runner.best') || {};
         if (run.ballballs) {
             stat(document.getElementById('stats-runner'),
@@ -312,9 +342,15 @@
 
         // ── keyboard: arrows move between signs, Enter or Space opens one ──
         const cards = [...document.querySelectorAll('.card')];
-        const columns = () => {
-            const top = cards[0].getBoundingClientRect().top;
-            return Math.max(1, cards.filter(c => Math.abs(c.getBoundingClientRect().top - top) < 4).length);
+        // the rows hold different numbers of signs: up and down go to the nearest one in the next row
+        const nextRow = (i, way) => {
+            const box = cards.map(c => ({ top: c.parentNode.getBoundingClientRect().top, x: c.offsetLeft + c.offsetWidth / 2 }));
+            const off = k => Math.round((box[k].top - box[i].top) * way);
+            const beyond = cards.map((c, k) => k).filter(k => off(k) > 4);
+            if (!beyond.length) return i;
+            const near = Math.min(...beyond.map(off));
+            const aside = k => Math.abs(box[k].x - box[i].x);
+            return beyond.filter(k => off(k) - near < 4).reduce((a, b) => aside(b) < aside(a) ? b : a);
         };
         const pick = i => {
             i = Math.max(0, Math.min(cards.length - 1, i));
@@ -326,15 +362,17 @@
             void card.offsetWidth;
             card.classList.add('shake');
         };
+        // the browser's own Back button brings this page back as it was left: read the scores again
+        addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
         document.addEventListener('keydown', e => {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;     // the browser's own shortcuts
             const i = cards.indexOf(document.activeElement);
-            const c = columns();
             let j = null;
             switch (e.key) {
                 case 'ArrowRight': j = i < 0 ? 0 : i + 1; break;
                 case 'ArrowLeft': j = i < 0 ? 0 : i - 1; break;
-                case 'ArrowDown': j = i < 0 ? 0 : (i + c < cards.length ? i + c : i); break;
-                case 'ArrowUp': j = i < 0 ? 0 : (i - c >= 0 ? i - c : i); break;
+                case 'ArrowDown': j = i < 0 ? 0 : nextRow(i, 1); break;
+                case 'ArrowUp': j = i < 0 ? 0 : nextRow(i, -1); break;
                 case 'Home': j = 0; break;
                 case 'End': j = cards.length - 1; break;
                 case 'Enter': case ' ':

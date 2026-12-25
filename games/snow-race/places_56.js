@@ -241,11 +241,11 @@
         s.rect(x - half - 3 - ring1, y + bob, half * 2 + 6 + ring1 * 2, 1, s.L.css.iceHi); s.rect(x - half - ring1, y + bob + 2, half * 2 + ring1 * 2, 1, s.L.css.iceMid);
     }
     // for the three parts: what stands at the hops, and what stands between them. The brooks have the ducks. Towards the end only low things: his face is behind them.
-    const BESIDE = [[['flock', 'teddy', 'flock', 'mug'], ['slippers', 'candle', 'zeds', 'mug', 'book', 'candle', 'comb', 'zeds']], [['owl', 'specs', 'owl', 'book'], ['curls', 'candle', 'curls', 'comb', 'mug', 'slippers', 'zeds']], [['blown', 'teddy', 'clock', 'blown', 'clock', 'flock', 'book'], ['hankie', 'mug', 'candle', 'hankie', 'specs', 'blown']]];
+    const BESIDE = [[['flock', 'teddy', 'flock', 'mug'], ['slippers', 'candle', 'zeds', 'mug', 'book', 'candle', 'comb', 'zeds']], [['owl', 'specs', 'owl', 'book'], ['curls', 'candle', 'curls', 'comb', 'mug', 'slippers', 'zeds']], [['blown', 'teddy', 'clock', 'blown', 'clock', 'flock', 'book'], ['hankie', 'mug', 'candle', 'specs', 'blown']]];
     // Now and then something small on the near side as well: low, and only where the track runs level
     const NEAR = 5.9;
     function nearby(out, c, a, b, step, names, wave) {
-        for (let x = Math.max(25, a + step * 0.4), k = 0; x < b; x += step + k++ % 3 * 4) if (!c.heaps.some(q => x > q.a - 3 && x < q.b + 3) && !c.creeks.some(q => x > q.a - 3 && x < q.b + 3) && !c.forks.some(q => x > q.x0 - 3 && x < q.end + 3) && !c.ramps.some(q => x > q.a - 2 && x < q.x + 3)) out.push({ x, z: NEAR, near: true, name: names[(x | 0) % names.length], leap: wave || 4, draw: small, hop: hopped });
+        for (let x = Math.max(25, a + step * 0.4), k = 0; x < b; x += step + k++ % 3 * 4) if (!c.heaps.some(q => x > q.a - 3 && x < q.b + 3) && !c.creeks.some(q => x > q.a - 3 && x < q.b + 3) && !c.forks.some(q => x > q.x0 - 3 && x < q.end + 3) && !c.ramps.some(q => x > q.a - 2 && x < q.x + 3)) out.push({ x, z: NEAR, near: true, name: names[out.filter(o => o.near).length % names.length], leap: wave || 4, draw: small, hop: hopped });
     }
     function small(s, o) { // it comes up quickly from under the edge of the picture, all of it, rather than stand there cut in half or behind the line that shows how far it is
         const X = s.X(o.x, NEAR), y = s.Y(o.x, NEAR), Y = y + Math.max(0, y - s.H + 13) * 4, up = Math.round(arc(ago(s, o, 0.05), 0.35) * o.leap); if (Y > s.H + 32) return;
@@ -255,7 +255,6 @@
     const clear = (from, to, on, off) => { const out = []; for (let x = from, k = 0; x < to; k++) { const w = on[k % on.length]; out.push({ x: x + w / 2, z: -8, wide: w, draw: none }); x += w + off[k % off.length]; } return out; };
     const LAP = 1024 / 29;       // game.js: the loop after the line, two repeats of the snow
     const again = (out, o) => { out.push(Object.assign(o, { loop: true })); for (let k = 1; k < 5; k++) out.push({ x: o.x + k * LAP, z: o.z, wide: o.wide, draw: none }); };
-    if (RULES && RULES.LEVELS && RULES.LEVELS[4] && RULES.LEVELS[4].scene) RULES.LEVELS[4].scene.mist = 0.15;       // more than this and you do not see who is snoring
     P.LEVELS[5] = {
         cabins: [], pals: false, village: false, back: snorer,
         build(c) {
@@ -285,8 +284,6 @@
     };
 
     // ── 6. HOME TIME ─────────────────────────────────────────────────────────────────────────
-    // The hill has its own lanterns, so the ones every other evening hill gets are left out here.
-    if (RULES && RULES.LEVELS && RULES.LEVELS[5] && RULES.LEVELS[5].scene) RULES.LEVELS[5].scene.lamps = false;
     const eve = { c: null };
     const wetAt = (c, x, m) => c.creeks.some(q => x > q.a - m && x < q.b + m);
 
@@ -448,15 +445,15 @@
         bits: { wide: 4.6, draw(s, o) { const l = BITS[o.k % BITS.length]; for (let k = 0; k < l.length; k++) { const x = o.x + l[k][1], z = ZH + 0.4 * (k & 1); stand(s, l[k][0], s.X(x, z), s.Y(x, z), arc(ago(s, o, k * 0.07), 0.26) * 4); } }, hop: hopped },
         house: { wide: 5, draw(s, o) { // the door opens, and there they are with the spoon. It gets bigger from house to house
             const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); stand(s, HOUSES[o.k], x, y); s.put(HOUSESON[o.k], x, y, LIT); if (o.k !== 2) puffs(s, x + SMOKE[o.k][0], y + SMOKE[o.k][1], false, 3);
-            const t = o.party ? (s.t + o.x) % 4 : ago(s, o, o.late || 0); if (t > 0 && t < 1.9) atDoor(s, x + DOORS[o.k], y, FOLK[o.who % 4], t, o.big || 0);
+            const t = o.party ? (s.t + o.x) % 4 : ago(s, o, o.late || 0); if (t > 0 && t < 1.9) atDoor(s, x + DOORS[o.k], y, FOLK[o.who % 4], t, o.big || 0, o.deck);
         }, hop(s, o) { const x = s.X(o.x, o.z); if (x < s.W * 0.2 || o.party) return; if (ago(s, o) > 1.2) { o.big = Math.min(2, eve.doors / 3 | 0); eve.doors++; } o.late = x > s.W * 0.62 ? 0.16 : 0; hopped(s, o); } },
     };
     const BITS = [[['woodpile', -0.9], ['shovel', 1.2]], [['homesledge', -1], ['barrel', 0.1], ['barrel', 1.2]], [['shovel', -1.1], ['snowman1', 0.6]], [['barrel', -1.2], ['woodpile', 0.8]]];
     const DOORS = [-20, 18, -14, 0], SMOKE = [[27, -112], [-34, -102], [0, 0], [32, -88]], FOLK = ['gran', 'cook', 'cat', 'homekid'], ARM = { gran: [8, -18], cook: [10, -17], cat: [7, -13], homekid: [6, -13] };
     const SPOON = ['spoon0a', 'spoon1a', 'spoon2a'], SPOONB = ['spoon0b', 'spoon1b', 'spoon2b'], ARMA = { gran: 'granarma', cook: 'cookarma', cat: 'catarma', homekid: 'homekidarma' }, ARMB = { gran: 'granarmb', cook: 'cookarmb', cat: 'catarmb', homekid: 'homekidarmb' };
     function puffs(s, x, y, hearts, n) { for (let q = 0; q < n; q++) { const u = s.calm ? (q + 0.3) / n : (s.t * 0.28 + q / n) % 1; if (hearts) s.put('heart', x + u * 84, Math.max(12, y + 4 - u * 34) + Math.sin(u * 9 + q) * 4, LIT); else s.disc(x + u * u * 22, y - u * 32, 2 + u * 4 | 0, '#cfdcfa', 0.6 * (1 - u)); } }
-    function atDoor(s, x, y, who, t, big) { // light falls out on the snow, and somebody waves
-        s.ctx.fillStyle = '#ffbe68'; s.ctx.globalAlpha = 0.34; for (let r = 0; r < 9; r++) s.ctx.fillRect(Math.round(x - 13 - r * 1.6), Math.round(y + 1 + r * 2), Math.round(26 + r * 3.2), 2); s.ctx.globalAlpha = 1;
+    function atDoor(s, x, y, who, t, big, deck) { // light falls out on the snow, and somebody waves. deck: a bridge stands before the door, and the light would show below it
+        s.ctx.fillStyle = '#ffbe68'; s.ctx.globalAlpha = 0.34; if (!deck) for (let r = 0; r < 9; r++) s.ctx.fillRect(Math.round(x - 13 - r * 1.6), Math.round(y + 1 + r * 2), Math.round(26 + r * 3.2), 2); s.ctx.globalAlpha = 1;
         s.put('dooropen', x, y - 1, LIT); waver(s, x + 1, y - 1, who, t, big);
     }
     function waver(s, x, y, who, t, big) { const up = s.calm ? 0 : Math.round(Math.abs(Math.sin(t * 9)) * 4), a = ARM[who], b = !s.calm && (t * 5 & 1); s.put(who, x, y - up, LIT); s.put((b ? SPOONB : SPOON)[big], x + a[0], y + a[1] - up, LIT); s.put((b ? ARMB : ARMA)[who], x + a[0], y + a[1] - up, LIT); }
@@ -494,7 +491,7 @@
             let first = a - 6; for (const o of out) if (o.draw === EVENING.carrot.draw && o.x < a + 4) first = Math.max(first, o.x + 7.5);
             out.push(...strings(c, first, eve.den - 3.4), ...strings(c, eve.den + 3.6, b - 3));
             const hops = upAt(c, b + 1, last - 12).filter(o => o.sure && !o.water && !o.ramp && !c.forks.some(f => o.x > f.x0 - 9 && o.x < f.end)), shut = []; let h = 0;      // shut: from here to there a lamp would stand in front of something
-            const house = (at, kind, w) => { put('house', at, { k: kind, who: h++, wide: w, z: -6.6 }); shut.push(at + 2.1 - w / 2, at + 2.1 + w / 2); };
+            const house = (at, kind, w) => { put('house', at, { k: kind, who: h++, wide: w, z: -6.6, deck: c.forks.some(f => at + w / 2 > f.deck && at - w / 2 < f.end) }); shut.push(at + 2.1 - w / 2, at + 2.1 + w / 2); };
             for (const o of hops.length > 2 ? [hops[0], hops[hops.length - 2]] : hops.slice(0, 1)) { const x = spot(c, o.x + 6.5, 5, taken, 3); if (x !== null) { put('soup', x); shut.push(x, x + 4.8); } }
             const rows = []; for (let x = b + 1.5, k = 0, n = 0; x < last - 11; k++) { // the street, up to a little before the ramp: the last house is yours. Down beside the bridge only the tall houses show
                 const deep = c.forks.some(f => x + 4 > f.x0 && x < f.end), what = deep ? 'house' : STREET[k % STREET.length], kind = deep ? n % 2 * 2 : [0, 1, 3, 2][n % 4], w = what === 'house' ? BROAD[kind] : EVENING[what].wide, at = spot(c, x + w / 2, w, taken, 5); rows.push(x); x += w + 1.2;

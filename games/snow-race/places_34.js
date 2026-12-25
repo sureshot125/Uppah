@@ -20,9 +20,9 @@
     const sparks = (s, x, y, n, turn) => { for (let k = 0; k < n; k++) { const a = turn + k * 6.283 / n, X = Math.round(x + Math.cos(a) * 25), Y = Math.round(y + Math.sin(a) * 7); s.rect(X - 3, Y - 1, 7, 3, s.INK); s.rect(X - 1, Y - 3, 3, 7, s.INK); s.rect(X - 2, Y, 5, 1, '#ffe100'); s.rect(X, Y - 2, 1, 5, '#ffe100'); } };
     const shade = (s, x, y, w, h) => { const g = s.ctx; g.globalAlpha = 0.5; g.fillStyle = s.L.css.shadow; for (let q = -h; q <= h; q++) { const a = Math.round(w * Math.sqrt(1 - q * q / (h + 0.6) / (h + 0.6))); g.fillRect((x | 0) - a, (y | 0) + q, a * 2, 1); } g.globalAlpha = 1; };       // what he stands on is hard, and he is over it
 
-    // Where the snow is under somebody who runs along the bank: a jump over each brook, and up level with the bridge, but only if you are on it yourself
+    // Where the snow is under somebody who runs along the bank: a jump over each brook, and up level with every bridge, whichever road you took: behind it nobody would see him
     const road = (c, s, x, z, m) => {
-        const step = Math.min(0.05, Math.max(0, s.t - (m.at || 0))) * 3; m.at = s.t; m.deck = s.clamp((m.deck || 0) + (s.me.route === 'high' ? step : -step), 0, 1);
+        const step = Math.min(0.05, Math.max(0, s.t - (m.at || 0))) * 3; m.at = s.t; m.deck = s.clamp((m.deck || 0) + step, 0, 1);
         let y = s.Y(x, z); for (const q of c.creeks) { const a = q.a - 2.2, b = q.b + 2.4; if (x > a && x < b) { const t = (x - a) / (b - a); y = Math.min(y, s.lerp(s.Y(a, z), s.Y(b, z), t) - Math.sin(t * Math.PI) * 22); } }
         if (m.deck) for (const f of c.forks) if (x > f.deck - 2 && x < f.end) { const i = Math.round(Math.max(x, f.deck) / root.SnowRules.STEP), h = c.high[i] - c.low[i]; if (h > 0) y -= s.smooth(s.clamp((x - f.deck + 2) / 3, 0, 1)) * h * 21 * s.smooth(m.deck); }
         return y;
@@ -399,7 +399,7 @@
             const jetty = A(0.315); add(float({ x: jetty, z: -5.75, paint: pier(4) })); add(float({ x: jetty - 0.2, z: -5.75, ice: true, up: 17, n: 6, step: 1.0, paint: row, hop: rowHop }));
             const dug = [0.45, 0.62].map(q => bank(A(q), 2.8, -4.7, holes, { n: 0, hop: holeHop }).x + 1.9), inn = [warm(A(0.535)).x], ring = A(0.775);
             add(float({ x: ring, z: -5.5, ice: true, n: 6, step: 1.05, last: true, go: s => (s.px - ring) * 0.3, paint: row, hop: rowHop }));
-            const fishing = [A(0.215), A(0.69), A(0.905)]; fishing.forEach((x, k) => add(angler(x, [0, 1, 3][k])));
+            const fishing = [A(0.215), A(0.69), A(0.905)]; fishing.forEach((x, k) => add(angler(x, [0, 3, 4][k])));
             // THE ICE, and who lives on it. Lanterns and reeds stand out on the ice here, behind him
             add(skates(B(0.04), ramp)); for (const q of [0.13, 0.5]) add(float({ x: B(q), z: -6.6, paint: stillIce('m_boat') }));
             for (const q of [0.23, 0.64]) { add(float({ x: B(q), z: -6.2, paint: pier(3) })); for (const d of [-1.7, 5.6]) add(float({ x: B(q) + d, z: -6.1, ice: true, paint: reeds })); }
@@ -409,7 +409,7 @@
             out.push(...rocket(c, s, ramp)); inn.push(warm(C(0.365)).x);
             const LAND = { prints: [still('m_prints'), -4.9, 1.6], sledge: [still('m_sledge'), -5.2, 1.3], wood: [bright('m_wood'), -5.7, 1.4], hung: [hung, -5, 0.8], man: [snowPenguin, -5.3, 1.1] };
             for (const [kind, q] of [['prints', 0.015], ['sledge', 0.032], ['man', 0.05], ['hung', 0.085], ['wood', 0.335], ['hung', 0.395], ['prints', 0.41], ['prints', 0.625], ['man', 0.645], ['wood', 0.67], ['sledge', 0.7], ['prints', 0.72], ['hung', 0.75], ['man', 0.8], ['wood', 0.86]]) { const w = LAND[kind]; bank(C(q), w[2], w[1], w[0], { beat: 0.05 }); }
-            bank(L - 25, 1.4, -5.6, bright('m_sign')); bank(L - 16, 2.4, -4.4, row, { n: 4, step: 1.05, alone: true, hop: rowHop });
+            bank(L - 25, 1.4, -5.6, bright('m_sign')); bank(L - 16, 2.4, -4.55, row, { n: 4, step: 1.05, alone: true, hop: rowHop });
             // Lanterns in twos and threes along the shore, reeds in bunches, and a few small ones on our side. Nothing grows in front of a penguin
             const busy = x => Math.abs(x - queue - 4) < 6 || x > jetty - 2 && x < jetty + 8 || x > ring - 8 && x < ring + 11 || fishing.some(q => Math.abs(x - q - 0.7) < 2.4) || dug.some(q => Math.abs(x - q) < 3.4) || inn.some(q => Math.abs(x - q) < 2.6), lamps = [];
             for (let x = 9.5, k = 0; x < L - 4; x += [7, 24, 6, 6, 27][k % 5], k++) if (clear(c, x, 0.4) && !busy(x) && (x < two || x > ramp + 14)) { lamps.push(x); add({ x, z: x < two ? -4.42 : -4.6, beat: 0.02 + k % 3 * 0.09, draw: lantern }); }

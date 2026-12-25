@@ -328,7 +328,7 @@
     // He has got them. He runs along beside you for a while, the whole suit flying over his back, and is off ahead
     const thief = (a, b) => place({ x: a, z: -4.2, from: a, to: b, rank: 2, sound(s, at) { woof(s, at); },
         draw(s, q) {
-            const t = (s.px - q.from) / (q.to - q.from), ahead = t < 0.22 ? lerp(-9, 4.5, t / 0.22) : t < 0.75 ? 4.5 + 2 * Math.sin((t - 0.22) * 12) : lerp(4.5 + 2 * Math.sin(0.53 * 12), 19, (t - 0.75) / 0.25);
+            const t = (s.px - q.from) / (q.to - q.from), ahead = t < 0.22 ? lerp(-9, 4.5, t / 0.22) : t < 0.75 ? 4.5 + 2 * Math.sin((t - 0.22) * 12) : lerp(4.5 + 2 * Math.sin(0.53 * 12), 29, (t - 0.75) / 0.25);
             const x = s.px + ahead, X = s.X(x, q.z), y = Math.round(s.Y(x, q.z)), j = Math.round(s.wave(null, 0.5) * 24), f = Math.floor(s.t * 9) & 1;
             shade(s, X, y, 23); show(s, 'dogrun' + (j ? 3 : 1 + f), X, y - j);
             for (let i = 1; i < 5; i++) if (!j) s.rect(X - 26 - i * 9, y - (i * 5 + f * 3) % 6, 3, 2, '#fff');

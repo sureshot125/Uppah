@@ -168,7 +168,7 @@
             ], tail: -14,
         },
     };
-    // ── six levels, one for each of the family ───────────────────────────────────────────────
+    // ── six levels ───────────────────────────────────────────────
     // Game A's rules: Ansel, the snowman, and somebody different every time.
     //   nog: a mug of egg nog, hanging in the 'air' over the top or lying on the 'snow'.
     //   hats: [the one in the air, the one on the snow]. The magic one is a wind at your back; the straw one makes a snowman of you.
@@ -458,7 +458,7 @@
         },
     ];
     LEVELS.forEach((l, i) => { l.id = 'level' + (i + 1); l.level = i + 1; l.play = 'heaps'; l.start = [7, 0, 3.6]; l.tail = -14; l.tune = SIX; });
-    const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario'];         // everybody Ansel can meet
+    const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario', 'stella'];         // everybody Ansel can meet
     const tuned = (def, over) => Object.assign({}, TUNE, def.tune || {}, over || {});
 
     // one of the family's own body: `body` gives numbers of his own, `times` makes some of the usual ones so many times as big (rush: 0.95)

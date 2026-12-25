@@ -256,7 +256,7 @@
         return float(m);
     }
     function rocket(c, s, ramp) {
-        const SEATS = [-34, -19, -4], z = -4.5, bed = c.length + 21, lap = 1024 / PX;
+        const SEATS = [-34, -19, -4], z = -4.5, bed = c.length + 22.6, lap = 1024 / PX;
         const m = { x: ramp, z, from: ramp - 2.5, to: 1e9, n: 0, came: -9, lasts: 0.8, again: 3,
             hop(s) { if (m.n > 3 || s.t - m.came < 2 || s.px < ramp + 9 || s.px > c.length - 22) return; m.n++; m.came = s.t; sing(s, 520, 0.2, 0.22, 0.03, 'triangle', 880, 0.02); sing(s, 900, 0.62, 0.12, 0.035, 'triangle', 600); },       // three penguins, and then the little one
             draw(s) {

@@ -1,6 +1,6 @@
 # Ansel & Frosty's Bellywhopping
 
-A one-finger belly-slide race for a phone held sideways: six hills, seven people to be, and a snowman. Built from [the design draft](../../docs/game-design/snow-race.md). What an early version taught is in [the review](../../docs/game-design/snow-race-review.md); it was written when there were two hills and other rules.
+A one-finger belly-slide race for a phone held sideways: six hills, eight people to be, and a snowman. Built from [the design draft](../../docs/game-design/snow-race.md). What an early version taught is in [the review](../../docs/game-design/snow-race-review.md); it was written when there were two hills and other rules.
 
 Open `index.html`. There is no build step.
 
@@ -35,7 +35,7 @@ The course, the treats and the speed limits are the same on all three. Best time
 
 ## Six hills
 
-One for each of the family. The first four bring something new; the last two put it together.
+The first four bring something new; the last two put it together.
 
 | | Length | What is new | Practised | Beginner | Never touching |
 | --- | --- | --- | --- | --- | --- |
@@ -67,12 +67,13 @@ What helps, and what doesn't:
 | Dada | SHAKES OFF SNOW | soonest out of any snow |
 | DomDom | HIGHEST JUMPS | the highest hops on the hill |
 | Mario | FASTEST START | quickest away from the start |
+| Stella | REACHES MORE BELLS | a bell only has to be near |
 
 Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
 
 **How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
 
-How often each kind of player comes first, 420 races on each hill:
+How often each kind of player comes first, 420 races on each hill (counted before Stella joined; a shorter count with her came out the same):
 
 | | Best and worst hill |
 | --- | --- |
@@ -126,7 +127,7 @@ The look-back poses are drawings of their own, with the head really turned round
 ## Files
 
 - `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics and every tuning number (`TUNE`, `HILLS`, and `SIX` and `LEVELS` for the six).
-- `rivals.js`: who the seven are, how they ride, and the race director that keeps them near you. Loaded after `rules.js`; without it the rivals ride as they used to.
+- `rivals.js`: who the eight are, how they ride, and the race director that keeps them near you. Loaded after `rules.js`; without it the rivals ride as they used to.
 - `game.js`: drawing, sound, input. It can't change a result.
 - `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.

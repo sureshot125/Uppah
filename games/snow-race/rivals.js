@@ -61,6 +61,11 @@
             habits: { high: 0.4, sigma: 0.09 },
             style: { early: 5, late: -1.5, swing: 1, form: [0.26, 0.42], waits: 11, ace: 1 },
         },
+        stella: {       // a bell only has to be near her, and in the bag it goes
+            caption: 'REACHES MORE BELLS', times: { ring: 1.6, rush: 0.97 },
+            habits: { high: 0.7, sigma: 0.08 },
+            style: { early: -1, late: 0.5, swing: 1.2, form: [0.24, 0.42], waits: 10, ace: 1 },
+        },
         snowman: {      // up for every hat that hangs high, right or wrong
             caption: 'OOH, A HAT!', times: {},
             habits: { high: 0.8, sigma: 0.09, fooled: 0.5, thirst: 0.9 },
@@ -137,7 +142,7 @@
         const own = S.tuned(S.LEVELS[0]);
         for (const id in FAMILY) {      // a body is a share of the game's own numbers, so it still fits if those change
             const { times, plus, ...who } = FAMILY[id], body = {};
-            for (const k in times) body[k] = own[k] * times[k];
+            for (const k in times) body[k] = Array.isArray(own[k]) ? own[k].map(v => v * times[k]) : own[k] * times[k];
             for (const k in plus) body[k] = own[k] + plus[k];
             S.CAST[id] = Object.assign(who, { body });
         }

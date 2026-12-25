@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ansel &amp; Frosty's Bellywhopping</title>
-    <meta name="description" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of seven riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
-    <meta name="claude:search" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of seven riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
+    <meta name="description" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of eight riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
+    <meta name="claude:search" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of eight riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23141a44' d='M4 1h8v2h2v10h-2v2H4v-2H2V3h2z'/%3E%3Cpath fill='%23fff' d='M4 3h8v10H4z'/%3E%3Cpath fill='%23141a44' d='M5 5h2v2H5zM9 5h2v2H9zM6 11h4v1H6z'/%3E%3Cpath fill='%23ff8a1f' d='M7 8h5v2H7z'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,7 +59,7 @@
         @media (min-width: 700px) and (min-height: 600px) { #skill { --step: 9px; --px: 3px; margin-bottom: 7px; } #skill button { width: 112px; height: calc(60px + var(--up) * var(--step)); gap: 7px; } #skill b { font-size: 12px; } }
         #skill button[aria-pressed="true"], #skill button[aria-pressed="true"]:hover:not(:disabled) { background: var(--gold); }
         #skill[hidden] + #who { margin-top: auto; }
-        #who { --n: 7; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 116px)); gap: 7px; justify-content: center; width: 100%; pointer-events: auto; }
+        #who { --n: 8; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 116px)); gap: 7px; justify-content: center; width: 100%; pointer-events: auto; }
         .card { padding: 6px 2px 7px; border-width: 3px; display: grid; justify-items: center; align-content: start; gap: 5px; background: #cfe4ff; }
         .card canvas { width: 100%; max-width: 104px; image-rendering: pixelated; }
         .card b { font-weight: 400; font-size: clamp(9px, 1.45vw, 13px); line-height: 1.2; }
@@ -116,7 +116,7 @@
         .acts button { font-size: 10px; min-height: 40px; }
         #panel a { color: #8fd8ff; display: inline-block; margin-top: 14px; }
         @media (max-width: 660px) { #title { padding-top: calc(68px + var(--sat)); } #who { --n: 4; } .card b { font-size: 9px; } .card span { font-size: 7px; } }
-        @media (orientation: landscape) and (max-width: 660px) { #title { padding-top: calc(8px + var(--sat)); } #who { --n: 7; gap: 4px; } .card b { font-size: 7px; } .card span { font-size: 6px; } }     /* a small phone on its side: all seven in one row */
+        @media (orientation: landscape) and (max-width: 660px) { #title { padding-top: calc(8px + var(--sat)); } #who { --n: 8; gap: 4px; } .card b { font-size: 7px; } .card span { font-size: 6px; } }     /* a small phone on its side: all eight in one row */
         @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
         @media (orientation: landscape) { #hillname, #level, #times, #rung { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #rung { top: calc(100% - 158px - var(--sab)); } #rungsay { font-size: inherit; } #level { top: calc(100% - 120px - var(--sab)); } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: max(min(118px, 16.5vw), calc(50vw - 240px)); text-align: left; white-space: normal !important; } }

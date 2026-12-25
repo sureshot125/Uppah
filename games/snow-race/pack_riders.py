@@ -27,6 +27,7 @@ LEAN = {'slide': 17, 'slide2': 13, 'fast': 7, 'land': 20, 'flop': 2, 'push1': 5,
         'glance': 12, 'worry': 12, 'tease': 12, 'wave1': 11, 'wave2': 11, 'point': 11, 'stuck1': 0, 'stuck2': 0}     # degrees, downhill is +
 OWN = {('gigi', 'fast'): 10, ('ansel', 'slide'): 19}
 MEN = ('dada', 'domdom', 'mario')      # when they look back they lie flatter on the snow: that sheet was drawn so
+OWN.update({('stella', p): d for p, d in {'slide': 4, 'slide2': 4, 'fast': 1, 'land': 5, 'push1': 5, 'push2': 6, 'glance': 4, 'tease': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})       # her sheets were drawn flat
 OWN.update({(m, p): d for m in MEN for p, d in {'glance': 4, 'worry': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})
 NUDGE = {}       # (rider, pose): so many pixels, so that his head stays put when two frames are not equally long
 BACK = ('glance', 'tease', 'worry', 'wave1', 'wave2', 'point')         # he looks back up the hill, so a hat goes on the other way round

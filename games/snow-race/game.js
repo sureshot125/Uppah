@@ -25,7 +25,7 @@
     const asked = /[?&]game=(six|now|a|b)\b/.exec(location.search); if (asked) opt.game = asked[1];
     if (opt.game !== 'now' && !S.TRIALS[opt.game]) opt.game = 'six';
     const six = () => opt.game === 'six', trial = () => opt.game === 'a' || opt.game === 'b', hills = () => six() ? S.LEVELS : trial() ? [S.TRIALS[opt.game]] : HILLS, other = () => opt.game === 'a' ? 'b' : 'a';
-    const NAMES_OF = { papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', snowman: 'FROSTY', ansel: 'ANSEL' };
+    const NAMES_OF = { papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', stella: 'STELLA', snowman: 'FROSTY', ansel: 'ANSEL' };
     const HOW = { six: 'PICK A CHARACTER!', now: 'TAP TO UPPAH! HOLD TO FLY.', a: 'UPPAH OVER THE SNOW HEAPS!\nHOLD ON FOR THE LONG ONES.', b: 'HOLD ON DOWN THE HILL.\nLET GO ON THE WAY UP: UPPAH!' };
 
     // ── canvas: a low-resolution picture scaled by whole device pixels ───────────────────────
@@ -1099,7 +1099,7 @@
     // "Egg nog!" The same buzz, but through a whole mouth: three filters, which stand where the tongue puts them. Egg: a short open e, and the
     // tongue shuts it off. Nog: a hum through the nose, a long open o that slides down, shut off again, and a puff of air as the tongue lets go.
     // Everybody has a voice of his own: how high it is, how small the mouth (a child's is), and how much louder it has to be to sound as loud as the others
-    const THROAT = { ansel: [365, 1.16, 0.95], mama: [268, 1.15, 0.95], gigi: [232, 1.14, 1.15], mario: [194, 1.04, 1.16], domdom: [178, 1, 1.2], dada: [160, 0.98, 1.45], papa: [142, 0.94, 1.4], snowman: [98, 0.9, 1.15] };
+    const THROAT = { ansel: [365, 1.16, 0.95], stella: [300, 1.16, 0.9], mama: [268, 1.15, 0.95], gigi: [232, 1.14, 1.15], mario: [194, 1.04, 1.16], domdom: [178, 1, 1.2], dada: [160, 0.98, 1.45], papa: [142, 0.94, 1.4], snowman: [98, 0.9, 1.15] };
     const TONGUE = [ // seconds, then where the three filters stand, in Hz, and how much of the upper two is let through
         [0, 610, 1880, 2510, 1], [0.07, 595, 1880, 2510, 1], [0.14, 330, 2200, 2360, 0.8], [0.15, 220, 2200, 2360, 0], // egg
         [0.2, 240, 1560, 2450, 0.22], [0.29, 264, 1560, 2500, 0.22], [0.31, 610, 1560, 2600, 0.8], [0.355, 720, 1210, 2510, 1], [0.565, 695, 1210, 2510, 1], [0.615, 360, 1480, 2220, 0.6], [0.625, 220, 1480, 2220, 0]]; // nog
@@ -1194,7 +1194,11 @@
         if (along.village !== false) for (const [x, z, s] of [[1, -6.4, 0.23], [7.5, -7.2, 0.46], [21, -6.6, 0.69]]) repeat({ x: end + x, z, cabin: s });
         if (G.scene.lamps) for (let x = 6, k = 0; x < c.length + 14; x += 13, k++) out.push({ x, z: -4.55, lamp: k, last: x + 13 >= c.length + 14 });
         // whoever isn't racing today cheers at the finish, and is still there each time round
-        if (six()) PEOPLE.filter(id => !G.race.ids.includes(id)).forEach((id, k) => repeat({ x: c.length + 4 + k * 3.1, z: -4.9 - (k % 2) * 0.5, fan: id, beat: k * 0.37 }));
+        if (six()) PEOPLE.filter(id => !G.race.ids.includes(id)).forEach((id, k) => {
+            const x = c.length + 4 + k * 3.1 - (id === 'stella' && !G.race.ids.includes('mario') ? 1 : 0), z = -4.9 - (k % 2) * 0.5;      // she stands right beside Mario, with nobody in between
+            for (const o of out) if (o.size && o.z > z && Math.abs(((o.x - x) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2) < 1.8) o.z = z - 0.1;      // no fir in front of a face
+            repeat({ x, z, fan: id, beat: k * 0.37 });
+        });
         // penguins by the water and in little crowds along the way, and now and then a fox, on either side of the track
         const Q = S.rng(c.length * 13 + 5), dry = x => x > 8 && x < c.length - 6 && !c.creeks.some(q => x > q.a - 1.2 && x < q.b + 1.2) && !c.boughs.some(q => Math.abs(x - q.x) < 3) && !c.ramps.some(q => x > q.a - 1 && x < q.x + 2);
         const crowd = (x, n, near, fox) => { for (let k = 0; k < n; k++) { const at = x + k * (0.75 + Q() * 0.3); if (dry(at)) out.push({ x: at, z: near ? 5.3 + Q() * 0.5 : -4.35 - Q() * 0.5, pal: fox ? 'fox' : 'penguin', beat: Q(), near }); } };
@@ -2082,7 +2086,7 @@
         });
     }
     // The whole hill as a thin line along the bottom, a dot for each rider and a flag at the end: how far still, and who is close
-    const COAT = { ansel: '#f33832', papa: '#2a64f2', gigi: '#b06ccd', mama: '#1c8a60', dada: '#fae6b8', domdom: '#484a5e', mario: '#fac030', snowman: '#35b5ab' };
+    const COAT = { ansel: '#f33832', papa: '#2a64f2', gigi: '#b06ccd', mama: '#1c8a60', dada: '#fae6b8', domdom: '#484a5e', mario: '#fac030', stella: '#a4f0a0', snowman: '#35b5ab' };
     function course(race) {
         const w = Math.round(Math.min(W * 0.5, 260)), x0 = W - w >> 1, y = H - 16, at = r => x0 + Math.round(clamp(r.x / race.c.length, 0, 1) * w), dot = (x, r, col) => { for (let q = -r; q <= r; q++) { const h = Math.round(Math.sqrt((r + 0.4) * (r + 0.4) - q * q)); rect(x - h, y + q, h * 2 + 1, 1, col); } };
         ctx.globalAlpha = 0.85; rect(x0 - 3, y - 2, w + 6, 5, INK); rect(x0 - 2, y - 1, w + 4, 3, '#fff'); rect(x0 - 2, y - 1, at(race.player) - x0 + 2, 3, '#ffe100'); ctx.globalAlpha = 1;
@@ -2221,7 +2225,7 @@
     function setMute(m) { opt.mute = m; if (!m) audio(); saveOpt(); ui(); }
     function togglePanel(on) { panel.hidden = !on; drop(); G.paused = on; if (on) fill(); ui(); }
     const CHOICES = [
-        ['game', 'Which game', [['six', 'Six levels'], ['now', 'First hills'], ['a', 'A: heaps'], ['b', 'B: wings']], 'Six levels: one for each of the family, with egg nog and two hats. A: press to go up, over the heap; hang on for a long one. B: hold to be heavy and fast downhill, let go on the way up to fly.', true],
+        ['game', 'Which game', [['six', 'Six levels'], ['now', 'First hills'], ['a', 'A: heaps'], ['b', 'B: wings']], 'Six levels, with egg nog and two hats. A: press to go up, over the heap; hang on for a long one. B: hold to be heavy and fast downhill, let go on the way up to fly.', true],
         ['camera', 'Camera', [['moving', 'Moving'], ['fixed', 'Fixed']], 'The moving one rises and falls with you. Fixed only follows the hill.'],
         ['light', 'Light', [['sunset', 'Sunset'], ['afternoon', 'Afternoon'], ['night', 'Blue hour']], 'Sunset runs with your progress, not the clock.'],
         ['drive', 'Who drives', [['you', 'You'], ['ai', 'The AI']], 'It plays by the same rule with 50 ms of timing error. The hand shows what it presses.', true],

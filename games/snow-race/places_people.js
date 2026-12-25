@@ -5,7 +5,7 @@
 
     // ── WHO IS THERE, AND WHOM THEY CHEER FOR ────────────────────────────────────────────────
     // One line for each. The numbers are those of the line-up. Change only the word between the quotes:
-    //     'ANSEL' 'PAPA' 'GIGI' 'MAMA' 'DADA' 'DOMDOM' 'MARIO' 'FROSTY'      that is whom they cheer for
+    //     'ANSEL' 'PAPA' 'GIGI' 'MAMA' 'DADA' 'DOMDOM' 'MARIO' 'STELLA' 'FROSTY'      that is whom they cheer for
     //     'OFF'                                                              not in the game, nowhere
     // Somebody whose favourite isn't racing today cheers for whoever is being played.
     const CHEERS = {
@@ -18,7 +18,7 @@
         p07: 'DADA',        // dark beard, burgundy
         p08: 'MAMA',        // dark hair, green snow sweater
         p09: 'FROSTY',      // green glasses, olive brown
-        p10: 'DOMDOM',      // brown curls, cream cardigan
+        p10: 'STELLA',      // brown curls, cream cardigan
         p11: 'FROSTY',      // plaid shirt, a mug
         p12: 'ANSEL',       // red-brown waves, green turtleneck
         p13: 'PAPA',        // dark waves, brown leather
@@ -26,7 +26,7 @@
         p15: 'PAPA',        // blond bob, brown glasses, navy, a mug
         p16: 'MAMA',        // long black hair, white turtleneck
         p17: 'MARIO',       // silver sides, navy, a mug
-        p18: 'GIGI',        // brown curled ends, sage green
+        p18: 'STELLA',      // brown curled ends, sage green
         p19: 'DADA',        // very long brown hair, dusky pink
         p20: 'GIGI',        // white hair, pink glasses, light blue
         p21: 'MAMA',        // blond, dark green
@@ -44,8 +44,8 @@
         p01: ['m_denim', 13], p02: ['m_khaki', 13], p03: ['m_denim', 14], p04: ['w_denim', 12], p05: ['m_denim', 14], p06: ['w_denim', 12], p07: ['m_khaki', 14], p08: ['m_khaki', 14], p09: ['m_denim', 14],
         p10: ['w_denim', 11], p11: ['m_pale', 12], p12: ['w_denim', 12], p13: ['w_denim', 11], p14: ['w_black', 11], p15: ['w_denim', 11], p16: ['w_pale', 11], p17: ['m_denim', 12], p18: ['w_pale', 11],
         p19: ['w_black', 11], p20: ['w_denim', 11], p21: ['w_black', 11], p22: ['w_black', 11], p23: ['w_pale', 11], p24: ['w_denim', 11], p25: ['w_black', 11] };
-    const NAME = { ansel: 'ANSEL', papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', snowman: 'FROSTY' };
-    const PAINT = { ansel: '#d02228', papa: '#27448c', gigi: '#8440a8', mama: '#15835f', dada: '#8a5a2c', domdom: '#3a3c50', mario: '#c0600c', snowman: '#0c7f7e' };      // the letters on the sign: their coats, dark enough to read
+    const NAME = { ansel: 'ANSEL', papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', stella: 'STELLA', snowman: 'FROSTY' };
+    const PAINT = { ansel: '#d02228', papa: '#27448c', gigi: '#8440a8', mama: '#15835f', dada: '#8a5a2c', domdom: '#3a3c50', mario: '#c0600c', stella: '#3f8a2e', snowman: '#0c7f7e' };      // the letters on the sign: their coats, dark enough to read
     const PX = 29, SKEW = 0.32, LAP = 2 * 512 / PX, at = o => o.x - o.z * SKEW, both = (list, a, b) => list.some(l => l.includes(a) && l.includes(b)), alike = (a, b) => both(LIKE, a, b);
     const all = Object.keys(LOOK).filter(n => Object.values(NAME).includes(String(CHEERS[n]).toUpperCase())), wish = n => Object.keys(NAME).find(id => NAME[id] === CHEERS[n].toUpperCase());
 

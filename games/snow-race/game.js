@@ -863,9 +863,9 @@
         ctx.drawImage(p.c, scrX(o.x, o.z) - p.ox, scrY(bankTop(o.x) + 0.35, o.z) - p.oy - (Math.sin(G.t * 9 + o.beat * 20) > 0.2 ? 3 : 0));
     }
 
-    function pal(o) { // he hops as somebody goes by, and they all jump with you when you go up
+    function pal(o) { // he hops as somebody goes by, and they all jump with you when you go up. Not on the six hills: there he stands and watches
         const p = G.race.player, d = G.race.riders.reduce((v, r) => { const q = r.x - o.x; return q > -0.7 && q < 2 ? q : v; }, 9), lag = 0.62 - G.bubble - o.beat * 0.22;
-        let k = d < 9 ? (d + 0.7) / 2.7 : 0; if (G.bubble > 0 && lag > 0 && lag < 0.3 && Math.abs(o.x - p.x) < 11) k = lag / 0.3;
+        let k = d < 9 ? (d + 0.7) / 2.7 : 0; if (G.bubble > 0 && lag > 0 && lag < 0.3 && Math.abs(o.x - p.x) < 11) k = lag / 0.3; if (six()) k = 0;
         const up = k ? Math.round(Math.sin(k * Math.PI) * 9) : 0, idle = calm ? 0 : Math.floor(G.t * 1.5 + o.beat * 5) & 1, x = scrX(o.x, o.z), y = scrY(bankTop(o.x) + (o.near ? 0.1 : 0.32), o.z);
         ctx.globalAlpha = 0.5; ctx.fillStyle = G.L.css.shadow; ctx.fillRect(x - 6, y - 1, 14, 2); ctx.fillRect(x - 4, y + 1, 10, 1); ctx.globalAlpha = 1;
         const a = rig.prop(up > 2 ? o.pal + 'hop' : o.pal === 'fox' ? 'fox1' : 'penguin' + (1 + idle)); if (a) ctx.drawImage(a.c, x - a.ax, y - a.ay - up);
@@ -1119,7 +1119,7 @@
         G.prev = G.race.riders.map(r => ({ x: r.x, y: r.y }));
         G.acc = 0; G.finishT = 0; G.flash = 0; G.slowed = false; puffs.length = 0;     // no countdown: the tap that starts the race is the first uppah
         if (PLACES) PLACES.fresh();
-        G.along = PLACES && PLACES.ready() && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.hops = 0; G.hopT = 99; G.lately = {};
+        G.along = PLACES && PLACES.ready() && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.lately = {};
         G.spots = plant(c); G.jump = true; aim(G.race.player.x, G.race.player.y);      // the very first tick can be a hop already, and whoever answers it must know what is in the picture
         const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
         if (six() && mode === 'race' && !calm) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
@@ -1130,10 +1130,10 @@
     // What the places along the hill get to see and to draw with (places.js says what is in it).
     let kit = null;
     function lend(c) {
-        if (!kit) kit = PLACES.kit({ ctx, calm, rng: S.rng, note: aside(note, 1), whoosh: aside(whoosh, 4), since: type => G.lately[type] === undefined ? 99 : (G.race.tick - G.lately[type]) * DT,
+        if (!kit) kit = PLACES.kit({ ctx, calm, rng: S.rng, note: aside(note, 1), whoosh: aside(whoosh, 4), bells: faint, since: type => G.lately[type] === undefined ? 99 : (G.race.tick - G.lately[type]) * DT,
             X: (x, z) => scrX(x, z), Y: (x, z, high) => scrY(bankTop(x) + 0.4 + (high || 0), z), on: (x, z, high) => ({ x: scrX(x, z), y: scrY(S.groundY(G.race.c, 'low', x) + (high || 0), z) }), far: v => Math.round((kit.px + G.lap) * v) });
         const p = G.race.player;
-        return Object.assign(kit, { c, race: G.race, me: p, px: p.x, py: p.y, t: G.t, W, H, L: G.L || lightAt(0), u: (G.L || lightAt(0)).u, up: G.hopT, n: G.hops, horizon: bg.horizon + Math.round((G.rise || 0) * 2.5), mode: G.mode });
+        return Object.assign(kit, { c, race: G.race, me: p, px: p.x, py: p.y, t: G.t, W, H, L: G.L || lightAt(0), u: (G.L || lightAt(0)).u, up: 99, n: 0, horizon: bg.horizon + Math.round((G.rise || 0) * 2.5), mode: G.mode });
     }
     const inView = o => { const p = G.race.player.x; return o.from !== undefined ? p >= o.from && p <= o.to : o.x + (o.wide || 4) > cam.x - cam.ax / cam.S - 3 && o.x - (o.wide || 4) < cam.x + (W - cam.ax) / cam.S + 5; };
     // Trees and cabins, always the same for a hill.
@@ -1224,7 +1224,7 @@
         parade();
         const held = G.pilot && !race.player.done ? G.pilot(race.player, race.Ts[1]) : G.replaying && !race.player.done ? G.replaying(race.tick)  : !G.fresh && (G.held || G.tap);
         if (G.fresh) G.fresh = false; else G.tap = false;     // a new finger while another rests: let go for one tick, then press
-        G.hopT += DT; G.bubble = Math.max(0, (G.bubble || 0) - DT); G.sips.forEach((q, i) => { if (q && (q.t += DT) > SIP) G.sips[i] = null; }); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
+        G.bubble = Math.max(0, (G.bubble || 0) - DT); G.sips.forEach((q, i) => { if (q && (q.t += DT) > SIP) G.sips[i] = null; }); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
         G.shown = held;
         race.step(held);
         // the hand shows when to press, also to someone who has left a finger down
@@ -1250,7 +1250,7 @@
             if (me) for (const e of r.events) { G.lately[e.type] = race.tick; if (e.type !== 'uppah' && G.along && G.along.heard) { lend(c); G.along.heard(kit, e.type); } }
             for (const e of r.events) {
                 if (e.type === 'uppah') {
-                    if (me && G.along) { G.hopT = 0; G.hops++; lend(c); for (const o of G.spots) if (o.hop && inView(o)) o.hop(kit, o); }
+                    // nobody beside the track answers him: they look up as he comes by, one at a time (PLACES.turns, further down)
                     puff(r.x - 0.3, r.y, z, me ? 12 + e.up * 8 | 0 : 6, { w: 1.6, sp: 4, vx: v * 0.35, vy: 2.2, r: 2.8, life: 0.55 });
                     RIG.kick(G.moods[i]); r.self = e.size < 1;      // the arms are half-way up in the very first frame
                     if (me) { if (e.size === 1) { shout(e.up); G.bubble = 0.62; if (G.sips[1] && G.sips[1].t > SAID) G.sips[1] = null; } else { note(330, 0, 0.09, 0.07); note(440, 0.05, 0.12, 0.06); } G.bounce = 1; if (snd.g) snd.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.008); }
@@ -1277,6 +1277,7 @@
                 if (e.type === 'finish' && me && G.mode === 'race') finish();
             }
         });
+        if (G.along) PLACES.turns(lend(c), G.spots, inView);      // whoever stands beside the track looks up as he comes by, one at a time. No uppah sets anything off out there
         if (G.mode === 'race') passes();
         if (G.mode === 'title' && race.player.x > c.length + 14) { if (!six()) G.hill = (G.hill + 1) % hills().length; begin('title'); }
     }
@@ -1484,6 +1485,50 @@
     // The rules say where things are and what became of them (r.events). Everybody meets his own: yours are big, theirs are small.
     const ago = key => G.gone[key] === undefined ? 1e9 : (G.race.tick - G.gone[key]) * DT;      // seconds since it happened
     const TUNE_UP = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], ding = (step, at, vol) => { const f = 784 * Math.pow(2, step / 12); note(f, at, 0.5, vol, 'sine'); note(f * 2.76, at, 0.16, vol * 0.45, 'sine'); note(f * 5.4, at, 0.06, vol * 0.25, 'sine'); };      // a small brass bell: its own note and two that don't belong
+    // Sleigh bells: not one bell but a strap of small round ones, each with a little ball rattling about in it. So: many high tones that don't belong
+    // together, a dusting of noise, and strokes close upon each other, chi-ching. Each of these is worked out once, while nobody is waiting for it, and
+    // from then on only played, a shade higher or lower every time.
+    // How many bells, the lowest tone of the biggest and of the smallest, in Hz, how much noise, how long it rings. Finer, like a hand of little ones: 9, 3000, 5600, 0.12, 0.75; a big horse's: 5, 1500, 2700, 0.03, 1.25
+    const STRAP = { n: 7, from: 2050, to: 3900, dust: 0.05, ring: 1 };
+    const SHAKES = [ // [a number for the dice, picked by trying many: with this one every stroke comes out clear; how long it rings, in seconds; then when and how hard each stroke]
+        [54, 0.32, [0, 0.6], [0.06, 1], [0.118, 0.35]], [95, 0.32, [0, 0.55], [0.066, 1], [0.124, 0.3]], [25, 0.32, [0, 0.65], [0.054, 1], [0.112, 0.35]],        // the first of a row, or one by itself: chi-ching-a
+        [44, 0.25, [0, 1], [0.055, 0.35]], [67, 0.25, [0, 1], [0.048, 0.3]], [107, 0.25, [0, 1], [0.06, 0.4]], [86, 0.25, [0, 1], [0.052, 0.35]],        // the next ones: ching-a
+        [1, 0.38, [0, 0.55], [0.06, 0.6], [0.12, 0.7], [0.18, 0.8], [0.25, 1]]];        // the whole strap shaken
+    const RATE = 44100, straps = [], strap = k => straps[k] = straps[k] || forge(k);
+    function forge(k) {
+        const [dice, long, ...strokes] = SHAKES[k], { n, from, to, dust, ring } = STRAP, R = S.rng(dice), N = Math.round((strokes[strokes.length - 1][0] + long * 1.1) * RATE), d = new Float32Array(N); let sum = 0;
+        for (let b = 0; b < n; b++) { // the ball hits, and bounces twice. Half of the bells are hit at once, so that it begins sharply, the others straggle in
+            const hits = [], low = from * Math.pow(to / from, (b + R() * 0.6 - 0.3) / (n - 1));
+            for (const [at, hard] of strokes) for (let q = 0, t = at + R() * (b % 2 ? 0.012 : 0.0015), a = hard * (0.6 + R() * 0.7); q < 3; q++, t += 0.008 + R() * 0.022, a *= 0.4) hits.push([t * RATE | 0, R() < 0.5 ? a : -a]);
+            hits.sort((p, q) => p[0] - q[0]);
+            for (const [up, loud] of [[1, 1], [1.53, 0.6], [2.09, 0.42], [2.84, 0.24]]) { // its own tone and three that don't fit; the higher, the sooner gone
+                const f = low * up * (0.985 + 0.03 * R()); if (f > 9800) continue;
+                const w = 2 * Math.PI * f / RATE, keep = Math.pow(0.001, Math.pow(f / from, 0.7) / (long * ring * RATE)), c = 2 * keep * Math.cos(w), e = keep * keep, s = Math.sin(w) * loud;
+                for (let i = hits[0][0], h = 0, y1 = 0, y2 = 0; i < N; i++) { let y = c * y1 - e * y2; while (h < hits.length && hits[h][0] === i) y += s * hits[h++][1]; d[i] += y; y2 = y1; y1 = y; }
+            }
+        }
+        for (const [at, hard] of strokes) for (let i = at * RATE | 0, a = hard * dust * n, was = 0; i < N && a > 1e-4; i++, a *= 0.99687) { const v = R() * 2 - 1; d[i] += (v - was) * a; was = v; }
+        for (const v of d) sum += v * v; const g = Math.sqrt(0.02 * RATE / sum); for (let i = 0; i < N; i++) d[i] *= g * Math.min(1, (N - i) / 900);        // each as loud as the others, and no click where it ends
+        return d;
+    }
+    (function ahead(k) { if (k < SHAKES.length) setTimeout(() => { strap(k); ahead(k + 1); }, k ? 60 : 700); })(0);
+    // They go out through side, so a new race silences them. One at a time: the next one lays its hand on the one before, or many a second would grow into a hiss.
+    let rang = { at: -9 };       // the one that sounded last
+    const hears = () => snd.ac && snd.ac.state === 'running';        // while the phone is locked the clock stands still, and everything would come at once when it wakes
+    function ching(k, at, vol) {
+        const ac = snd.ac, t = ac.currentTime + at, s = ac.createBufferSource(), g = ac.createGain(); let d = strap(k);
+        if (!d.duration) { const b = ac.createBuffer(1, d.length, RATE); b.getChannelData(0).set(d); d = straps[k] = b; }
+        s.buffer = d; s.playbackRate.value = 0.965 + Math.random() * 0.07; g.gain.value = vol; s.connect(g); g.connect(snd.side); s.start(t); return { k, at: t, g };
+    }
+    function bell(k) { // the k-th of a row. Under it, softly, the note that climbs and tells how long the row is
+        if (!hears()) return; const now = snd.ac.currentTime, since = now - rang.at; note(784 * Math.pow(2, TUNE_UP[Math.min(10, k)] / 12), 0, 0.35, 0.02, 'sine');
+        if (since > -0.25 && since < 0.045) return; if (rang.g) rang.g.gain.setTargetAtTime(0, now, 0.014);
+        const soon = since < 0.3, from = soon ? 3 : 0, many = soon ? 4 : 3; let n = from + (Math.random() * many | 0); if (n === rang.k) n = from + (n - from + 1) % many; rang = ching(n, 0, soon ? 0.025 : 0.029);
+    }
+    function shake(at) { // a whole row of them, or a present full: ching-a-ling, and a chord that runs up with it
+        if (!hears()) return; rang = ching(7, at, 0.046); [0, 4, 7, 12, 16].forEach((n, k) => note(1568 * Math.pow(2, n / 12), at + SHAKES[7][k + 2][0], 0.4, 0.02, 'sine'));
+    }
+    const faint = (at, vol) => { if (hears()) ching(3 + (Math.random() * 4 | 0), at || 0, vol || 0.008); };        // lent to the places (s.bells): a sleigh that passes a long way off
     const pic = (name, x, y, big) => { const a = rig.prop(name, big); if (a) ctx.drawImage(a.c, x - a.ax, y - a.ay); return a; };
     const show = (name, n, rate, x, y, i, z, o) => G.shows.push(Object.assign({ name, n, rate, x, y, i, z, at: G.race.tick }, o));       // one short run of pictures at one spot
     function shows(i) {
@@ -1568,14 +1613,14 @@
         if (r.snowed > 0 && t % 3 === i) puff(r.x + 0.6, r.y + 0.8, z + 0.2, 2, { w: 1, sp: 2.5, vx: v * 0.6, vy: 2.4, r: 2.8, life: 0.5 });
         if (r.roll > 0 && t % 2 === 0) puff(r.x - 0.6, r.y + 0.1, z + 0.2, 2, { w: 0.6, sp: 2.5, vx: v * 0.2, vy: 2, r: 2.6, life: 0.45 });
         for (const e of r.events) switch (e.type) {
-        case 'bell': if (me) { G.gone['bell' + e.i] = t; ding(TUNE_UP[Math.min(10, e.k)], 0, 0.1); } break;
+        case 'bell': if (me) { G.gone['bell' + e.i] = t; bell(e.k); } break;
         case 'tune':
             puff(r.x, r.y + 0.8, z, me ? 9 : 3, { w: 2, sp: 5, vx: v, vy: 3, life: 0.8, star: true });
-            if (me) { [0, 4, 7, 12, 16].forEach((n, k) => ding(12 + n, 0.05 + k * 0.05, 0.07)); dash.go('bells'); G.bounce = 1; } break;
+            if (me) { shake(0.09); dash.go('bells'); G.bounce = 1; } break;
         case 'gift':
             G.gone[i + 'gift' + e.i] = t; show('giftopen', 3, 13, c.gifts[e.i].x + 0.3, c.gifts[e.i].y + (c.gifts[e.i].route === 'high' ? 1 : 1.9), i, z);
             puff(r.x + 0.8, r.y + 1.2, z, me ? 7 : 3, { w: 1.4, sp: 5, vx: v, vy: 3, life: 0.8, star: true });
-            if (me) { note(523, 0, 0.08, 0.1, 'triangle'); note(784, 0.07, 0.08, 0.1, 'triangle'); note(1047, 0.14, 0.2, 0.1, 'triangle'); G.bounce = 1; } break;
+            if (me) { if (e.what === 'bells') shake(0.2); note(523, 0, 0.08, 0.1, 'triangle'); note(784, 0.07, 0.08, 0.1, 'triangle'); note(1047, 0.14, 0.2, 0.1, 'triangle'); G.bounce = 1; } break;
         case 'zoom': puff(r.x, r.y + 0.2, z, 10, { w: 1.6, sp: 4, vx: v * 0.4, vy: 2, r: 2.4, life: 0.5, col: ICY }); if (me) { dash.go('ice'); } break;
         case 'under': if (me) { note(880, 0, 0.07, 0.06, 'triangle'); note(1175, 0.07, 0.12, 0.06, 'triangle'); } break;
         case 'dump':
@@ -1599,7 +1644,7 @@
         case 'splat': puff(r.x + 1, r.y + 0.9, z, me ? 18 : 12, { w: 0.8, sp: 6, vx: v * 0.5, vy: 2.6, r: 3, life: 0.6 }); if (me) { whoosh(1900, 240, 0.2, 0.8); note(220, 0, 0.14, 0.14, 'sine', 80); G.shake = 0.2; } break;
         case 'throw': if (me) { whoosh(500, 1500, 0.2, 0.3); note(440, 0, 0.12, 0.08, 'triangle', 660); } break;
         case 'hit': if (me) { note(659, 0, 0.08, 0.1); note(880, 0.07, 0.08, 0.1); note(1319, 0.14, 0.2, 0.1); G.bounce = 1; } break;
-        case 'keep': if (me) [0, 4, 7].forEach((n, k) => ding(n, k * 0.06, 0.07)); break;
+        case 'keep': if (me) shake(0); break;
         case 'uppah': if (e.from === 'water') { show('splash', 4, 13, r.x + 0.2, S.groundY(c, 'low', r.x), i, z + 0.1); puff(r.x, r.y + 0.2, z, 14, { w: 1.4, sp: 5, vx: v * 0.4, vy: 4, r: 2.4, life: 0.5, col: DROPS }); }
             else if (r.vain >= G.race.Ts[i].vain && G.race.Ts[i].tired < 99) { puff(r.x + 1.9, r.y + 1.1, z + 0.2, 9, { w: 0.6, sp: 1.6, vx: v, vy: 1.2, r: 3.4, life: 0.7, col: '#8fc6f5' }); if (me) whoosh(700, 380, 0.16, 0.2); } break;       // hop, hop, hop over nothing: out of breath
         }
@@ -1723,7 +1768,7 @@
         ctx.drawImage(terC, 0, 0);
         const bankY = (x, z) => scrY(bankTop(x) + 0.5, z);
         for (const o of G.spots) {
-            if (o.draw) { if (!o.near && inView(o)) o.draw(kit, o); continue; }
+            if (o.draw) { if (!o.near && inView(o)) PLACES.show(kit, o); continue; }
             if (o.x < left - 3 || o.x > right + 5) continue;
             if (o.cabin !== undefined) { cabin(o.x, o.z, L, o.cabin); continue; }
             if (o.lamp !== undefined) { lamp(o, L); continue; }
@@ -1783,7 +1828,7 @@
         bars.forEach(b => barPost(b, TRACK + 0.1));
         for (const f of c.forks) if (f.x0 > left - 2 && f.x0 < right + 2) flag(f.x0, TRACK + 0.1, G.t + 0.3, '#ff7a1c');
         if (0 > left - 3) flag(0, TRACK + 0.1, G.t + 0.4, '#e23b3b', 40);
-        for (const o of G.spots) if (o.near) { if (o.draw) { if (inView(o)) o.draw(kit, o); } else if (o.x > left - 1 && o.x < right + 3) pal(o); }
+        for (const o of G.spots) if (o.near) { if (o.draw) { if (inView(o)) PLACES.show(kit, o); } else if (o.x > left - 1 && o.x < right + 3) pal(o); }
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         if (G.scene.snow) snowfall(px);

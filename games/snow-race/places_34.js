@@ -10,9 +10,10 @@
     const clear = (c, x, half) => x > 3 && x < c.length - 3 && !c.creeks.some(q => x > q.a - half - 1.8 && x < q.b + half + 1.8) && !c.boughs.some(q => Math.abs(x - q.x) < half + 3.4) && !(half > 2.5 && c.gifts.some(q => Math.abs(x - (q.x === undefined ? q : q.x)) < half + 3)) && !c.forks.some(q => x > q.x0 - half && x < q.end + half);
     const free = (c, x, half) => { for (let k = 0; k < 60; k++) for (const d of [k * 0.5, -k * 0.5]) if (clear(c, x + d, half)) return x + d; return x; };
     const choosing = (c, x) => c.picks.some(q => x > q.x - 14 && x < q.x + 3);       // two hats hang there and he has to choose: no other hats about, please
-    // A hop is also heard a little way past the edge of the picture. Whatever can't be seen yet keeps its joke, and keeps quiet
-    const where = (s, x, z) => s.X(x, z) - s.X(s.px, 0) + s.W * 0.23, seen = (s, o) => { const x = where(s, o.x, o.z); return x > -40 && x < s.W - 10; }, middle = (s, o) => { const x = where(s, o.x, o.z); return x > 90 && x < s.W - 60; };       // where: reckoned from the rider, as the camera only follows when the next picture is drawn
-    // Many things may answer one hop, but there is time for one sound in 0.15 s, also when the next hop comes soon: whoever asks first has it
+    // Whoever does something here does it once, when places.js gives him his turn, and has his own clock for it. since: how many seconds ago that was, -1 before. A second call is no second turn.
+    // So nothing here asks for the button, and it is all the same how many get a turn
+    const since = (s, o) => o.at === undefined ? -1 : s.t - o.at, once = act => (s, o) => { if (o.at !== undefined) return; o.at = s.t; if (act) act(s, o); };
+    // There is time for one sound in 0.15 s: whoever asks first has it
     let heard = [];
     const quiet = (s, at) => { const t = s.t + at; heard = heard.filter(q => q > s.t - 0.2 && q < s.t + 5); if (heard.some(q => Math.abs(q - t) < 0.15)) return false; heard.push(t); return true; };
     const sing = (s, freq, at, secs, vol, type, to, soft) => { if (quiet(s, at)) s.note(freq, at, secs, vol, type, to, soft); };
@@ -38,168 +39,76 @@
     };
     // Something comes up out of a hole: only so many rows of it show yet. y: the edge of the hole
     const rise = (s, name, x, y, rows, o) => { const r = Math.round(Math.min(rows, s.size(name).h)); if (r > 1) { o.high = r; s.put(name, x, y - r + s.size(name).ay, o); } return r; };
-    const COME = { high: 0 }, COMELIT = { high: 0, lit: true };
+    const COMELIT = { high: 0, lit: true };
     const still = name => (s, o) => s.put(name, s.X(o.x, o.z), s.Y(o.x, o.z)), bright = name => (s, o) => s.put(name, s.X(o.x, o.z), s.Y(o.x, o.z), LIT);
     const arc = t => t > 0 && t < 1 ? Math.sin(t * Math.PI) : 0;
-    const pop = (s, up, hold, late) => { const t = s.up - (late || 0); return t < 0 ? 0 : t < up ? s.smooth(t / up) : t < up + hold ? 1 : s.smooth(s.clamp(1 - (t - up - hold) / 0.3, 0, 1)); };         // up, wait, and down again
-    const gust = (s, o, slow, quick) => { o.turn += Math.min(0.05, Math.max(0, s.t - o.was)) * (s.calm ? 0 : slow + (quick + Math.min(16, s.n)) * Math.exp(-s.up * 1.6)); o.was = s.t; return Math.floor(o.turn) & 3; };        // what the wind turns: a gust, and it runs down again
+    const pop = (s, t, up, hold) => t < 0 ? 0 : t < up ? s.smooth(t / up) : t < up + hold ? 1 : s.smooth(s.clamp(1 - (t - up - hold) / 0.3, 0, 1));         // up, wait, and down again
 
     // ── 3. HAT DAY ───────────────────────────────────────────────────────────────────────────
-    // Twelve hats, each drawn an eighth of a turn apart. y is where the brim sits. Less movement wanted: they don't turn.
-    // 1 party 3 jester 4 propeller 5 cook 6 horns 7 wizard 8 flowers 9 cake 11 duck
-    const HATS = Array.from({ length: 12 }, (_, k) => Array.from({ length: 8 }, (_, f) => 'h_hat' + k + '_' + f));
-    const hat = (s, k, x, y, turns) => s.put(HATS[k][s.calm ? 0 : (Math.round(turns * 8) % 8 + 8) % 8], x, y - 7);
-    const SKY = [7, 8, 1, 6, 3, 5, 9, 4], sky = k => SKY[k % 8];         // the ones that fly about. No straw hat among them: that one hangs over the track, and you choose it or leave it. And not the duck, who has a part of his own
-    const LOOSE = [5, 7, 9, 4], STACK = [3, 8, 1, 6], WHITE = [5, 7, 6];
-
-    // The scarecrow's hat goes up, turns over and lands on him. Until one day it doesn't
-    const SCARE = ['h_scare1', 'h_scare2'], SCAREUP = ['h_scareup1', 'h_scareup2'];
-    function scarecrow(s, o) {
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), cx = x + 58, cy = s.Y(o.x + 2, o.z) - 27, t = o.n ? s.up / 1.05 : 9, was = o.lost && o.n > o.lost, thud = t > 1 && t < 1.12 ? 2 : 0;       // lost: at which hop the crow got it. was: he has had it for a while
-        s.put((t < 1 ? SCAREUP : SCARE)[o.coat], x, y); s.put('h_post', cx, cy + 27);
-        const crow = o.lost && (was || t > 0.94), jump = was ? arc(t) * 9 : 0;
-        s.put(crow ? 'h_crow2' : o.n && t < 2 ? 'h_crow1' : 'h_crow0', cx, cy - jump + (crow ? thud : 0) - (o.n && !o.lost && t < 2 && !s.calm ? Math.abs(Math.sin(s.up * 12)) * 3 : 0));       // he laughs at every other hat
-        const a = s.clamp(t, 0, 1);
-        hat(s, o.k, s.lerp(was ? cx - 6 : x, o.lost ? cx - 6 : x, a), s.lerp(was ? cy - 20 : y - 74, o.lost ? cy - 20 : y - 74, a) - arc(t) * (30 + Math.min(34, s.n * 4)) + thud, a * (1 + (s.n >> 3)));
+    // Winter hats, and they are where hats belong: on a snowman, on a stand, in the shop, on the tip of a fir. None flies, and nobody runs after one.
+    // Five snowmen, and each has a bigger hat than the one before. As you come by he lifts it to you. Under the last, which is the biggest, somebody has been sitting in the warm, and a little further on he lands on a hat stand and looks for another
+    const MAN = ['hd_man1', 'hd_man2', 'hd_man3', 'hd_man4', 'hd_man5'], HAT = ['hd_hat1', 'hd_hat2', 'hd_hat3', 'hd_hat4', 'hd_hat5'];
+    function snowman(s, o) {
+        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), t = since(s, o), up = pop(s, t, 0.3, 1.3); s.put(MAN[o.who], x, y); s.put(up > 0.3 ? 'hd_arm2' : 'hd_arm1', x, y);
+        if (o.who === 4 && up > 0.2) s.put(t > 0.5 && t < 1.2 ? 'robin2' : 'robin1', x + 1, y - 50); s.put(HAT[o.who], x + Math.round(up * 6), y - 46 - Math.round(up * (o.who === 4 ? 21 : 15)));
     }
-    const hopHat = (s, o) => { if (!seen(s, o)) return; o.n++; if (o.last && !o.lost && middle(s, o)) o.lost = o.n; sing(s, 420, 0.2, 0.3, 0.035, 'triangle', 980, 0.03); sing(s, o.lost ? 440 : 600, 1.05, 0.13, 0.06, 'triangle', o.lost ? 220 : 340); };
+    const greet = once((s, o) => { sing(s, 520 + o.who * 60, 0.2, 0.16, 0.035, 'triangle', 800 + o.who * 80, 0.015); if (o.who === 4) { sing(s, 2100, 0.6, 0.07, 0.03, 'triangle', 2600); sing(s, 2400, 0.78, 0.07, 0.03, 'triangle', 2900); } });
 
-    // Hats on a fence: at each hop every one of them goes on to the next post, and the last goes with the wind. bare: it is only a fence
     function fence(s, o) {
         for (let pass = 0; pass < 2; pass++) for (let q = 0; q < (o.posts - 1) * o.step * PX; q += 4) { const x = o.x + q / PX, X = s.X(x, o.z), Y = s.Y(x, o.z); for (let k = 0; k < 2; k++) s.rect(X, Y - 20 + k * 10 + pass, 4, 5 - pass * 2, pass ? '#a87446' : s.INK); }
         for (let k = 0; k < o.posts; k++) s.put('h_post', s.X(o.x + k * o.step, o.z), s.Y(o.x + k * o.step, o.z));
-        const N = o.posts + 1;
-        for (let k = 0; !o.bare && k * 2 < N; k++) {
-            const at = (k * 2 + o.n) % N, was = o.n ? (at + N - 1) % N : at, t = o.n ? s.clamp((s.up - (o.posts - was) * 0.05) / 0.5, 0, 1) : 1, p = was > at ? at - 1 + t : s.lerp(was, at, t); if (at === o.posts && t === 1) continue;
-            const x = o.x + p * o.step; hat(s, sky(o.k + k * 3), s.X(x, o.z), s.Y(x, o.z) - 25 - arc(t) * (22 + Math.min(16, s.n * 2)) - (at === o.posts ? t * 40 : 0), t);
-        }
     }
-    // A small fir with a hat on its tip and some more in its branches
-    const FIRS = ['h_fir0', 'h_fir1', 'h_fir2'], TIP = [0, 13, -7];
-    function fir(s, o) {
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), t = s.up / 1.1, w = s.calm ? 0 : t < 0.36 ? 1 : t < 0.6 ? 2 : t < 0.8 ? 1 : Math.sin(s.t * 1.7 + o.x) > 0.75 ? 1 : 0;
-        s.put(FIRS[w], x, y); if (t < 0.8) puffAt(s, x + 16, y - 26 + t * 26, t, 3); if (o.bare) return;
-        if (o.k % 2) hat(s, sky(o.k + 3), x - 15, y - 21 - s.wave(o, 0.5) * 8, -0.12); if (o.k % 3) hat(s, sky(o.k + 5), x + 11, y - 35 - s.wave(o, 0.6) * 10, 0.12);
-        hat(s, sky(o.k), x + TIP[w], y - 63 - arc(t) * (20 + Math.min(20, s.n * 2)), s.clamp(t, 0, 1));
-    }
-    const SPIN = ['h_spin0', 'h_spin1', 'h_spin2', 'h_spin3'], SAIL = ['h_sail0', 'h_sail1', 'h_sail2', 'h_sail3'];
-    const wheel = (s, o) => s.put(SPIN[gust(s, o, 3, 20)], s.X(o.x, o.z), s.Y(o.x, o.z));         // a paper windmill
-    function mill(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('h_mill', x, y); s.put('h_heap1', x + 2, y + 5); s.put(SAIL[gust(s, o, 2, 14)], x, y - 46); }        // and a real one, up at the back of the hill
-    function tub(s, o) { // one rabbit, and each time another hat
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = o.n ? pop(s, 0.14, 0.9) : 0; s.put('h_tub', x, y);
-        if (up) { const r = rise(s, 'h_rabbit', x, y - 21, up * (34 + Math.min(16, o.n * 6)), COME); hat(s, sky(o.k + o.n), x, y - 21 - r + 4 - s.wave(null, 0.5) * 12, 0); }
-    }
-    function mouse(s, o) { // somebody lives under this one
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = s.up < 9 && o.n ? pop(s, 0.12, 0.7) : 0; if (up) rise(s, 'h_mouse', x, y, up * 26, COME);
-        hat(s, sky(o.k), x, y - up * 21 - s.wave(null, 0.5) * (8 + Math.min(20, s.n * 2)), s.clamp(s.up / 0.5, 0, 1));
-    }
-    const post = (s, o) => s.put(o.n && s.up < 1.1 ? 'h_mail2' : 'h_mail1', s.X(o.x, o.z), s.Y(o.x, o.z) - Math.round(s.wave(null, 0.35) * 4));
-    function kite(s, o) { // tied to a post; it loops the loop
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), t = s.clamp(s.up / 0.9, 0, 1), a = s.calm ? 0 : t * 6.283, r = 17, sway = s.calm ? 0 : Math.sin(s.t * 2 + o.x), X = x + 62 + sway * 5 + Math.sin(a) * r, Y = y - 84 - Math.sin(s.t * 1.3) * (s.calm ? 0 : 4) - (1 - Math.cos(a)) * r * 0.8;
-        s.put('h_post', x, y); for (let k = 0; k <= 26; k++) { const q = k / 26; s.rect(s.lerp(x, X, q), s.lerp(y - 25, Y + 17, q) + arc(q) * 13, 2, 2, s.INK); }
-        for (let k = 1; k < 5; k++) { const q = X - k * 7, w = Y + 17 + k * 6 + (s.calm ? 0 : Math.sin(s.t * 9 - k) * 3); s.rect(q - 3, w - 2, 7, 5, s.INK); s.rect(q - 2, w - 1, 5, 3, k % 2 ? '#1ca4a0' : '#fcc72c'); }
-        s.put('h_kite', X, Y);
-    }
-    function boxes(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = s.wave(null, 0.9); s.put('h_boxes', x, y); if (up) hat(s, sky(o.k + o.n), x - 2, y - 32 - up * (26 + Math.min(18, o.n * 6)), s.up); s.put('h_lid', x - 2 + up * 17, y - 31 - up * 17); }
-    const PEGS = [[-26, -28], [-26, -55], [26, -55], [26, -28]];
-    function rack(s, o) { // all change!
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), t = o.n ? s.clamp(s.up / 0.55, 0, 1) : 1, q = s.smooth(t); s.put('h_rack', x, y);
-        for (let k = 0; k < 4; k++) { const a = PEGS[(k + o.n + 3) % 4], b = PEGS[(k + o.n) % 4]; hat(s, SKY[k * 2], x + s.lerp(a[0], b[0], q), y + s.lerp(a[1], b[1], q) - arc(t) * 15, t); }
-    }
-    function nest(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = o.n ? pop(s, 0.12, 1.1) : 0; s.put('h_nest', x, y); if (up) rise(s, 'h_chicks', x, y - 41, up * 30, COME); }
-    const lying = (s, o) => hat(s, o.k, s.X(o.x, o.z), s.Y(o.x, o.z) - s.wave(o, 0.45) * 9, s.clamp((s.up - o.beat) / 0.45, 0, 1));
+    function fir(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('h_fir0', x, y); if (o.hat) s.put('hd_santa', x, y - 60); }        // a small one, and now and then somebody has put the red hat on its tip
+    function boxes(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('h_boxes', x, y); s.put('h_lid', x - 2, y - 31); }
+    const PEGS = [[-26, -28], [-26, -55], [26, -55], [26, -28]], HUNG = ['hd_santa', 'hd_flap', 'hd_elf', 'hd_bobble', 'hd_night'];
+    function rack(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('h_rack', x, y); for (let k = 0; k < 4; k++) s.put(HUNG[(k + o.from1) % 5], x + PEGS[k][0], y + PEGS[k][1]); if (o.at !== undefined) { const u = 1 - s.clamp(since(s, o) / 0.8, 0, 1); s.put(u ? 'robin2' : 'robin1', x - Math.round(u * 90), y - s.size('h_rack').ay + 1 - Math.round(Math.sin(u * 1.6) * 50)); } }
+    const lands = once(s => { sing(s, 2100, 0.8, 0.07, 0.03, 'triangle', 2600); sing(s, 2400, 0.98, 0.07, 0.03, 'triangle', 2900); });
 
-    // The great pine. The owl on it only wants to sleep. dy, which size, which side, from the ground up; and in what order they let go
+    // The great pine. The owl on it only wants to sleep, and as you come by some of its snow slides off beside her. Off the last one all of it. dy, which size, which side, from the ground up; and in what order they let go
     const BOUGHS = [[-35, 0, 1], [-41, 0, -1], [-68, 1, -1], [-74, 1, 1], [-102, 2, 1], [-108, 2, -1]], ORDER = [3, 1, 0, 4, 5, 2], LONG = [64, 52, 40], HEAPS = ['h_heap0', 'h_heap1', 'h_heap2'];
     const BOUGH = [0, 1, 2].map(k => ['a', 'b', 'c'].map(w => 'h_bough' + k + w));       // loaded, springing up, and bare
     function pine(s, o) {
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), since = o.bury ? s.t - o.bury : 0, falls = o.bury && since < 0.85, buried = o.bury && !falls; let right = 0, left = 0; s.put('h_pine', x, y);
+        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), since0 = since(s, o), all = o.many > 5, buried = all && since0 > 1.7; let right = 0, left = 0; s.put('h_pine', x, y);
         for (let k = 0; k < 6; k++) {
-            const b = BOUGHS[k], j = o.many > 5 ? 5 - k : ORDER[k], now = j >= o.was && j < o.gone, t = j < o.was ? 9 : now ? s.up - (j - o.was) * 0.12 : -1;
-            s.put(BOUGH[b[1]][t > 0 && t < 0.42 ? 1 : t > 0 ? 2 : 0], x + b[2] * 5, y + b[0] + (t < 0 && s.up < 0.3 ? Math.round(s.wave(null, 0.3) * 3) : 0), b[2] < 0 ? FLIP : undefined);
+            const b = BOUGHS[k], j = all ? 5 - k : ORDER[k], t = since0 < 0 || j >= o.many ? -1 : since0 - 0.1 - j * 0.16; s.put(BOUGH[b[1]][t > 0 && t < 0.42 ? 1 : t > 0 ? 2 : 0], x + b[2] * 5, y + b[0], b[2] < 0 ? FLIP : undefined);
             if (t > 0.7) { if (b[2] > 0) right++; else left++; }
             if (t > 0 && t < 0.62) { const d = b[0] - 6 + t * t * 330, X = x + b[2] * LONG[b[1]] * 0.6; if (d < -2) s.put('h_load', X, y + d); else puffAt(s, X, y, s.clamp((t - 0.3) / 0.32, 0, 1), 7); }
         }
         if (left) s.put(HEAPS[left - 1], x - 36, y + 3); if (right) s.put(HEAPS[right - 1], x + 37, y + 3);
-        const wake = o.n && !buried && s.up < 0.4, Y = y - 51;        // the last of the snow, from the very top, is for her, however soon you hop again
-        s.put('h_perch', x, Y); if (falls) s.put('h_load', x, Y - 80 + s.clamp((since - 0.55) / 0.3, 0, 1) * 62);
-        s.put(buried ? 'h_owl3' : wake ? 'h_owl1' : o.n && s.up < 3 ? 'h_owl2' : 'h_owl0', x, Y - (wake ? Math.round(s.wave(null, 0.4) * 9) : 0) - (buried ? Math.round(s.wave(null, 0.4) * 5) : 0));
-        if (buried && since < 1.25) puffAt(s, x, Y - 6, (since - 0.85) / 0.4, 8);
-        if (!wake && !o.bury && o.n && s.up < 1.7 && x > s.W * 0.34) s.say('SHH', x + 25, Y - 30);
+        const Y = y - 51; s.put('h_perch', x, Y); if (all && since0 > 1.4 && !buried) s.put('h_load', x, Y - 80 + (since0 - 1.4) / 0.3 * 62);        // the last of the snow, from the very top, is for her
+        s.put(buried ? 'h_owl3' : since0 > 0.3 && since0 < 0.8 ? 'h_owl1' : since0 >= 0.8 && since0 < 3.6 ? 'h_owl2' : 'h_owl0', x, Y); if (buried && since0 < 2.1) puffAt(s, x, Y - 6, (since0 - 1.7) / 0.4, 8);
+        if (!all && since0 > 0.8 && since0 < 2.2 && x > s.W * 0.34) s.say('SHH', x + 25, Y - 30);
     }
-    const letGo = (s, o) => { // whichever tree has nothing left to let go of, there it happens: at the last one always, at the others if you are quick
-        if (!seen(s, o)) return; const mid = middle(s, o); o.n++; o.was = o.gone; o.gone = Math.min(6, o.gone + (o.many > 5 && !mid ? 3 : o.many)); const now = o.gone > 5 && mid && !o.bury; if (now) o.bury = s.t;       // bury: when it began
-        if (quiet(s, 0.15)) s.whoosh(1100, 320, 0.35, 0.3, 0.15, 0.04); sing(s, 260, 0.36, 0.18, 0.09, 'triangle', 80); if (now) sing(s, 230, 0.86, 0.22, 0.1, 'triangle', 70);
-    };
+    const letGo = once((s, o) => { if (quiet(s, 0.15)) s.whoosh(1100, 320, 0.35, 0.2, 0.15, 0.04); sing(s, 260, 0.6, 0.18, 0.07, 'triangle', 80); if (o.many > 5) sing(s, 230, 1.7, 0.22, 0.08, 'triangle', 70); });
 
-    // The hat shop. Its door stands open, and at every hop there is one hat more that wants out
+    // The hat shop. He who sells them stands beside his door and lifts his own to you. At the last shop the big one up on the roof wants a head as well, and comes down over his, once
     function shop(s, o) {
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), lift = Math.round(s.wave(null, 0.6) * Math.min(20, 7 + s.n)); s.put('h_shop', x, y); if (!o.bare) s.put('h_big', x - 14, y - 68 - lift);
-        for (let k = 0; o.n && k < o.many; k++) { const t = (s.up - k * 0.13) / 1.3; if (t > 0 && t < 1) hat(s, LOOSE[(k + o.n) % 4], x + 12 + t * (150 + k * 30), y - 12 - Math.sin(Math.min(1, t * 1.4) * 1.571) * (50 + k * 13) + Math.sin(t * 9 + k) * 5, t * 2.4); }
+        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), t = since(s, o), mx = s.X(o.x + 2.45, o.z + 0.5), my = s.Y(o.x + 2.45, o.z + 0.5), drop = o.last ? s.clamp((t - 1.1) / 0.7, 0, 1) : 0; s.put('h_shop', x, y); if (!drop) s.put('h_big', x - 14, y - 68);
+        if (drop === 1) { s.put('h_bigman', mx, my + (t < 1.92 ? 3 : 0)); if (t < 2.5) puffAt(s, mx, my, (t - 1.8) / 0.7, 9); return; }
+        s.put(pop(s, t, 0.2, 1.4) > 0.4 ? 'h_man5' : 'h_man4', mx, my); if (drop) s.put('h_big', s.lerp(x - 14, mx, drop), s.lerp(y - 68, my - 13, drop) - arc(drop) * 30);
     }
-    const blowOut = (s, o) => { if (!seen(s, o)) return; o.n++; o.many = Math.min(4, o.n + (s.n >> 3)); if (quiet(s, 0.2)) s.whoosh(300, 1200, 0.35, 0.25, 0.2); sing(s, 660, 0.36, 0.14, 0.04, 'triangle', 990, 0.01); };
-
-    // The hatter runs after them all the way down. He wants the duck, and the duck is always just out of his reach. Now and then he does catch another,
-    // and there is only one place to put it. At the last shop even the one from the roof comes after him, and he runs on underneath it
-    function hatter(c, from, last) {
-        const z = -4.45, bed = c.length + 24, drops = s => { m.big = s.t; sing(s, 230, 0.75, 0.2, 0.1, 'triangle', 70); };       // the big one sets off, and lands on him with a thud
-        const m = { x: from, z, from: from - 24, to: 1e9, n: 0, go: false, big: 0,
-            hop(s) { if (!m.go) return; m.n++; if (!m.big && s.px > last.x - 9) drops(s); sing(s, 330, 0.2, 0.22, 0.04, 'triangle', 760, 0.02); sing(s, 880, 0.48, 0.12, 0.04, 'triangle', m.n % 2 ? 440 : 1320, 0.01); },
-            draw(s) {
-                const gone = ahead(c, s), want = Math.round(s.W * (0.54 + (s.calm ? 0 : 0.035 * Math.sin(s.t * 0.5))) + gone * (s.W * 0.5 + 120)), door = s.X(from, z);
-                if (s.px < from - 20) { m.go = false; m.n = 0; m.big = 0; } if (!m.go && door <= want) m.go = true; if (!m.go) return;
-                let x = s.px + (want - s.X(s.px, z)) / PX, sx = want; const held = Math.min(4, m.n >> 1), rest = gone === 1;
-                if (rest) { x = s.X(bed, z) < -90 ? bed + 1024 / PX : bed; sx = s.X(x, z); }
-                if (!m.big && s.px > last.x + 1) drops(s); last.bare = m.big > 0;
-                const drop = m.big ? (s.t - m.big) / 0.75 : 0, under = drop >= 1, up = s.wave(null, 0.8) * (rest ? 12 : 34), y = Math.max(rest || under ? 0 : 86 + held * 9, Math.round((rest ? s.Y(x, z) : road(c, s, x, z, m)) - up - (rest || s.calm ? 0 : Math.abs(Math.sin(s.t * 11)) * 3)));        // however high he jumps, the hats on his head stay in the picture
-                if (under) { s.put(rest || s.calm || up > 5 ? 'h_bigman' : s.t * 9 % 2 < 1 ? 'h_bigman1' : 'h_bigman2', sx, y + (drop < 1.2 ? 3 : 0)); if (drop < 1.7) puffAt(s, sx, y, (drop - 1) / 0.7, 9); if (rest) { s.put('h_crow2', sx, y - 52); hat(s, 7, sx - 6, y - 72, 0); } }       // that is the last of him for today, and guess who sits on top
-                else s.put(rest ? 'h_man3' : up > 5 ? 'h_man2' : s.calm || s.t * 7 % 2 < 1 ? 'h_man0' : 'h_man1', sx, y);
-                const top = y - (rest || up < 5 ? 59 : 62);
-                for (let k = 0; !under && k < held; k++) { const fresh = k === held - 1 && m.n % 2 === 0 && m.n < 9 ? s.clamp((s.up - 0.35) / 0.35, 0, 1) : 1; hat(s, STACK[k], sx + 3 + (s.calm ? 0 : Math.round(Math.sin(s.t * 6 + k * 0.7) * k * 0.7)), top - k * 9 - (1 - fresh) * 46, fresh); }
-                if (drop > 0 && !under) { const a = s.X(last.x, last.z) - 14, b = s.Y(last.x, last.z) - 68; s.put('h_big', s.lerp(a, sx, drop), s.lerp(b, y - 13, drop) - arc(drop) * 44); }
-                if (rest) return;
-                const leap = arc(s.up / 0.8); hat(s, 11, sx + 58 + leap * 20, Math.max(24, y + up - 34 - leap * 58 - (s.calm ? 0 : Math.abs(Math.sin(s.t * 5)) * 8)), s.up / 0.8 < 1 ? s.up / 0.8 : s.calm ? 0 : Math.sin(s.t * 5) * 0.1);       // always just out of his reach
-                let away = s.clamp((s.px - c.length + 18) / 8, 0, 1); for (const q of c.picks) away = Math.max(away, s.clamp((s.px - q.x + 18) / 4, 0, 1) * s.clamp((q.x + 6 - s.px) / 3, 0, 1));
-                for (let k = 0; k < 4 && k < m.n; k++) { // a few more in the air in front of him, never near; and well out of the way while you choose yours
-                    const X = sx + 138 + (s.W - sx - 150) * k / 3 + (s.calm ? 0 : Math.sin(s.t * 0.7 + k * 2) * 9), Y = s.horizon - 58 - k * 29 % 41 + (s.calm ? 0 : Math.sin(s.t * 1.9 + k * 2) * 6) - s.wave(null, 0.7) * (8 + k * 3 % 12) - away * 130, t = k === m.n - 1 ? s.smooth(s.clamp(s.up / 0.7, 0, 1)) : 1;
-                    if (away < 1) hat(s, LOOSE[k], s.lerp(sx + 60, X, t), s.lerp(y - 40, Y, t), s.calm ? 0 : s.t * 0.3 + k * 0.3 + t);
-                }
-            } };
-        return travels(c, m, bed);
-    }
-
-    // Old Wind sits over the hill and blows at every uppah. In front of the wood, or some fir would always stand before his face
-    const oldWind = (c, till) => ({ x: 0, z: -5.15, from: -99, to: 1e9, draw(s) {
-        const { W } = s, t = s.up, x = Math.round(W * (0.3 + 0.2 * s.smooth(s.clamp((s.px - 14) / 14, 0, 1)) * (1 - s.smooth(s.clamp((s.px - till + 22) / 16, 0, 1)))) + (s.calm ? 0 : Math.sin(s.t * 0.4) * 10)), off = s.smooth(s.clamp((s.px - c.length + 3) / 9, 0, 1)), y = s.horizon - 88 - Math.round(off * 170 - (s.calm ? 0 : Math.sin(s.t * 0.9) * 3)), blow = t > 0.08 && t < 0.95; if (off === 1) return;        // at the line he goes up and away: that is where the family waits
-        for (let k = 0; blow && k < Math.min(9, 4 + (s.n >> 1)); k++) { const q = s.clamp(t * 1.7 - k * 0.07, 0, 1), long = 30 + k * 23 % 50; if (q > 0 && q < 1) { s.rect(x + 50 + q * W * 0.75 - long, y + 7 + (k * 13 % 40 - 18) * (0.3 + q), long, 2, '#ffffff'); s.rect(x + 50 + q * W * 0.75, y + 5 + (k * 13 % 40 - 18) * (0.3 + q), 5, 2, '#ffffff'); } }
-        for (let k = 0; s.px < till && !choosing(c, s.px) && k < Math.min(4, 1 + (s.n >> 2)); k++) { const q = (t - 0.1 - k * 0.13) / 1.5; if (q > 0 && q < 1) hat(s, sky(s.n * 3 + k * 5), x + 54 + q * W * 0.78, y + 2 + Math.sin(q * 5 + k * 2) * 12 - q * 18, q * 2.5); }       // whose are they all?
-        s.put(t < 0.08 ? 'h_wind1' : blow ? 'h_wind2' : 'h_wind0', x - (blow && !s.calm ? 4 : 0), y);
-    } });
+    const goodDay = once((s, o) => { sing(s, 440, 0.2, 0.16, 0.035, 'triangle', 660, 0.02); if (o.last) sing(s, 230, 1.8, 0.2, 0.08, 'triangle', 70); });
 
     P.LEVELS[3] = {
         cabins: [], pals: false,
         build(c) {
-            const L = c.length, [two, three] = parts(3, c), out = []; let k = 0;
-            // kind: what draws it, how it answers, how far across the hill, and how much room it takes. What is tall stands in front of Old Wind (-5.15)
-            const chirp = (a, b) => (s, o) => { if (!seen(s, o)) return; o.n++; sing(s, a, 0.2, 0.16, a > 1000 ? 0.028 : 0.04, 'triangle', b, 0.015); };
+            const L = c.length, [two, three] = parts(3, c), out = [];
+            // kind: what draws it, what it does as you come by, how far across the hill, how much room it takes, and whose turn goes first (places.js: rank, lasts)
             const KIND = {
-                sign: [still('h_sign'), null, -5.4, 1], hay: [still('h_hay'), null, -6, 1], sledge: [still('h_sledge'), null, -5.2, 1.4], scare: [scarecrow, hopHat, -5, 3], fir: [fir, chirp(500, 900), -5.12, 1.2], wheel: [wheel, null, -4.6, 0.6], tub: [tub, chirp(330, 1100), -4.7, 1], mill: [mill, null, -7.6, 1.5],
-                mouse: [mouse, chirp(1200, 1700), -4.5, 0.8], post: [post, chirp(700, 350), -4.7, 0.8], kite: [kite, null, -5.12, 1.6], boxes: [boxes, chirp(260, 800), -4.9, 1.1], rack: [rack, chirp(440, 660), -5, 1.5], nest: [nest, chirp(1400, 1900), -4.8, 1], pine: [pine, letGo, -5.1, 2.8], shop: [shop, blowOut, -5.14, 2.8], fence: [fence, chirp(400, 800), -4.6, 5],
+                sign: [still('h_sign'), null, -5.4, 1], sledge: [still('h_sledge'), null, -5.2, 1.4], fir: [fir, null, -5.12, 1.2], boxes: [boxes, null, -4.9, 1.1], rack: [rack, null, -5, 1.5], fence: [fence, null, -4.6, 5],
+                man: [snowman, greet, -4.8, 1.1, 2, 1.8], pine: [pine, letGo, -5.1, 2.8, 1, 2.2], shop: [shop, goodDay, -5.14, 3, 3, 2],
+                home: [nothing, null, -5.4, 2.2],       // a gingerbread house: places_12.js puts it there
             };
             const add = (kind, x, more) => {
                 const q = KIND[kind], half = q[3]; while (kind === 'rack' && choosing(c, x)) x++;
-                const o = Object.assign({ x: free(c, x, half), z: q[2], wide: half * 2, draw: q[0], n: 0, k: k++, turn: k, was: 0, gone: 0, beat: k % 3 * 0.06 }, more); if (kind === 'fence') { o.wide = 9; o.x -= 4; o.posts = 6; o.step = 1.5; } if (q[1]) o.hop = q[1]; out.push(o); return o;
+                if (kind === 'home') return out.push(...P.homes(c, free(c, x, half), ['cottage'], 'man'));
+                const o = Object.assign({ kind, x: free(c, x, half), z: q[2], wide: half * 2, draw: q[0], rank: q[4], lasts: q[5] }, more); if (kind === 'fence') { o.wide = 9; o.x -= 4; o.posts = 6; o.step = 1.5; } if (q[1]) o.hop = q[1]; out.push(o); return o;
             };
-            const lay = (a, b, list) => list.forEach(q => add(q[0], a + (b - a) * q[1], q[2])), BARE = { bare: true };
-            lay(0, two, [['sign', 0.045], ['wheel', 0.075], ['wheel', 0.085], ['scare', 0.125, { coat: 0, k: 8 }], ['mouse', 0.18], ['mill', 0.21], ['fence', 0.235], ['tub', 0.3], ['fir', 0.325], ['scare', 0.365, { coat: 1, k: 9 }], ['wheel', 0.425], ['post', 0.445], ['kite', 0.48], ['fir', 0.535], ['mouse', 0.56],
-                ['scare', 0.6, { coat: 0, k: 5 }], ['hay', 0.65], ['mill', 0.68], ['fence', 0.695], ['scare', 0.765, { coat: 1, k: 7, last: true }], ['wheel', 0.82], ['wheel', 0.832], ['tub', 0.86], ['scare', 0.91, { coat: 0, k: 3, last: true }], ['fir', 0.965]]);
-            // six great pines: the later ones let go of more at a time, and the last of everything
-            [0.07, 0.23, 0.4, 0.57, 0.75, 0.92].forEach((a, i) => add('pine', two + (three - two) * a, { many: i === 5 ? 6 : 1 + (i >> 1) }));
-            lay(two, three, [['fir', 0.125], ['mouse', 0.15], ['nest', 0.175], ['fir', 0.29], ['tub', 0.32], ['fir', 0.345], ['nest', 0.46], ['fir', 0.485], ['mouse', 0.5], ['rack', 0.64], ['fir', 0.67], ['nest', 0.695], ['mill', 0.83]]);
-            // from here on there are enough hats in the air: the fences and firs have none
-            const first = add('shop', three + 9), span = L - three; add('shop', three + span * 0.47); out.push(oldWind(c, three), ...hatter(c, first.x + 0.6, add('shop', L - 26)));
-            lay(three, L, [['boxes', 0.075], ['fir', 0.1, BARE], ['mill', 0.15], ['sledge', 0.185], ['mouse', 0.205], ['fence', 0.245, BARE], ['fir', 0.29, BARE], ['boxes', 0.32], ['tub', 0.365], ['wheel', 0.4], ['wheel', 0.408], ['rack', 0.512], ['fir', 0.55, BARE], ['kite', 0.58], ['nest', 0.63], ['mill', 0.66], ['sledge', 0.7], ['fence', 0.745, BARE], ['fir', 0.785, BARE], ['boxes', 0.81], ['tub', 0.84], ['wheel', 0.95], ['wheel', 0.957]]);
-            for (let x = 26, i = 0; x < L - 20; x += [2.3, 47, 58, 2, 39][i % 5], i++) if (clear(c, x, 0.8) && !choosing(c, x)) out.push({ x, z: 5.6 + i % 2 * 0.3, near: true, k: WHITE[i % 3], beat: 0.05 + i % 3 * 0.06, draw: lying });        // lost on our side of the track
+            const lay = (a, b, list) => list.forEach(q => add(q[0], a + (b - a) * q[1], q[2])), CAP = { hat: true };
+            lay(0, two, [['sign', 0.045], ['man', 0.18, { who: 0 }], ['fence', 0.31], ['fir', 0.4, CAP], ['rack', 0.45, { from1: 0 }], ['fir', 0.55], ['man', 0.7, { who: 1 }], ['sledge', 0.8], ['fir', 0.88]]);
+            lay(two, three, [['pine', 0.1, { many: 1 }], ['boxes', 0.2], ['man', 0.31, { who: 2 }], ['fir', 0.4], ['pine', 0.57, { many: 2 }], ['fir', 0.67, CAP], ['fence', 0.76], ['pine', 0.9, { many: 6 }]]);
+            add('shop', three + 15); add('shop', three + (L - three) * 0.47); add('shop', L - 26, { last: true, lasts: 2.6 });
+            lay(three, L, [['boxes', 0.1], ['fir', 0.14], ['fence', 0.185], ['man', 0.255, { who: 3 }], ['fir', 0.31], ['home', 0.35], ['sledge', 0.405], ['rack', 0.52, { from1: 2 }], ['fir', 0.565], ['man', 0.63, { who: 4 }], ['fence', 0.735], ['rack', 0.775, { from1: 3, hop: lands }], ['fir', 0.815, CAP], ['sledge', 0.86], ['boxes', 0.965]]);
             return out;
         },
     };
@@ -256,128 +165,123 @@
             }
         }
     }
-    // o: x, z and paint(s, o), and hop(s, o) if it answers. from, to: for one that travels
-    const float = o => { onIce.push(o); o.draw = nothing; return o; };
+    // o: x, z and paint(s, o), and hop(s, o) if it does something. from, to: for one that travels. Its draw() paints nothing, but says with a picture of no height that it is there: places.js only gives a turn to what is in the picture
+    const NOHEIGHT = { high: 0 }, here = (s, o) => { s.put('m_hole', s.X(o.x, o.z), iceY(s, o.z), NOHEIGHT); };
+    const float = o => { onIce.push(o); if (!o.draw) o.draw = o.hop ? here : nothing; return o; };
 
-    // ── the penguins, waiting for the lake to open: a wave goes along the row, and the last one is late ──
-    const who = name => ({ stand: name + 'stand', hop: name + 'hop', sit: name + 'sit' }), FLOCK = [who('m_pen1'), who('m_pen2'), who('m_pen3')], CHICK = who('m_chick');
+    // ── the penguins, waiting for the lake to open: they see you coming and wave, one after the other down the row, and the last one is late ──
+    const who = name => ({ stand: name + 'stand', hop: name + 'hop', sit: name + 'sit', wave: name + 'wave' }), FLOCK = [who('m_pen1'), who('m_pen2'), who('m_pen3')], CHICK = who('m_chick');
     function row(s, o) { // alone: without the little one
-        const n = o.n, high = 13 + Math.min(11, s.n * 0.8);
+        const n = o.n, t0 = since(s, o);
         for (let k = 0; k < (o.alone ? n : n + 1); k++) {
-            const chick = k === n, beat = o.last ? (chick ? 0.02 : 0.1 + k * 0.05) : k * 0.07 + (chick ? 0.5 : 0.02), t = (s.up - beat) / 0.42, x = o.x + k * o.step + (o.go ? o.go(s) : 0), y = (o.ice ? iceY(s, o.z) : s.Y(x, o.z)) - (o.up || 0);
-            const name = chick ? CHICK : FLOCK[k % 3], down = s.up < 99 && t >= 1 && (chick !== !!o.last) && t < (chick ? 4 : 3 + k * 0.2);        // the joke of the last row: this time he is on time, and all the others sit down
-            const up = t > 0 && t < 1 ? Math.sin(t * Math.PI) * (chick && o.last ? high + 10 : high) : 0, X = s.X(x, o.z) + (o.ice && !s.calm && !down ? Math.round(Math.sin(s.t * 2 + k) * 2) : 0);
-            if (o.ice && !o.up) shade(s, X, y, 13, 2); s.put(up ? name.hop : down ? name.sit : name.stand, X, y - up, LIT);
+            const chick = k === n, beat = o.last ? (chick ? 0.02 : 0.25 + k * 0.06) : k * 0.13 + (chick ? 0.45 : 0.02), t = t0 < 0 ? -1 : (t0 - beat) / (chick ? 0.9 : 0.6), x = o.x + k * o.step + (o.last && t0 > 0 ? s.smooth(Math.min(1, t0 / 2.4)) * 2.6 : 0), y = (o.ice ? iceY(s, o.z) : s.Y(x, o.z)) - (o.up || 0);
+            const name = chick ? CHICK : FLOCK[k % 3], down = o.last && !chick && t >= 1 && t0 < 5, X = s.X(x, o.z);        // the joke of the last row: this time the little one is on time, and all the others slide on and sit down on the ice
+            if (o.ice && !o.up) shade(s, X, y, 13, 2); s.put(t > 0 && t < 1 ? name.wave : down ? name.sit : name.stand, X, y, LIT);
             if (down && t < 1.5) puffAt(s, X, y, (t - 1) * 2, 4);
         }
     }
-    const rowHop = (s, o) => { const x = o.x + (o.go ? o.go(s) : 0); if (where(s, x, o.z) > s.W - 40 || where(s, x + o.n * o.step, o.z) < 10) return; sing(s, 620, 0.2, 0.11, 0.035, 'triangle', 900, 0.01); sing(s, 760, 0.37, 0.11, 0.035, 'triangle', 1080, 0.01); if (!o.last && !o.alone) sing(s, 520, 1.0, 0.16, 0.05, 'triangle', 200); };
+    const rowHop = once((s, o) => { sing(s, 620, 0.2, 0.11, 0.03, 'triangle', 900, 0.01); sing(s, 760, 0.4, 0.11, 0.03, 'triangle', 1080, 0.01); if (!o.last && !o.alone) sing(s, 1050, 0.2 + o.n * 0.13 + 0.45, 0.14, 0.03, 'triangle', 1400, 0.01); });
 
-    // ── three holes in the snow, and who lives in them. One more looks out each time, and the little one is late here too ──
+    // ── three holes in the snow, and who lives in them. Further on one more looks out, and that is the little one, who is late here too ──
     function holes(s, o) {
         for (let k = 0; k < 3; k++) {
-            const x = s.X(o.x + k * 1.9, o.z), y = s.Y(o.x + k * 1.9, o.z); s.put('m_burrow', x, y); if (k >= o.n) continue;
-            const chick = k === 2, up = pop(s, 0.13, 0.95 - k * 0.1, 0.02 + k * 0.12 + (chick ? 0.2 : 0)); if (up) rise(s, (chick ? CHICK : FLOCK[(o.n + k) % 3]).stand, x, y - 7, up * 35, COMELIT);
+            const x = s.X(o.x + k * 1.9, o.z), y = s.Y(o.x + k * 1.9, o.z); s.put('m_burrow', x, y); if (k >= o.many) continue;
+            const chick = k === 2, t = since(s, o), up = t < 0 ? 0 : pop(s, t - k * 0.3 - (chick ? 0.3 : 0), 0.25, 1.5 - k * 0.3); if (up) rise(s, (chick ? CHICK : FLOCK[k]).stand, x, y - 7, up * 35, COMELIT);
         }
     }
-    const holeHop = (s, o) => { if (!seen(s, o)) return; o.n++; for (let k = 0; k < 3 && k < o.n; k++) sing(s, 420 + k * 120, 0.2 + k * 0.16, 0.12, 0.035, 'triangle', 900 + k * 200, 0.01); };
+    const holeHop = once((s, o) => { for (let k = 0; k < o.many; k++) sing(s, 420 + k * 120, 0.2 + k * 0.3, 0.12, 0.03, 'triangle', 700 + k * 160, 0.01); });
 
-    // ── somebody fishing. What comes up is never what he hoped for, and in the end his hat goes in ──
-    const CATCH = ['m_fish1', 'm_boot', 'm_fish1', 'm_tail', 'm_fishhat'];
-    const angler = (x, k) => float({
-        x, z: -5.55, wide: 3, k, n: 0, hop(s, o) { if (!seen(s, o)) return; o.n++; sing(s, 330, 0.2, 0.2, 0.05, 'sine', 760, 0.015); sing(s, 480, 0.7, 0.13, 0.06, 'sine', 170); },
+    // ── somebody fishing. As you come by there is a bite: with the first a fish, and with the second somebody bigger, or in the next race his cap goes in. With the third nothing bites ──
+    const angler = (x, what) => float({
+        x, z: -5.55, wide: 3, rank: 2, lasts: 1.6, hop: what && once(s => { sing(s, 330, 0.2, 0.2, 0.04, 'sine', 760, 0.015); sing(s, 480, 1.1, 0.13, 0.05, 'sine', 170); }),
         paint(s, o) {
-            const X = s.X(o.x, o.z), y = iceY(s, o.z), hx = X + 40, hy = y + 1, t = s.up / 0.85, on = o.n && t < 1, name = o.n ? CATCH[(o.k + o.n - 1) % 5] : '', bald = name === 'm_fishhat';
+            const X = s.X(o.x, o.z), y = iceY(s, o.z), hx = X + 40, hy = y + 1, t = since(s, o) / 1.4, on = t >= 0 && t < 1, bald = what === 'm_fishhat' && t >= 0;
             shade(s, X, y, 17, 2); s.put('m_hole', hx, hy);
-            if (on && name === 'm_tail') rise(s, name, hx, hy, Math.sin(t * Math.PI) * 37, COMELIT);
-            else if (on) { const h = Math.sin(t * Math.PI) * (30 + Math.min(4, o.n) * 9); if (h > 9) s.put(name === 'm_fish1' && t > 0.5 ? 'm_fish2' : name, hx + (t - 0.5) * 8, hy - h, LIT); }
+            if (on && what === 'm_tail') rise(s, what, hx, hy, Math.sin(t * Math.PI) * 37, COMELIT);
+            else if (on) { const h = Math.sin(t * Math.PI) * 42; if (h > 9) s.put(what === 'm_fish1' && t > 0.5 ? 'm_fish2' : what, hx + (t - 0.5) * 8, hy - h, LIT); }
             else if (!s.calm && s.t * 0.7 % 1 < 0.3) s.rect(hx - 3, hy - 2, 7, 1, '#ceecff');
-            if (on && (t < 0.25 || t > 0.85)) for (let q = 0; q < 6; q++) s.rect(hx - 15 + q * 6, hy - 3 - (q * 5 % 7) - (t < 0.25 ? t * 40 : 4), 2, 3, '#ceecff');
-            s.put(bald ? 'm_fisherbald' : on ? 'm_fisherup' : 'm_fisher', X, y - (on && t < 0.3 ? Math.round(Math.sin(t / 0.3 * Math.PI) * 5) : 0), LIT);
+            if (on && (t < 0.2 || t > 0.88)) for (let q = 0; q < 6; q++) s.rect(hx - 15 + q * 6, hy - 3 - (q * 5 % 7) - (t < 0.2 ? t * 40 : 4), 2, 3, '#ceecff');
+            s.put(bald ? 'm_fisherbald' : on ? 'm_fisherup' : 'm_fisher', X, y, LIT);
         },
     });
 
     // ── small things ──
-    function lantern(s, o) { // it swings and flares up when you hop, and it is a little brighter each time
-        const x = s.X(o.x, o.z), y = o.ice ? iceY(s, o.z) : s.Y(o.x, o.z), t = (s.up - o.beat) / 1.1, w = t > 0 && t < 1 && !s.calm ? Math.sin(t * 15) * (1 - t) : 0, flare = s.wave(o, 0.9), r = 13 + Math.min(4, s.n >> 2) + Math.round(flare * 7);
-        s.disc(x + 12, y - 35, r, '#ffbe68', 0.16 + flare * 0.1); s.disc(x + 12, y - 35, r - 6, '#ffec96', 0.24 + flare * 0.16);
-        s.put(w > 0.3 ? 'm_lamp1' : w < -0.3 ? 'm_lamp3' : 'm_lamp2', x, y, LIT);
-    }
-    const reeds = (s, o) => { const t = s.up / 0.9, w = s.calm ? 0 : t < 1 ? Math.sin(t * 13) * (1 - t) : 0; s.put(w > 0.25 ? 'm_reed2' : w < -0.25 ? 'm_reed3' : 'm_reed1', s.X(o.x, o.z), o.ice ? iceY(s, o.z) + 4 : s.Y(o.x, o.z)); };
-    const hung = (s, o) => { const t = s.up / 1.1, w = s.calm ? 0 : t < 1 ? Math.sin(t * 14) * (1 - t) : 0; s.put(w > 0.2 ? 'm_hang1' : w < -0.2 ? 'm_hang3' : 'm_hang2', s.X(o.x, o.z), s.Y(o.x, o.z)); };
-    const snowPenguin = (s, o) => { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = s.wave(o, 0.55) * (14 + Math.min(22, s.n * 2)); s.put('m_snowpen', x, y); s.put('m_bucket', x + 1, y - 51 - up); };        // his bucket says uppah
+    function lantern(s, o) { const x = s.X(o.x, o.z), y = o.ice ? iceY(s, o.z) : s.Y(o.x, o.z); s.disc(x + 12, y - 35, 14, '#ffbe68', 0.16); s.disc(x + 12, y - 35, 8, '#ffec96', 0.24); s.put('m_lamp2', x, y, LIT); }
+    const reeds = (s, o) => s.put('m_reed1', s.X(o.x, o.z), o.ice ? iceY(s, o.z) + 4 : s.Y(o.x, o.z));
+    const snowPenguin = (s, o) => { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('m_snowpen', x, y); s.put('m_bucket', x + 1, y - 51); };
     const stillIce = name => (s, o) => s.put(name, s.X(o.x, o.z), iceY(s, o.z));
     const pier = n => (s, o) => { for (let k = 0; k < n; k++) s.put('m_jetty', s.X(o.x + k * 2, o.z), iceY(s, o.z)); };
-    function gate(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = o.open || s.up < 0.35; s.put('m_gate', x, y); s.put(up ? 'm_pole2' : 'm_pole1', x, y - (up ? 0 : Math.round(s.wave(o, 0.5) * 3))); }
+    function gate(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('m_gate', x, y); s.put(since(s, o.row) > 1.5 ? 'm_pole2' : 'm_pole1', x, y); }       // when the last of the row has waved, up it goes, and stays up
     const RING = ['m_ring1', 'm_ring2', 'm_ring3'];
-    function hut(s, o) { // at a hop the door bangs open and somebody looks out with a mug of something hot; then one at the window; then a friend, and they drink to you. The stove says uppah too, in rings
-        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), up = Math.round(s.wave(null, 0.4) * 7), t0 = s.up; s.disc(x + 22, y - 22, 26, '#ffbe68', 0.14); s.put('m_hut', x, y); s.put('m_hutlit', x, y, LIT);
-        if (o.n) { s.put('m_hutopen', x - (o.n === 1 && t0 < 0.12 ? 3 : 0), y, LIT); if (o.n > 1) rise(s, 'm_pen1stand', x + 22, y - 17, o.n > 2 || t0 > 0.15 ? 20 : t0 * 133, COMELIT); if (o.n > 1 || t0 > 0.08) s.put('m_mug', x - 31, y - up, LIT); if (o.n > 2) s.put('m_mug', x + 9, y + 5 - (o.n > 3 ? up : Math.round(arc(t0 / 0.4) * 16)), LITFLIP); }
-        for (let k = 0; k < 4; k++) { const t = (s.t - o.rings[k]) / 2.6; if (t > 0 && t < 1) s.put(RING[t < 0.2 ? 0 : t < 0.5 ? 1 : 2], x + 28 + Math.sin(t * 5 + k) * (s.calm ? 0 : 5) + t * 10, y - 92 - t * 40, t > 0.85 ? HALF : undefined); }
+    function hut(s, o) { // as you come by the door opens, and somebody looks out with a mug of something hot. At the second hut there is another one at the window, and they drink to you. The stove smokes in rings, as it likes
+        const x = s.X(o.x, o.z), y = s.Y(o.x, o.z), t = since(s, o), up = Math.round(arc((t - 0.5) / 1.1) * 7); s.disc(x + 22, y - 22, 26, '#ffbe68', 0.14); s.put('m_hut', x, y); s.put('m_hutlit', x, y, LIT);
+        if (t >= 0) { s.put('m_hutopen', x, y, LIT); if (o.two) rise(s, 'm_pen1stand', x + 22, y - 17, Math.min(20, t * 70), COMELIT); s.put('m_mug', x - 31, y - up, LIT); if (o.two && t > 0.3) s.put('m_mug', x + 9, y + 5 - up, LITFLIP); }
+        for (let k = 0; k < 2; k++) { const q = s.calm ? 0.2 + k * 0.4 : (s.t / 5 + k / 2) % 1; s.put(RING[q < 0.2 ? 0 : q < 0.5 ? 1 : 2], x + 28 + q * 10, y - 92 - q * 34, q > 0.8 ? HALF : undefined); }
     }
-    const knock = (s, o) => { if (!seen(s, o)) return; o.n++; o.rings[s.n & 3] = s.t; sing(s, 240, 0.2, 0.12, 0.09, 'triangle', 110); sing(s, 700, 0.37, 0.14, 0.035, 'triangle', 1050, 0.015); };
+    const knock = once(s => { sing(s, 240, 0.2, 0.12, 0.07, 'triangle', 110); sing(s, 700, 0.7, 0.14, 0.03, 'triangle', 1050, 0.015); });
 
     // ── the moose ──
-    // On the lake he keeps beside you on skates, tries to hop when you do, and sits down. Every other time it works, and he takes a bow in a penguin's cap. Before the ramp the skates come
-    // off, and from there he goes on his belly, and the penguins come along on his back, one more at every hop.
+    // On the lake he keeps beside you on skates. Three or four times on the way he tries a jump, all by himself, and sits down; when it does work he takes a bow in a penguin's cap. Before the ramp the skates come
+    // off, and from there he goes on his belly, and now and then a penguin comes aboard.
     const besideAt = s => Math.round(s.W * 0.61 + (s.calm ? 0 : Math.sin(s.t * 0.45) * s.W * 0.035)), GLIDE = ['m_moose1', 'm_moose2', 'm_moose1', 'm_moose3'], THROWN = ['m_skate0', 'm_skate1', 'm_skate2', 'm_skate3'];
+    const paddles = s => !s.calm && s.t % 3.6 < 1.6 && s.t % 0.8 > 0.4;       // two strokes with his legs, and then he slides
     function skates(bench, ramp) {
-        const m = { x: bench, z: -5.2, from: bench - 24, to: ramp - 2.5, n: 0, last: -9, low: false, turn: 0, dents: [], go: false,
+        const ready = s => m.go && s.t - m.last > 3 && ramp - s.px > 50, m = { x: bench, z: -5.2, from: bench - 24, to: ramp - 2.5, n: 0, last: -9, dents: [], go: false, rank: 2, lasts: 1.9, again: 5,
+            draw(s) { if (ready(s)) s.put('m_hole', besideAt(s), iceY(s, m.z), NOHEIGHT); },        // only then may it be his turn
             hop(s) {
-                m.low = s.t - m.last < 1.7; m.last = s.t; m.n++; m.bow = m.n % 2 === 0; if (m.low && !m.bow) m.turn ^= 1;       // still down? Then he bounces, and turns round
-                if (m.go && !m.bow && ramp - s.px > 38) { m.dents.push(s.px + (besideAt(s) - s.X(s.px, m.z)) / PX); if (m.dents.length > 14) m.dents.shift(); }
-                sing(s, m.low ? 330 : 420, 0.17, 0.2, 0.045, 'triangle', m.low ? 520 : 760, 0.02); if (!m.bow) sing(s, 250, 0.36, 0.18, 0.1, 'triangle', 80);
+                if (!ready(s)) return; m.last = s.t; m.n++; m.bow = m.n % 3 === 0;
+                if (!m.bow) { m.dents.push(s.px + (besideAt(s) - s.X(s.px, m.z)) / PX); if (m.dents.length > 14) m.dents.shift(); }
+                sing(s, 420, 0.2, 0.2, 0.04, 'triangle', 760, 0.02); if (!m.bow) sing(s, 250, 0.42, 0.18, 0.09, 'triangle', 80);
             },
             paint(s) {
                 const y = iceY(s, m.z), left = ramp - s.px, seat = s.X(bench, m.z), x = besideAt(s);
                 if (s.px < bench - 20) { m.go = false; m.n = 0; m.last = -9; m.dents.length = 0; }
-                if (!m.go) { if (seat <= x) { m.go = true; m.last = -9; } else { shade(s, seat, y, 34, 4); s.put('m_mooselook', seat, y - Math.round(s.wave(null, 0.4) * 6), LIT); return; } }       // he is only just tying his laces
+                if (!m.go) { if (seat <= x) { m.go = true; m.last = s.t - 1.8; } else { shade(s, seat, y, 34, 4); s.put('m_mooselook', seat, y, LIT); return; } }       // he is only just tying his laces
                 for (const d of m.dents) { const X = s.X(d, m.z); if (X < x - 46) s.put('m_print', X, y); }       // each time he sat down there is a mark for it
                 const t = s.t - m.last;
                 if (left < 38) { // and off with them, in good time, and down on his belly
-                    const k = (29 - left) / 9, belly = left < 19.5, up = belly ? s.wave(null, 0.6) * 20 : s.wave(null, 0.4) * 9; shade(s, x, y, belly ? 46 : 34, 4);
+                    const k = (29 - left) / 9, belly = left < 19.5; shade(s, x, y, belly ? 46 : 34, 4);
                     if (k > 0 && k < 1.3) for (let q = 0; q < 4; q++) { const a = k * 1.4 - q * 0.1; if (a > 0 && a < 1) s.put(THROWN[s.calm ? 0 : Math.floor(a * 9 + q) % 4], x + 36 - q * 24 - a * (50 + q * 24), y - 40 - Math.sin(a * Math.PI) * (52 + q * 7) + a * a * 36, LIT); }
-                    s.put(!belly ? left > 29 ? 'm_mooselook' : 'm_moosebare' : up > 6 ? 'm_moosefly' : s.calm || s.t * 5 % 2 < 1 ? 'm_moosebelly1' : 'm_moosebelly2', x, y - Math.round(up), LIT); return;
+                    s.put(!belly ? left > 29 ? 'm_mooselook' : 'm_moosebare' : paddles(s) ? 'm_moosebelly2' : 'm_moosebelly1', x, y, LIT); return;
                 }
                 for (let q = 0; q < 2; q++) { s.rect(x - 150, y - q * 3, 104, 1, '#ffffff'); s.rect(x - 210 + q * 26, y - q * 3, 44, 1, '#ffffff'); }        // two long scratches behind him
-                if (t < 1.5) {
-                    if (!m.low && t < 0.3) { shade(s, x, y, 36, 4); s.put('m_moose2', x, y - Math.sin(t / 0.3 * Math.PI) * 13, LIT); return; }
-                    const b = m.low ? t / 0.34 : (t - 0.3) / 0.3, up = b > 0 && b < 1 ? Math.sin(b * Math.PI) * (m.low ? 17 : 6) : 0; shade(s, x, y, 34, 4);
-                    if (!m.bow && t > 0.3 && t < 0.75) puffAt(s, x, y, (t - 0.3) / 0.45, 5 + Math.min(5, m.n));
-                    s.put(m.bow ? 'm_moosebow' : 'm_moosesit', x, y - up, m.turn ? LITFLIP : LIT);
-                    if (m.n > 1 && !m.bow) sparks(s, x + (m.turn ? -14 : 14), y - 104, Math.min(7, m.n - 1), s.calm ? 0.4 : s.t * 5);
+                if (t < 1.7) {
+                    if (t < 0.36) { shade(s, x, y, 36, 4); s.put('m_moose2', x, y - Math.sin(t / 0.36 * Math.PI) * 13, LIT); return; }
+                    shade(s, x, y, 34, 4); if (!m.bow && t < 0.8) puffAt(s, x, y, (t - 0.36) / 0.45, 6); s.put(m.bow ? 'm_moosebow' : 'm_moosesit', x, y, LIT);
+                    if (m.n > 1 && !m.bow) sparks(s, x + 14, y - 104, 3, s.calm ? 0.4 : s.t * 3);
                     return;
                 }
-                m.turn = 0; shade(s, x, y, 42, 4); s.put(s.calm ? 'm_moose1' : GLIDE[Math.floor(s.t * 2.6) & 3], x, y - (t < 1.7 ? 4 : 0), LIT);
+                shade(s, x, y, 42, 4); s.put(s.calm ? 'm_moose1' : GLIDE[Math.floor(s.t * 1.6) & 3], x, y, LIT);
             } };
         return float(m);
     }
     function rocket(c, s, ramp) {
-        const SEATS = [-34, -19, -4, 11], LATER = [0, 1, 2, 3, 4].map(q => ({ beat: 0.12 + q * 0.03 })), z = -4.5, bed = c.length + 21, lap = 1024 / PX;
-        const m = { x: ramp, z, from: ramp - 2.5, to: 1e9, n: 0,
-            hop(s) { m.n++; sing(s, 260, 0.17, 0.32, 0.04, 'triangle', 880, 0.03); if (m.n < 6) sing(s, 900, 0.5, 0.12, 0.05, 'triangle', 600); },
+        const SEATS = [-34, -19, -4], z = -4.5, bed = c.length + 21, lap = 1024 / PX;
+        const m = { x: ramp, z, from: ramp - 2.5, to: 1e9, n: 0, came: -9, lasts: 0.8, again: 3,
+            hop(s) { if (m.n > 3 || s.t - m.came < 2 || s.px < ramp + 9 || s.px > c.length - 22) return; m.n++; m.came = s.t; sing(s, 520, 0.2, 0.22, 0.03, 'triangle', 880, 0.02); sing(s, 900, 0.62, 0.12, 0.035, 'triangle', 600); },       // three penguins, and then the little one
             draw(s) {
                 const past = s.px - ramp; if (past < 0) m.n = 0;
                 let sx = Math.round(s.lerp(besideAt(s), s.W * (0.52 + (s.calm ? 0 : 0.1 * Math.sin(s.t * 0.35))), s.clamp(past / 20, 0, 1)) + ahead(c, s) * (s.W * 0.5 + 120)), x = s.px + (sx - s.X(s.px, z)) / PX; const rest = ahead(c, s) === 1;
                 if (rest) { x = s.X(bed, z) < -110 ? bed + lap : bed; sx = s.X(x, z); }       // past the line he slides on as far as the last of the family, and there he stays, delighted
-                const k = s.smooth(s.clamp((past + 2.5) / 11, 0, 1)), up = s.wave(null, 0.95) * 26, high = m.n > 4 ? 92 : m.n ? 82 : 70;       // high: his head, and whoever sits on it, stay in the picture
-                const y = Math.round(s.lerp(iceY(s, -5.2), road(c, s, x, z, m), k) - Math.sin(k * Math.PI) * 34), fly = up > 5 || k > 0.05 && k < 0.95, Y = Math.max(high, y - Math.round(k < 1 ? up * 0.4 : up));
+                const k = s.smooth(s.clamp((past + 2.5) / 11, 0, 1)), high = m.n > 3 ? 92 : m.n ? 82 : 70;       // high: his head, and whoever sits on it, stay in the picture
+                const y = Math.round(s.lerp(iceY(s, -5.2), road(c, s, x, z, m), k) - Math.sin(k * Math.PI) * 34), fly = k > 0.05 && k < 0.95, Y = Math.max(high, y);
                 shade(s, sx, Math.max(high, y) + (k > 0.05 && k < 0.95 ? Math.round(Math.sin(k * Math.PI) * 34) : 0), fly ? 38 : 48, 4);
                 if (!s.calm && !rest) for (let q = 0; q < 7; q++) { const t = (s.t * 2.2 + q / 7) % 1; s.disc(sx - 58 - t * 74, Y - 4 - Math.sin(q * 2.1 + t * 3) * 7 - t * 7, t < 0.3 ? 5 : t < 0.65 ? 3 : 2, s.L.css.hi); }       // the snow he throws up behind
-                s.put(fly ? 'm_moosefly' : s.calm || s.t * 5 % 2 < 1 ? 'm_moosebelly1' : 'm_moosebelly2', sx, Y, LIT);
-                for (let q = 0; q < 5 && q < m.n; q++) { // his passengers. The last one is late again, and has to sit between the antlers
-                    const chick = q === 4, name = chick ? CHICK : FLOCK[q % 3], t = q === m.n - 1 ? s.clamp((s.up - (chick ? 0.3 : 0.04)) / 0.42, 0, 1) : 1, over = Math.round(s.wave(LATER[q], 0.95) * 7), X = s.lerp(sx - 130, sx + (chick ? 33 : SEATS[q]), t);
-                    if (t > 0) s.put(t < 1 || over > 2 ? name.hop : name.sit, X, Y - (chick ? 40 : 26) - over - Math.sin(t * Math.PI) * 46, LIT);
+                s.put(fly ? 'm_moosefly' : !rest && paddles(s) ? 'm_moosebelly2' : 'm_moosebelly1', sx, Y, LIT);
+                for (let q = 0; q < 4 && q < m.n; q++) { // his passengers. The last one is late again, and has to sit between the antlers
+                    const chick = q === 3, name = chick ? CHICK : FLOCK[q], t = q === m.n - 1 ? s.clamp((s.t - m.came - 0.04) / 0.55, 0, 1) : 1, X = s.lerp(sx - 130, sx + (chick ? 33 : SEATS[q]), t);
+                    if (t > 0) s.put(t < 1 ? name.hop : name.sit, X, Y - (chick ? 40 : 26) - Math.sin(t * Math.PI) * 46, LIT);
                 }
             } };
         return travels(c, m, bed);
     }
-    function lights(s) { // the northern lights ripple at every uppah: one more colour for each few hops
-        if (s.up > 1.9) return;
-        const { ctx, W } = s, n = Math.min(5, 1 + (s.n >> 1)), y0 = s.horizon * 0.1, all = s.calm ? 0.35 * s.wave(null, 1.9) : 0;
+    const aurora = { step: 0, at: -99 };
+    function lights(s) { // every so often a slow ripple goes through the northern lights, and there is a colour more in it each time
+        const step = Math.floor(s.px / 85), since1 = s.t - aurora.at; if (step !== aurora.step) { aurora.step = step; if (step) aurora.at = s.t; } if (since1 < 0 || since1 > 4.2) return;
+        const { ctx, W } = s, n = Math.min(5, step), y0 = s.horizon * 0.1, up = since1 * 0.45, all = s.calm ? 0.35 * arc(up / 1.9) : 0;
         for (let k = 0; k < n; k++) { ctx.fillStyle = HUES[k]; for (let x = 0; x < W; x += 8) {
-            const d = s.calm ? 100 : (s.up - k * 0.1) * W * 0.85 - Math.abs(x - W * 0.25); if (d < 0 || d > 200) continue;
-            const a = s.calm ? all : Math.sin(d / 200 * Math.PI); ctx.globalAlpha = 0.42 * a;
+            const d = s.calm ? 100 : (up - k * 0.1) * W * 0.85 - Math.abs(x - W * 0.25); if (d < 0 || d > 200) continue;
+            const a = s.calm ? all : Math.sin(d / 200 * Math.PI); ctx.globalAlpha = 0.34 * a;
             ctx.fillRect(x, y0 + k * 8 + Math.sin(x * 0.03 + k * 1.7) * 7 - a * 6 | 0, 8, s.horizon * (0.16 + 0.16 * a) | 0);
         } }
         ctx.globalAlpha = 1;
@@ -388,31 +292,31 @@
         build(c, s) {
             const L = c.length, [two, three] = parts(4, c), lake = three - two, home = L - three, ramp = c.ramps.length ? c.ramps[0].x : three - lake * 0.08, out = [], add = o => { out.push(o); return o; }, A = q => two * q, B = q => two + lake * q, C = q => three + home * q;       // A, B, C: so much of the way through the first, second and last third
             if (!sea) sea = document.createElement('canvas').getContext('2d');
-            onIce = []; bays = [[A(0.1), A(0.42)], [A(0.64), A(0.95)], [two + 1, ramp + 11], [C(0.095), C(0.315)], [C(0.41), C(0.61)]];
+            aurora.step = 0; aurora.at = -99; onIce = []; bays = [[A(0.1), A(0.42)], [A(0.64), A(0.95)], [two + 1, ramp + 11], [C(0.095), C(0.315)], [C(0.41), C(0.61)]];
             for (const b of bays) for (const q of c.creeks) { if (b[0] < q.b + 1 && b[0] + 5 > q.a - 1) b[0] = q.a - 7; if (b[1] - 5 < q.b + 1 && b[1] > q.a - 1) b[1] = q.b + 7; }       // the shore turns in or out on dry land, never in a brook
             for (const b of bays) add({ x: (b[0] + b[1]) / 2, z: -8.1, wide: b[1] - b[0] - 3, draw: nothing });        // no firs on the ice
             add({ x: 0, z: -8, from: -99, to: 1e9, draw: bay });
-            const bank = (x, half, z, draw, more) => add(Object.assign({ x: free(c, x, half), z, wide: half * 2, draw }, more)), warm = q => bank(q, 2.4, -6.4, hut, { n: 0, rings: [-9, -9, -9, -9], hop: knock });
+            const bank = (x, half, z, draw, more) => add(Object.assign({ x: free(c, x, half), z, wide: half * 2, draw }, more)), warm = (q, two) => bank(q, 2.4, -6.4, hut, { two, rank: 2, lasts: 1.8, hop: knock });
             // THE SHORE: whose lake it is, the gate is down, the jetty, and at last the ice
             bank(A(0.03), 1.4, -5.6, bright('m_sign'));
-            const queue = free(c, A(0.09), 4); add({ x: queue, z: -4.5, wide: 9, n: 6, step: 0.95, draw: row, hop: rowHop }); add({ x: queue + 8.3, z: -4.55, wide: 2, beat: 0.02, draw: gate });
-            const jetty = A(0.315); add(float({ x: jetty, z: -5.75, paint: pier(4) })); add(float({ x: jetty - 0.2, z: -5.75, ice: true, up: 17, n: 6, step: 1.0, paint: row, hop: rowHop }));
-            const dug = [0.45, 0.62].map(q => bank(A(q), 2.8, -4.7, holes, { n: 0, hop: holeHop }).x + 1.9), inn = [warm(A(0.535)).x], ring = A(0.775);
-            add(float({ x: ring, z: -5.5, ice: true, n: 6, step: 1.05, last: true, go: s => (s.px - ring) * 0.3, paint: row, hop: rowHop }));
-            const fishing = [A(0.215), A(0.69), A(0.905)]; fishing.forEach((x, k) => add(angler(x, [0, 3, 4][k])));
+            const queue = free(c, A(0.09), 4), line1 = add({ x: queue, z: -4.5, wide: 9, n: 6, step: 0.95, rank: 2, lasts: 2, draw: row, hop: rowHop }); add({ x: queue + 8.3, z: -4.55, wide: 2, row: line1, draw: gate });
+            const jetty = A(0.315); add(float({ x: jetty, z: -5.75, paint: pier(4) })); add(float({ x: jetty - 0.2, z: -5.75, ice: true, up: 17, n: 6, step: 1.0, rank: 2, lasts: 2, paint: row, hop: rowHop }));
+            const dug = [0.45, 0.62].map((q, k) => bank(A(q), 2.8, -4.7, holes, { many: k + 2, lasts: 2, hop: holeHop }).x + 1.9), inn = [warm(A(0.535)).x], ring = A(0.865);
+            add(float({ x: ring, z: -5.5, ice: true, n: 6, step: 1.05, last: true, rank: 3, lasts: 2.4, paint: row, hop: rowHop }));
+            const fishing = [A(0.215), A(0.685), A(0.785)]; fishing.forEach((x, k) => add(angler(x, ['m_fish1', s.race && s.race.seed & 1 ? 'm_fishhat' : 'm_tail'][k])));
             // THE ICE, and who lives on it. Lanterns and reeds stand out on the ice here, behind him
             add(skates(B(0.04), ramp)); for (const q of [0.13, 0.5]) add(float({ x: B(q), z: -6.6, paint: stillIce('m_boat') }));
             for (const q of [0.23, 0.64]) { add(float({ x: B(q), z: -6.2, paint: pier(3) })); for (const d of [-1.7, 5.6]) add(float({ x: B(q) + d, z: -6.1, ice: true, paint: reeds })); }
             for (let x = B(0.07), k = 0; x < ramp - 8; x += 19 + k * 7 % 11, k++) add(float({ x, z: -4.9 - k % 3 * 0.8, paint: stillIce('m_trace') }));
-            for (let q = 0.18, k = 0; q < 0.9; q += [0.09, 0.05, 0.15][k % 3], k++) add(float({ x: B(q), z: -6.35, ice: true, beat: 0.02 + k % 3 * 0.09, paint: lantern }));
+            for (let q = 0.18, k = 0; q < 0.9; q += [0.09, 0.05, 0.15][k % 3], k++) add(float({ x: B(q), z: -6.35, ice: true, paint: lantern }));
             // THE FAR SHORE: people live here
-            out.push(...rocket(c, s, ramp)); inn.push(warm(C(0.365)).x);
-            const LAND = { prints: [still('m_prints'), -4.9, 1.6], sledge: [still('m_sledge'), -5.2, 1.3], wood: [bright('m_wood'), -5.7, 1.4], hung: [hung, -5, 0.8], man: [snowPenguin, -5.3, 1.1] };
-            for (const [kind, q] of [['prints', 0.015], ['sledge', 0.032], ['man', 0.05], ['hung', 0.085], ['wood', 0.335], ['hung', 0.395], ['prints', 0.41], ['prints', 0.625], ['man', 0.645], ['wood', 0.67], ['sledge', 0.7], ['prints', 0.72], ['hung', 0.75], ['man', 0.8], ['wood', 0.86]]) { const w = LAND[kind]; bank(C(q), w[2], w[1], w[0], { beat: 0.05 }); }
-            bank(L - 25, 1.4, -5.6, bright('m_sign')); bank(L - 16, 2.4, -4.55, row, { n: 4, step: 1.05, alone: true, hop: rowHop });
+            out.push(...rocket(c, s, ramp)); inn.push(warm(C(0.365), true).x);
+            const LAND = { prints: [still('m_prints'), -4.9, 1.6], sledge: [still('m_sledge'), -5.2, 1.3], wood: [bright('m_wood'), -5.7, 1.4], hung: [still('m_hang2'), -5, 0.8], man: [snowPenguin, -5.3, 1.1] };
+            for (const [kind, q] of [['prints', 0.015], ['sledge', 0.032], ['man', 0.05], ['hung', 0.085], ['wood', 0.335], ['hung', 0.395], ['prints', 0.41], ['prints', 0.625], ['man', 0.645], ['wood', 0.67], ['sledge', 0.7], ['prints', 0.72], ['hung', 0.75], ['man', 0.8], ['wood', 0.86]]) { const w = LAND[kind]; bank(C(q), w[2], w[1], w[0]); }
+            bank(L - 25, 1.4, -5.6, bright('m_sign')); bank(L - 16, 2.4, -4.55, row, { n: 4, step: 1.05, alone: true, rank: 2, lasts: 1.6, hop: rowHop });
             // Lanterns in twos and threes along the shore, reeds in bunches, and a few small ones on our side. Nothing grows in front of a penguin
             const busy = x => Math.abs(x - queue - 4) < 6 || x > jetty - 2 && x < jetty + 8 || x > ring - 8 && x < ring + 11 || fishing.some(q => Math.abs(x - q - 0.7) < 2.4) || dug.some(q => Math.abs(x - q) < 3.4) || inn.some(q => Math.abs(x - q) < 2.6), lamps = [];
-            for (let x = 9.5, k = 0; x < L - 4; x += [7, 24, 6, 6, 27][k % 5], k++) if (clear(c, x, 0.4) && !busy(x) && (x < two || x > ramp + 14)) { lamps.push(x); add({ x, z: x < two ? -4.42 : -4.6, beat: 0.02 + k % 3 * 0.09, draw: lantern }); }
+            for (let x = 9.5, k = 0; x < L - 4; x += [7, 24, 6, 6, 27][k % 5], k++) if (clear(c, x, 0.4) && !busy(x) && (x < two || x > ramp + 14)) { lamps.push(x); add({ x, z: x < two ? -4.42 : -4.6, draw: lantern }); }
             for (let x = 12, k = 0; x < L - 8; x += [1.7, 9, 1.4, 1.5, 14][k % 5], k++) if (clear(c, x, 0.5) && !busy(x) && !lamps.some(q => Math.abs(q - x) < 1.4) && bays.some((b, i) => i !== 2 && x > b[0] + 1 && x < b[1] - 1)) add({ x, z: x < two ? -4.5 : -4.62, draw: reeds });
             for (let x = 24, k = 0; x < L - 20; x += [1.6, 46, 57, 38][k % 4], k++) if (clear(c, x, 0.6)) add({ x, z: 5.1 + k % 2 * 0.4, near: true, draw: still(k % 4 === 1 || k % 4 === 3 ? 'm_tuft1' : 'm_tuft2') });
             onIce.sort((a, b) => a.z - b.z);

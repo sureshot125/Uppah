@@ -1,4 +1,4 @@
-// What stands along each hill and answers when you go up: the dog, the cows, the moose, the sleeping giant.
+// What stands along each hill, and looks up when you come by: the dog, the cows, the moose, the sleeping giant.
 // Looks and sounds only. Nothing here touches the race, and a level without places is still a level.
 //
 // The pictures are art/places/*.png, packed into places_art.js by pack_places.py. What stands where, and
@@ -14,16 +14,19 @@
 // A place: { x, z,               // metres down the hill; and across it: -4.4 is just behind the track, -7 well back
 //            wide,               // metres of bank it needs: no tree grows in front of it
 //            draw(s, o),         // every frame it is in the picture
-//            hop(s, o),          // once at every uppah of the player's while it is in the picture: a sound, a new number
+//            hop(s, o),          // its turn, when the player comes by: a sound, a new number. Left out: it only stands there (see below)
+//            rank, lasts,        // whose turn it is when there are several: the highest rank, 1 if it says nothing. And how many seconds it takes, 1.6
 //            from, to,           // for something that moves: it is drawn while the player is between these, wherever it is
+//            again,              // and as it is there for long, its turn comes round again after so many seconds: 7, or 3.6 for one that draws nothing itself
 //            near: true,         // in front of the riders. Keep it low: it must never hide anybody
 //            loop: true }        // past the line: it comes round again with the winner's lap
 //
 // s, the same object every frame:
 //   ctx t W H calm L u           the picture, seconds, its size, less movement wanted, the light and how late it is (0 noon .. 1 night)
 //   c px py race me              the course; the player's place; the race; the player
-//   up n                         seconds since his last uppah (99: not yet), and how many so far
-//   since(type)                  seconds since that last happened to him (rules.js names the events), 99 if never
+//   up n                         in draw() and hop(): seconds since this one's own turn began (99: not yet). And how many turns there have been on the hill
+//   mine(secs)                   somebody who travels along, or begins by himself, says so from his draw(): for so long it is nobody else's turn
+//   since(type)                  seconds since that last happened to him (rules.js names the events; 'uppah' is one), 99 if never
 //   X(x, z) Y(x, z, high)        where that is in the picture, on the bank, so many metres up
 //   on(x, z, high)               the same for the snow of the track itself: { x, y }
 //   horizon                      where the hills begin, already moved with the camera
@@ -34,8 +37,13 @@
 //   note(freq, at, secs, vol, type, to, soft) whoosh(from, to, secs, vol, at, soft)       in hop() and heard(), or once when something begins by itself
 //                                at: 0.2 or more, or his own uppah drowns it. to: where it glides, or a list. soft: a voice, that swells up so
 //                                many seconds and keeps on; without it, it is struck. vol: 0.05 is plenty (a whoosh: 0.2). A phone plays nothing below 400
-//   wave(o, secs)                0 .. 1 .. 0 over so many seconds from an uppah; o.beat puts it off a little
+//   wave(o, secs)                0 .. 1 .. 0 over so many seconds from the beginning of its turn; o.beat puts it off a little
 //   clamp lerp smooth rng INK
+//
+// ONE AT A TIME. The hill doesn't jump because you do: an uppah is answered by the player's own figure and by nothing beside the track. Whoever has
+// a hop() lives his quiet life and gets one turn as you come by, set off by your coming near. While he has it, and a moment longer, nobody else gets
+// one; who is past by then has missed it, and stands still. In an upright picture he is soon gone, and then his turn is over sooner; and who goes along with you waits there when somebody else is about to come. The word comes from the days when all of them did hop: whatever stands on the ground
+// stays there now. turns() below sees to it, for all six hills; sky() and back() are given up: 99, so nothing far away answers either.
 (function (root) {
     'use strict';
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
@@ -82,7 +90,7 @@
         const rect = s.rect = (x, y, w, h, col) => { s.ctx.fillStyle = col; s.ctx.fillRect(x | 0, y | 0, w | 0, h | 0); };
         s.disc = (x, y, r, col, alpha) => { s.ctx.globalAlpha = alpha === undefined ? 1 : alpha; s.ctx.fillStyle = col; for (let q = -r; q <= r; q++) { const w = Math.round(Math.sqrt((r + 0.4) * (r + 0.4) - q * q)); s.ctx.fillRect((x | 0) - w, (y | 0) + q, w * 2 + 1, 1); } s.ctx.globalAlpha = 1; };
         s.put = (name, x, y, o) => {
-            const a = pic(name, s.L, o && o.lit, o && o.flip, s.t); if (!a) return null;
+            const a = pic(name, s.L, o && o.lit, o && o.flip, s.t); if (!a) return null; if (x - a.ax < s.W && x - a.ax + a.w > 0) drawn++;
             const h = o && o.high !== undefined ? Math.round(clamp(o.high, 0, a.h)) : a.h; if (!h) return a;
             if (o && o.alpha !== undefined) s.ctx.globalAlpha = o.alpha;
             s.ctx.drawImage(a.c, 0, 0, a.w, h, Math.round(x) - a.ax, Math.round(y) - a.ay, a.w, h); s.ctx.globalAlpha = 1;
@@ -95,8 +103,31 @@
             rect(Math.round(x) - 3, Y + 14, 6, 2, '#fff'); rect(Math.round(x) - 2, Y + 16, 5, 2, INK); rect(Math.round(x) - 2, Y + 15, 4, 2, '#fff');
             [...text].forEach((l, i) => { const m = FONT[l]; if (m) for (let q = 0; q < 35; q++) if (m[q] === '1') rect(X + 4 + i * 6 + q % 5, Y + 4 + (q / 5 | 0), 1, 1, '#e8332f'); });
         };
+        s.mine = secs => { busy = Math.max(busy, now + secs); };
         s.wave = (o, secs) => { const t = (s.up - (o && o.beat || 0)) / secs; return t > 0 && t < 1 ? Math.sin(t * Math.PI) : 0; };
         return s;
     }
-    root.SnowPlaces = { LEVELS, load, kit, ready: () => !!px, fresh: () => { free = true; } };      // fresh: the first picture of a race is in its own light at once, however many that takes
+
+    // ── one at a time ──
+    const LASTS = 1.6, REST = 1.2, STEP = 1 / 60; let spots = null, now = 0, busy = 0, count = 0, drawn = 0, last = null, till = 0;
+    // Once a tick. all: everything that stands there; inView(o): is it in the picture
+    function turns(s, all, inView) {
+        if (all !== spots) { spots = all; now = busy = count = 0; last = null; } now += STEP; const slim = s.W < s.H;
+        if (slim && last && busy === till && s.X(last.x, last.z) < -(last.half || (last.wide || 2) * 20)) { busy = Math.min(busy, now + REST * 0.6); last = null; }
+        const x0 = s.X(s.px, 0), a = x0 + (s.W - x0) * 0.05, b = x0 + (s.W - x0) * (slim ? 0.86 : 0.72); let best = null, rank = -1, near = 1e9;
+        for (const o of all) {
+            if (!o.hop || o.draw && !inView(o)) continue;
+            if (o.from !== undefined) { // it goes along with you. One that draws nothing keeps time for something far away, and that is in nobody's way
+                const pace = o.again || (o.shown ? 7 : 3.6); if (o.met !== undefined && now - o.met < pace || o.shown && now < busy) continue;
+                if (!o.shown) { turn(s, o); continue; } if (slim && o.met !== undefined && all.some(q => q.hop && !q.near && q.from === undefined && q.met === undefined && q.x > s.px && q.x < s.px + 34)) continue; if ((o.rank || 1) > rank) { best = o; rank = o.rank || 1; near = 0; } continue;
+            }
+            if (o.met !== undefined || !o.shown) continue; const X = s.X(o.x, o.z), r = o.near ? 0 : o.rank || 1; if (X < a || X > s.W) continue;
+            const d = X > b ? 1e6 : X; if (r > rank || r === rank && d < near) { best = o; rank = r; near = d; }      // the best one in the picture; and if he isn't near enough yet, the others wait for him
+        }
+        if (best && near < 1e6 && now >= busy) { turn(s, best); till = busy = Math.max(busy, now + (best.lasts || LASTS) + REST); last = best.from === undefined ? best : null; }
+    }
+    function turn(s, o) { o.met = now; s.up = 0; s.n = ++count; try { o.hop(s, o); } finally { s.up = 99; } }
+    // Every frame, instead of o.draw(s, o): each of them has a clock of its own
+    function show(s, o) { s.up = o.met === undefined ? 99 : now - o.met; s.n = count; drawn = 0; o.draw(s, o); o.shown = drawn > 0; s.up = 99; }
+    root.SnowPlaces = { LEVELS, load, kit, turns, show, ready: () => !!px, fresh: () => { free = true; } };      // fresh: the first picture of a race is in its own light at once, however many that takes
 })(typeof self !== 'undefined' ? self : this);

@@ -6,7 +6,7 @@ Open `index.html`. There is no build step.
 
 ## How to play
 
-Pick a character. Then there is one button, and it is the whole screen (or Space, Up, W or Enter).
+Pick one, two or three snowflakes (easy, normal, hard) and a character. Then there is one button, and it is the whole screen (or Space, Up, W or Enter).
 
 - **Tap**: Uppah! A small hop, over a short heap of snow.
 - **Hold**: a big one, over a long heap or a creek. **Let go** to come down.
@@ -17,6 +17,16 @@ Pick a character. Then there is one button, and it is the whole screen (or Space
 You are the one with the gold ring and the yellow arrow. Somebody who is out of the picture shows as a face at the edge, with how many metres ahead or behind.
 
 After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. P or Escape pauses, M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
+
+## Easy, normal, hard
+
+The three snowflake buttons above the characters. The choice is remembered, and `index.html?skill=easy` (or `normal`, `hard`) sets it for one visit.
+
+- **Easy** is for small children. A second press in the air lifts you again, up to three times in one flight, so pressing away for the fun of it gets you somewhere. You fly a little longer. The rivals ride worse, line up behind you and stop to wave sooner. The coaching hand stays on. Never touching the screen, or leaving a finger down, still comes last.
+- **Normal** is the game as it was built.
+- **Hard** changes nothing about you. The rivals line up further ahead and make half as many mistakes.
+
+The course, the treats and the speed limits are the same on all three. Best times on Easy are kept apart, because of the help in the air.
 
 ## Six hills
 
@@ -33,7 +43,7 @@ One for each of the family. The first four bring something new; the last two put
 
 What helps, and what doesn't:
 
-- **Egg nog** pushes you along for 2 seconds. It lies in the snow or comes in a present.
+- **Egg nog** pushes you along for 2 seconds, on top of the speed you have. The further behind you are, the harder it pushes. It lies in the snow or comes in a present.
 - **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or a snowball to throw, and are kindest to whoever is behind.
 - **The top hat** is the magic one: 3 seconds of Jack Frost at your back, straight through any heap.
 - **The straw hat** packs you into a snowman for a second and a half. Tap to shake it off sooner.
@@ -43,17 +53,17 @@ What helps, and what doesn't:
 
 | | | |
 | --- | --- | --- |
-| Ansel | NEVER GIVES UP | springs straight out of a heap |
-| Papa | SMALL TIDY HOPS | low hops, down again at once |
-| Gigi | LANDS RUNNING | quicker out of every good landing |
-| Mama | TIME FOR A SIP | egg nog lasts longest |
-| Dada | LAUGHS IT OFF | soonest out of any snow |
-| DomDom | BIGGEST JUMPS EVER | the highest hops on the hill |
-| Mario | FIRST AWAY | gone before you have blinked |
+| Ansel | POPS OUT OF SNOW | springs straight out of a heap |
+| Papa | SHORT, QUICK HOPS | low hops, down again at once |
+| Gigi | FAST LANDINGS | speeds up out of every good landing |
+| Mama | LONGER EGG NOG BOOST | egg nog pushes along for longer |
+| Dada | SHAKES OFF SNOW | soonest out of any snow |
+| DomDom | HIGHEST JUMPS | the highest hops on the hill |
+| Mario | FASTEST START | quickest away from the start |
 
 Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
 
-**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
+**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog wins you is not taken for skill, and you keep about a third of the metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
 
 How often each kind of player comes first, 420 races on each hill:
 
@@ -117,7 +127,7 @@ The look-back poses are drawings of their own, with the head really turned round
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.
-- `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node. One part at a time: `node sim.js checks promises levels`. All of it takes about a quarter of an hour; a check that fails is listed at the end.
+- `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node. One part at a time: `node sim.js checks promises levels`. All of it takes 20 to 30 minutes; a check that fails is listed at the end. How hard the rivals are on easy and hard is `SKILL` in `rivals.js`; the help in the air on easy is `HELP` in `rules.js`.
 - `film.js`: film strips for looking at motion. Open `index.html?film` and run `SnowFilm.strip(0, 46)` in the console.
 - `make_art.py`: cuts the first drawings of the riders and the cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Only the snowman and cabin are still used. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
 

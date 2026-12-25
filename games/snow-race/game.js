@@ -11,10 +11,15 @@
         get(k, d) { try { const v = JSON.parse(localStorage.getItem('uppah.snowrace.' + k)); return v === null ? d : v; } catch (e) { return d; } },
         set(k, v) { try { localStorage.setItem('uppah.snowrace.' + k, JSON.stringify(v)); } catch (e) {} },
     };
-    const bests = () => { const b = store.get('best3', {}); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; };      // whatever is lying about in there, a race must be able to end
+    const book = k => { const b = store.get(k, {}); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; }, bests = () => book('best3');      // whatever is lying about in there, a race must be able to end
+    const bestOf = id => { const v = bests()[id]; return typeof v === 'number' && v > 0 ? v : 0; };
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, me: 'ansel' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
-    const saveOpt = () => store.set('options3', opt);
+    const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, music: true, me: 'ansel', skill: 'normal' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
+    // How hard: three steps, picked on the first page and kept. index.html?skill=easy is for this visit only: what was kept stays as it was until somebody touches one of the three
+    const SKILLS = S.SKILLS || ['easy', 'normal', 'hard'], lent = /[?&]skill=(easy|normal|hard)\b/.exec(location.search);
+    if (!SKILLS.includes(opt.skill)) opt.skill = 'normal'; opt.music = opt.music !== false;
+    let kept = lent ? opt.skill : ''; if (lent) opt.skill = lent[1];
+    const saveOpt = () => store.set('options3', kept ? Object.assign({}, opt, { skill: kept }) : opt);
     // Which game: the six levels ('six'), the first two hills ('now'), or one of the two on trial (rules.js, TRIALS).
     // index.html?game=a opens on A, ?level=3 on the third level.
     const asked = /[?&]game=(six|now|a|b)\b/.exec(location.search); if (asked) opt.game = asked[1];
@@ -150,7 +155,7 @@
         if (r.pack > 0) return { pose: 'stuck', speed: 0, wag: 0, fall: 0, tilt: 0 };
         const w = { pose: r.fast ? 'heavy' : 'light', hat: r.hat === 'magic' ? 'tophat' : '', speed: v, wag: 0, fall: r.air ? clamp(-r.vy * 4, 16, 30) : 0, ouch: r.puffT > 0.2 };       // scarf and hair trail behind, never under him like a third leg
         if (r.air) { // arms up for the uppah, wide while you hang on, swept back once you let go
-            w.pose = wings && r.held ? 'dive' : r.vy > 1.5 || r.airT < 0.2 ? 'uppah' : r.held || wings ? 'soar' : 'dive';
+            w.pose = wings && r.held ? 'dive' : r.flapT > 0.2 ? 'soar' : r.vy > 1.5 || r.airT < 0.2 || r.flapT > 0 ? 'uppah' : r.held || wings ? 'soar' : 'dive';
             w.tilt = Math.atan2(r.vy, r.vx) * 57.3 * (r.vy > 0 ? 0.6 : 0.8);
         } else {
             w.tilt = Math.atan(S.slopeAt(G.race.c, r.route, r.x)) * 57.3 * 0.95;
@@ -962,7 +967,7 @@
     // ── sound: a few synthesized noises, nothing the game depends on ─────────────────────────
     const snd = { ac: null };
     function audio() {
-        if (snd.ac) { if (snd.ac.state === 'suspended') snd.ac.resume().catch(() => {}); return; }
+        if (snd.ac) { if (snd.ac.state !== 'running') snd.ac.resume().catch(() => {}); return; }      // a phone that was locked calls it 'interrupted'
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         try {
@@ -975,6 +980,19 @@
             snd.g = ac.createGain(); snd.g.gain.value = 0;
             s.connect(snd.f); snd.f.connect(snd.g); snd.g.connect(out); s.start();
         } catch (e) { snd.ac = null; }
+        if (snd.ac) { band('attach', snd.ac); score(); }
+    }
+    // The music (music.js) has its own way out, so it plays behind the title too. It is told what is going on and does the
+    // rest itself; it may be missing, and if something in it breaks the race goes on without it. score() says how things stand and may be
+    // called as often as you like. fresh: a race has just begun, so the music begins again as well.
+    const band = (what, ...a) => { try { if (window.SnowMusic && snd.ac) window.SnowMusic[what](...a); } catch (e) { console.error(e); } };
+    function score(fresh) {
+        if (!G.race) return;
+        band('on', opt.music && !opt.mute); band('pause', !!G.paused); muffled(true);
+        band('scene', G.mode, { hill: hills()[G.hill].level || 1, place: G.mode === 'done' ? G.place : 0, fresh: !!fresh });
+    }
+    function muffled(anyway) { // packed in a snowman, rolled up in a snowball, under water or in a pause: as through snow
+        const p = G.race.player, on = !!(G.paused || G.mode !== 'title' && (p.pack > 0 || p.roll > 0 || p.swim)); if (on !== snd.deaf || anyway) { snd.deaf = on; band('muffle', on); }
     }
     // No sound while it is switched off, in a pause, or behind the title, where the game races by itself. ui() asks every time
     const hush = () => { if (snd.out) snd.out.gain.setTargetAtTime(opt.mute || G.paused || G.mode === 'title' ? 0 : 0.5, snd.ac.currentTime, 0.01); };
@@ -1037,7 +1055,7 @@
     const me = () => PEOPLE.includes(opt.me) ? opt.me : 'ansel';
     function draws() { // whose turn is it?
         if (me() !== 'ansel') return 'ansel';
-        let bag = store.get('bag', []).filter(id => S.FAMILY.includes(id));
+        let bag = [].concat(store.get('bag', [])).filter(id => S.FAMILY.includes(id));
         if (!bag.length) {
             bag = S.FAMILY.slice();
             for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
@@ -1052,18 +1070,18 @@
     const G = window.SnowRace = { scene: {}, mode: 'title', t: 0, hill: 0, acc: 0, ready: false, pressed: -9, held: false, race: null, L: null, last: null, replaying: null };
     const tune = () => opt.game === 'now' ? { wait: opt.wait } : {};
     // for the comparison: how often each trial was raced, and how often AGAIN was picked over the other one
-    const tally = what => { if (!trial() || G.test) return; const t = store.get('trials', {}), k = opt.game; t[k] = t[k] || {}; t[k][what] = (t[k][what] || 0) + 1; store.set('trials', t); };
+    const tally = what => { if (!trial() || G.test) return; const t = book('trials'), k = opt.game; t[k] = t[k] || {}; t[k][what] = (t[k][what] || 0) + 1; store.set('trials', t); };
     const AI = { sigma: 0.05 };                         // a good rider: 50 ms of timing error
     // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise somebody else comes.
     function begin(mode, again, rematch) {
         const was = G.setup, keep = again && was, seed = keep ? was.seed : (Math.random() * 1e9) >>> 0;
-        const same = was && was.me === me();
+        const same = was && was.me === me(), skill = was && mode !== 'title' ? was.skill : opt.skill;      // whatever is ridden on from here is as hard as this one was; the first page goes by what was picked there
         if (!same) G.coming = null;                         // whoever was next was next for somebody else: nobody races himself
-        G.setup = keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws() } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa' };
+        G.setup = keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws(), skill } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa', skill };
         if (mode === 'race') G.coming = null;
         G.mode = mode; G.replaying = null; G.paused = false; curtain();
         G.hill %= hills().length;
-        G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune() });
+        G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune(), skill: G.setup.skill });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
         G.pilot = mode === 'title' || opt.drive === 'ai' ? S.makeBot(AI, c, seed + 3) : null;
         G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.rocks = []; G.shows = []; G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.tap = false; G.test = false; G.ahead = null; G.gone = {}; G.gap = [];
@@ -1076,8 +1094,9 @@
         G.spots = plant(c); G.jump = true; aim(G.race.player.x, G.race.player.y);      // the very first tick can be a hop already, and whoever answers it must know what is in the picture
         const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
         if (six() && mode === 'race' && !calm) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
-        ui();
+        ui(mode === 'race');
     }
+    const easy = () => G.race.skill === 'easy';
     const lapped = (list, o, far) => { for (let x = o.x; x < far; x += LOOP) list.push(Object.assign({}, o, { x })); };
     // What the places along the hill get to see and to draw with (places.js says what is in it).
     let kit = null;
@@ -1121,18 +1140,18 @@
         const race = G.race, c = race.c;
         race.riders.forEach((r, i) => { G.prev[i].x = r.x; G.prev[i].y = r.y; });
         parade();
-        const held = G.pilot && !race.player.done ? G.pilot(race.player, race.T) : G.replaying && !race.player.done ? G.replaying(race.tick)  : !G.fresh && (G.held || G.tap);
+        const held = G.pilot && !race.player.done ? G.pilot(race.player, race.Ts[1]) : G.replaying && !race.player.done ? G.replaying(race.tick)  : !G.fresh && (G.held || G.tap);
         if (G.fresh) G.fresh = false; else G.tap = false;     // a new finger while another rests: let go for one tick, then press
         G.hopT += DT; G.bubble = Math.max(0, (G.bubble || 0) - DT); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
         G.shown = held;
         race.step(held);
         // the hand shows when to press, also to someone who has left a finger down
-        if (G.mode === 'race' && race.tick % 4 === 0) G.hint = S.wants(race.player.air ? race.player : Object.assign({}, race.player, { held: false }), c, race.T, {});
+        if (G.mode === 'race' && race.tick % 4 === 0) G.hint = S.wants(race.player.air ? race.player : Object.assign({}, race.player, { held: false }), c, race.Ts[1], {});
         race.riders.forEach((r, i) => {
             const a = Math.round(G.prev[i].x / STEP), b = Math.round(r.x / STEP);
             const z = laneZ(i, r.x, r.route === 'high'), v = r.air ? r.vx : r.v, me = i === 1, track = r.route === 'high' ? 2 : 1;
             if (!r.air) for (let k = a, line = G.trail[LANES[i]]; k <= b && k < c.n; k++) if (!(line[k] & track)) { line[k] |= track; if (track === 1) spoil(k * STEP, (k + 1) * STEP, z - 0.5, z + 0.5); }
-            r.flopT = Math.max(0, (r.flopT || 0) - DT);
+            r.flopT = Math.max(0, (r.flopT || 0) - DT); r.flapT = Math.max(0, (r.flapT || 0) - DT);
             slide(r);
             // the faster he goes, the bigger the rooster tail
             if (r.deep && race.tick % 3 === i) puff(r.x + 1.6, r.y + 0.1, z + 0.2, 2, { w: 0.6, sp: 2.5, vx: v * 0.8 + 1, vy: 2.4, r: 2.6, life: 0.5 });      // shovelling
@@ -1154,14 +1173,15 @@
                     RIG.kick(G.moods[i]); r.self = e.size < 1;      // the arms are half-way up in the very first frame
                     if (me) { if (e.size === 1) { shout(e.up); G.bubble = 0.62; } else { note(330, 0, 0.09, 0.07); note(440, 0.05, 0.12, 0.06); } G.bounce = 1; if (snd.g) snd.g.gain.setTargetAtTime(0, snd.ac.currentTime, 0.008); }
                 }
-                if (e.type === 'flap') { RIG.kick(G.moods[i]); if (me) whoosh(900, 1500, 0.09, 0.24); }       // a press in mid-air still gets an answer
+                if (e.type === 'flap' && e.lift) again_up(r, i, z, v, me, e.n || 1);
+                else if (e.type === 'flap') { RIG.kick(G.moods[i]); if (me) whoosh(900, 1500, 0.09, 0.24); }       // a press in mid-air still gets an answer
                 if (e.type === 'land' || e.type === 'swoosh' || e.type === 'flop') {
                     r.hit = e.hit;
                     if (e.flown > 0.12) puff(r.x, r.y, z, clamp(e.hit * 2.6 | 0, 3, 20), { w: 1.4, sp: 5, vx: v * 0.6, vy: 1.8, r: 2.6, life: 0.55 });
                     if (e.type === 'flop') { r.flopT = 0.5; if (me) { whoosh(700, 90, 0.35, 0.6); note(150, 0, 0.25, 0.16, 'sine', 50); G.shake = 0.2; } }
                     else if (e.type === 'swoosh') {
                         puff(r.x - 0.9, r.y + 0.3, z, me ? 4 + Math.min(6, e.streak * 2) : 2, { w: 1.8, sp: 4, vx: v * 0.55, vy: 3, life: 0.7, star: true });
-                        if (me && G.mode === 'race' && !G.replaying && !G.test && !G.pilot && G.coach) { const n = store.get('good', 0) + 1; store.set('good', n); if (n >= 3) G.coach = false; }
+                        if (me && G.mode === 'race' && !G.replaying && !G.test && !G.pilot && G.coach && !easy()) { const n = store.get('good', 0) + 1; store.set('good', n); if (n >= 3) G.coach = false; }
                         if (me) { whoosh(700, 2400, 0.35, 0.3); const n = [523, 587, 659, 784, 880, 1047, 1175, 1319][Math.min(7, e.streak - 1)]; note(n, 0, 0.12, 0.1); note(n * 1.5, 0.08, 0.2, 0.09); }
                     } else if (me && e.flown > 0.2) {
                         if (e.flown > 0.45 && !r.self && S.slopeAt(c, r.route, r.x) > 0.1) r.puffT = Math.max(r.puffT, 0.4);       // too soon: he ploughs into the next rise, nose first
@@ -1177,6 +1197,16 @@
         });
         if (G.mode === 'race') passes();
         if (G.mode === 'title' && race.player.x > c.length + 14) { if (!six()) G.hill = (G.hill + 1) % hills().length; begin('title'); }
+    }
+    // A press in the air that lifts him: up again. A beat of the arms, a breath of snow blown down from under his belly, and a
+    // chirp, one step higher each time in one flight. Small and soft: a child does this four times a second.
+    const CHIRP = [0, 2, 4, 7, 9, 12]; let chirped = -9;
+    function again_up(r, i, z, v, me, n) {
+        const up = G.moods[i].frame === 'uppah'; r.flapT = up ? 0.26 : 0.2; if (!up) RIG.kick(G.moods[i]);      // arms up already? Then wide first, and up again
+        puff(r.x - 0.1, r.y - 0.1, z + 0.2, me ? 7 : 4, { w: 1.8, sp: 2.4, vx: v * 0.75, vy: -1.6, r: 3.2, life: 0.42, col: DROPS });      // blue, or you would not see it against the hill
+        if (!me || !snd.ac) return;
+        const t = snd.ac.currentTime, vol = t - chirped < 0.45 ? 0.7 : 1, f = 622 * Math.pow(2, CHIRP[Math.min(CHIRP.length, n) - 1] / 12); chirped = t;
+        note(f, 0, 0.1, 0.17 * vol, 'triangle', f * 1.5); whoosh(700, 1300, 0.1, 0.14 * vol);
     }
     // ── power-ups: what you see and hear ─────────────────────────────────────────────────────
     const ICY = '#bfeaff', CREAM = '#e8b04a';
@@ -1418,15 +1448,16 @@
         puffs.forEach(q => { q.x -= LOOP; });
         G.lap += LOOP;
     }
+    const bestKey = () => G.race.c.id + (easy() ? '-easy' : '');      // Easy helps you along, so its times are kept apart. On Hard only the rivals are better: the same list as Normal
     function finish() {
         G.mode = 'done'; G.finishT = 0; G.pressed = -9; G.flash = calm ? 0 : 1; G.coach = false;
         const race = G.race, mine = race.order().find(o => o.r === race.player);
         if (!G.replaying) {
             tally('races');
             G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
-            const best = bests(), id = race.c.id, t = race.player.done;
-            G.record = opt.drive === 'you' && !G.test && !G.slowed && (!(best[id] > 0) || t < best[id]);      // your own, at full speed
-            if (G.record) { best[id] = Math.round(t * 100) / 100; store.set('best3', best); }
+            const id = bestKey(), t = race.player.done, old = bestOf(id);
+            G.record = opt.drive === 'you' && !G.test && !G.slowed && (!old || t < old);      // your own, at full speed
+            if (G.record) store.set('best3', Object.assign(bests(), { [id]: Math.round(t * 100) / 100 }));
         }
         G.place = mine.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === race.player && o.place === 2 ? 2 : 0; });
         if (six() && !G.replaying) G.coming = draws();       // who is next: his face is on the button
@@ -1441,7 +1472,7 @@
         const l = G.last; if (!l) return;
         opt.game = l.game; G.hill = l.hill; G.setup = Object.assign({}, l.setup);
         begin('race', true);
-        G.race = new S.Race({ hill: hills()[l.hill], seed: l.setup.seed, me: l.setup.me, near: l.setup.near, far: 'snowman', tune: l.tune }); stretch(G.race.c);
+        G.race = new S.Race({ hill: hills()[l.hill], seed: l.setup.seed, me: l.setup.me, near: l.setup.near, far: 'snowman', tune: l.tune, skill: l.setup.skill }); stretch(G.race.c);
         G.pilot = null; G.coach = false; G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.lay = layout(G.race.c);
         G.replaying = S.replayer(l.edges);
         ui();
@@ -1546,7 +1577,7 @@
         if (six() && G.mode === 'race' && !G.replaying && race.tick < 150) versus(race);
         if (G.bubble > 0) bubble(spots[1]);
         if (G.mode === 'title' || opt.drive === 'ai' && G.mode === 'race') hand(G.shown, spots[1]);
-        else if (G.mode === 'race' && !G.replaying && (opt.hand === true || opt.hand === 'first' && G.coach)) hand(G.hint, spots[1]);
+        else if (G.mode === 'race' && !G.replaying && (opt.hand === true || opt.hand === 'first' && (G.coach || easy()))) hand(G.hint, spots[1]);      // on Easy it stays, race after race
         if (G.flash > 0) { ctx.globalAlpha = clamp(G.flash, 0, 1) * 0.4; rect(0, 0, W, H, '#fff'); ctx.globalAlpha = 1; }
     }
     function place(r, i, p) { // where to draw a rider
@@ -1704,7 +1735,7 @@
     });
     addEventListener('keyup', e => let_go(e.code));
     addEventListener('blur', drop);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); if (G.mode === 'race') pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); if (G.mode === 'race') pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } else if (snd.ac) snd.ac.resume().catch(() => {}); });      // and back again: the first page and the finish go on by themselves, music and all. Always asked for, for it may still be on its way to sleep
 
     // ── buttons and the "Try it" panel ───────────────────────────────────────────────────────
     const $ = id => document.getElementById(id), panel = $('panel');
@@ -1725,6 +1756,19 @@
         $('who').append(b);
         return { id, b, g: c.getContext('2d') };
     });
+    // How hard: one, two or three snowflakes, for whoever can't read yet. Touching one only picks it, the race waits for a face or the hill.
+    const FLAKE = ['...###...', '.#..#..#.', '..#.#.#..', '#..#.#..#', '####.####', '#..#.#..#', '..#.#.#..', '.#..#..#.', '...###...'];
+    const flakes = n => '<svg viewBox="0 0 ' + (n * 10 - 1) + ' 9" style="--n:' + n + '" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="' + [0, 1, 2].slice(0, n).map(k => FLAKE.map((row, y) => row.replace(/#+/g, (run, x) => 'M' + (k * 10 + x) + ' ' + y + 'h' + run.length + 'v1h-' + run.length + 'z').replace(/\./g, '')).join('')).join('') + '"/></svg>';
+    const steps = SKILLS.map((id, k) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.skill = id; b.style.setProperty('--up', k); b.innerHTML = flakes(k + 1) + '<b>' + id.toUpperCase() + '</b>';
+        b.onclick = () => { audio(); opt.skill = id; kept = ''; if (G.setup) G.setup.skill = id; saveOpt(); picked(); pling(k + 1); };
+        $('skill').append(b); return { id, b };
+    });
+    const picked = () => steps.forEach(({ id, b }) => b.setAttribute('aria-pressed', String(id === opt.skill)));
+    function pling(n) { // as many notes as there are snowflakes. Everything else is silent behind the title, so it has its own way out
+        const ac = snd.ac; if (!ac || opt.mute) return; const out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
+        [659, 784, 988].slice(0, n).forEach((f, k) => { const g = note(f, k * 0.09, 0.16, 0.12, 'triangle'); g.disconnect(); g.connect(out); });
+    }
     function pose(g, w, h, id, poses) { // one picture, standing in the middle of a small canvas
         const f = rig.show(id, poses); g.clearRect(0, 0, w, h);
         if (f) g.drawImage(f.c, Math.round((w - f.c.width) / 2), h - f.c.height - 2);
@@ -1739,7 +1783,7 @@
     const next = () => { panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % hills().length; if (six()) store.set('level', G.hill); begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
     const change = () => { panel.hidden = true; audio(); drop(); begin('title'); };      // somebody else's turn
     function pause(on) { if (G.mode !== 'race' && on) return; G.paused = on; if (!on) audio(); ui(); }
-    function setMute(m) { opt.mute = m; saveOpt(); ui(); }
+    function setMute(m) { opt.mute = m; if (!m) audio(); saveOpt(); ui(); }
     function togglePanel(on) { panel.hidden = !on; drop(); G.paused = on; if (on) fill(); ui(); }
     const CHOICES = [
         ['game', 'Which game', [['six', 'Six levels'], ['now', 'First hills'], ['a', 'A: heaps'], ['b', 'B: wings']], 'Six levels: one for each of the family, with egg nog and two hats. A: press to go up, over the heap; hang on for a long one. B: hold to be heavy and fast downhill, let go on the way up to fly.', true],
@@ -1747,7 +1791,7 @@
         ['light', 'Light', [['sunset', 'Sunset'], ['afternoon', 'Afternoon'], ['night', 'Blue hour']], 'Sunset runs with your progress, not the clock.'],
         ['drive', 'Who drives', [['you', 'You'], ['ai', 'The AI']], 'It plays by the same rule with 50 ms of timing error. The hand shows what it presses.', true],
         ['wait', 'Rivals wait', [[true, 'Yes'], [false, 'No']], 'Far ahead, they sit up and wave. Same body, same physics.', true],
-        ['hand', 'Show the hand', [['first', 'First race'], [true, 'Always'], [false, 'Never']], 'It presses when a good rider would.'],
+        ['hand', 'Show the hand', [['first', 'First race'], [true, 'Always'], [false, 'Never']], 'It presses when a good rider would. On Easy, First race means every race.'],
         ['slow', 'Speed', [[false, 'Full'], [true, 'Half']], ''],
     ];
     function fill() {
@@ -1757,10 +1801,10 @@
             const row = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = label; row.append(lg);
             for (const [v, name] of list) {
                 const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(opt[key] === v));
-                b.onclick = () => { if (opt[key] === v) return; opt[key] = v; saveOpt(); fill(); if (restart) { begin(G.mode === 'title' ? 'title' : 'race', true); G.paused = true; } draw(1); };
+                b.onclick = () => { if (opt[key] === v) return; opt[key] = v; saveOpt(); fill(); if (restart) { begin(G.mode === 'title' ? 'title' : 'race', true); G.paused = true; } if (key === 'music' && v) audio(); ui(); draw(1); };
                 row.append(b);
             }
-            const t = store.get('trials', {});
+            const t = book('trials');
             if (key === 'game' && (t.a || t.b)) note += ' So far: ' + ['a', 'b'].map(k => k.toUpperCase() + ' raced ' + ((t[k] || {}).races || 0) + ' times, AGAIN picked ' + ((t[k] || {}).again || 0)).join('; ') + '.';
             if (note) { const p = document.createElement('p'); p.textContent = note; row.append(p); }
             box.append(row);
@@ -1769,22 +1813,22 @@
     }
     const after = () => hills()[(G.hill + 1) % hills().length];
     const HOME = /\/games\/snow-race\//.test(location.pathname);      // the page with all the games is two folders up, but only on the games' own site
-    function ui() {
+    function ui(fresh) {
         const done = G.mode === 'done';
-        document.body.dataset.mode = G.mode; buttons(); hush();
+        document.body.dataset.mode = G.mode; buttons(); hush(); score(fresh);
         $('how').textContent = HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : six() ? 'NEXT LEVEL' : 'OTHER HILL';
         if (G.mode !== 'race') $('card').hidden = true;
-        if (G.mode === 'title') lineup.key = '';
+        if (G.mode === 'title') { lineup.key = ''; $('skill').hidden = !six(); picked(); }
         $('title').hidden = G.mode !== 'title'; $('end').hidden = !done; $('paused').hidden = !(G.paused && panel.hidden && G.mode === 'race');
         $('gear').hidden = G.mode === 'race' && !G.paused;  // a stray thumb must not stop the race and open a page of words
         $('home').hidden = !HOME || $('gear').hidden;
         $('mute').setAttribute('aria-pressed', String(opt.mute));
         if (done) {
-            const p = G.race.player, best = bests()[G.race.c.id];
+            const p = G.race.player, best = bestOf(bestKey()), k = six() ? SKILLS.indexOf(G.race.skill) : -1;
             $('place').textContent = ['', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
             $('times').textContent = p.done.toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
-            $('hillname').textContent = G.race.c.name;
+            $('hillname').textContent = G.race.c.name; $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
             head($('whoface'), me()); $('nextface').hidden = !six(); if (six()) head($('nextface'), G.coming || G.setup.near);
             $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : after().name;
         }
@@ -1796,7 +1840,7 @@
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
     $('other').onclick = () => { panel.hidden = true; G.paused = false; next(); };
     $('paused').onclick = () => pause(false);
-    addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.corner, .row')) e.preventDefault(); });     // pressed, then slid off: it must not keep the Space bar
+    addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.corner, .row, #skill')) e.preventDefault(); });     // pressed, then slid off: it must not keep the Space bar
     addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });     // after a click on a button, Space is a hop again
 
     // ── the loop: fixed 60 Hz ticks, drawn between them at whatever rate the screen has ──────
@@ -1812,7 +1856,7 @@
         while (G.acc >= DT) { G.acc -= DT; const m = G.race; tick(); stepPuffs(DT); if (G.race !== m) break; }
     }
     function sizeSound() {
-        if (!snd.ac || !snd.g) return;
+        if (!snd.ac || !snd.g) return; muffled();
         const r = G.race.player, on = G.mode !== 'title' && !G.paused && !r.air, v = r.v || 0;
         snd.g.gain.setTargetAtTime(on ? clamp(v / 70, 0, 0.16) * (r.done ? 0.4 : 1) : 0, snd.ac.currentTime, on ? 0.05 : 0.012);
         snd.f.frequency.setTargetAtTime((r.ice ? 1400 : 460) + v * 60, snd.ac.currentTime, 0.05);
@@ -1840,7 +1884,7 @@
         size: () => [W, H], relay() { G.lay = layout(G.race.c); G.spots = plant(G.race.c); G.jump = true; } };       // relay: after a test has changed the ground
     loadArt().then(() => {
         if (location.search.indexOf('film') > 0) { const s = document.createElement('script'); s.src = 'film.js'; document.body.append(s); }
-        const lv = /[?&]level=([1-6])/.exec(location.search); if (six()) G.hill = lv ? lv[1] - 1 : store.get('level', 0) | 0;
+        const lv = /[?&]level=([1-6])/.exec(location.search); if (six()) G.hill = lv ? lv[1] - 1 : clamp(store.get('level', 0) | 0, 0, S.LEVELS.length - 1);
         resize(); pads(); begin('title'); requestAnimationFrame(t => { then = t; frame(t); }); })
         .catch(() => { $('title').textContent = 'Could not load the riders. Run make_art.py and pack_riders.py, then reload.'; });
 })();

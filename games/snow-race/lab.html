@@ -30,7 +30,7 @@
                 p.textContent = '...';
                 out.append(h, p);
                 await new Promise(r => setTimeout(r));
-                p.textContent = SnowSim.SECTIONS[key]();
+                p.textContent = await SnowSim.SECTIONS[key]();
             }
         })();
     </script>

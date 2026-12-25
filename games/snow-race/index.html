@@ -34,7 +34,18 @@
         h1 { font-size: clamp(18px, min(calc((100vw - 250px) / 14), 8.6vh), 58px); line-height: 1.2; }
         h1 span { display: block; font-size: 0.6em; line-height: 1.5; color: #fff; }
         .how { white-space: pre-line; margin: 12px 0 0; padding: 3px 8px; background: rgba(20, 26, 68, 0.62); font-size: clamp(10px, 1.7vw, 15px); color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink), 0 2px var(--ink); }
-        #who { --n: 7; margin-top: auto; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 116px)); gap: 7px; justify-content: center; width: 100%; pointer-events: auto; }
+        #skill { --step: 6px; --px: 2px; margin: auto max(0px, calc((100% - 854px) / 2)) 5px 0; padding: 6px 0 0 6px; align-self: flex-end; display: flex; align-items: flex-end; pointer-events: auto; }      /* three steps up, over the last cards, where the hill is empty */
+        #skill button { position: relative; width: 80px; height: calc(44px + var(--up) * var(--step)); padding: 0; border-width: 3px; display: grid; justify-items: center; align-content: center; gap: 5px; background: #cfe4ff; }
+        #skill button + button { margin-left: -3px; }
+        #skill button::before { content: ''; position: absolute; inset: -9px -3px -8px -9px; }     /* a finger that lands just beside it still means this one, and not the hill behind it */
+        #skill button:active::before { top: -12px; }         /* pressed, it sinks a little: the finger must not lose it */
+        #skill button:focus-visible { z-index: 1; }
+        #skill svg { width: calc((var(--n) * 10 - 1) * var(--px)); height: calc(9 * var(--px)); display: block; }
+        #skill b { font-weight: 400; font-size: 9px; line-height: 1; }
+        @media (min-width: 700px) and (min-height: 600px) { #skill { --step: 9px; --px: 3px; margin-bottom: 7px; } #skill button { width: 112px; height: calc(60px + var(--up) * var(--step)); gap: 7px; } #skill b { font-size: 12px; } }
+        #skill button[aria-pressed="true"], #skill button[aria-pressed="true"]:hover:not(:disabled) { background: var(--gold); }
+        #skill[hidden] + #who { margin-top: auto; }
+        #who { --n: 7; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 116px)); gap: 7px; justify-content: center; width: 100%; pointer-events: auto; }
         .card { padding: 6px 2px 7px; border-width: 3px; display: grid; justify-items: center; align-content: start; gap: 5px; background: #cfe4ff; }
         .card canvas { width: 100%; max-width: 104px; image-rendering: pixelated; }
         .card b { font-weight: 400; font-size: clamp(9px, 1.45vw, 13px); line-height: 1.2; }
@@ -46,6 +57,7 @@
         #place { font-size: clamp(30px, 8vh, 64px); line-height: 1.1; }
         #end[data-place="2"] #place { color: #e4ecff; }
         #end[data-place="3"] #place { color: #ffb26b; }
+        #level svg { width: calc(var(--n) * 10px - 1px); height: 9px; margin-right: 8px; }
         #end p { margin: 0; padding: 3px 8px; background: rgba(20, 26, 68, 0.62); font-size: 11px; color: #fff; text-shadow: 2px 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 0 -2px var(--ink); white-space: pre-wrap; }
         .row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; visibility: hidden; }
         body.ready .row { visibility: visible; animation: ready 0.25s; }     /* game.js says when: buttons() */
@@ -92,7 +104,7 @@
         @media (orientation: landscape) and (max-width: 660px) { #title { padding-top: calc(8px + var(--sat)); } #who { --n: 7; gap: 4px; } .card b { font-size: 7px; } .card span { font-size: 6px; } }     /* a small phone on its side: all seven in one row */
         @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
-        @media (orientation: landscape) and (max-height: 480px) { #hillname, #times { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: min(118px, 16.5vw); text-align: left; white-space: normal !important; } }
+        @media (orientation: landscape) and (max-height: 480px) { #hillname, #level, #times { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #level { top: calc(100% - 120px - var(--sab)); } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: min(118px, 16.5vw); text-align: left; white-space: normal !important; } }
         @media (orientation: landscape) and (max-height: 480px) { .row { gap: 10px; } .big { min-width: 118px; padding: 7px 10px; gap: 5px; } }
         @media (orientation: landscape) and (max-height: 480px) and (max-width: 740px) { .row { margin-left: min(118px, 16.5vw); flex-wrap: nowrap; } }     /* beside the time, not over it */
         @media (prefers-reduced-motion: reduce) { @keyframes ready { from { opacity: 0; } } }
@@ -105,6 +117,7 @@
         <h1><span>ANSEL &amp; FROSTY'S</span> BELLYWHOPPING</h1>
         <p class="how" id="how">TAP TO UPPAH! HOLD TO FLY.</p>
         <p class="turn">TURN YOUR PHONE SIDEWAYS</p>
+        <div id="skill" role="group" aria-label="How hard?"></div>
         <div id="who"></div>
     </div>
 
@@ -112,6 +125,7 @@
         <div class="head">
             <div id="place" role="status"></div>
             <p id="hillname"></p>
+            <p id="level"></p>
             <p id="times"></p>
         </div>
         <div class="row">

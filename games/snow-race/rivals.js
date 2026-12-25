@@ -8,6 +8,7 @@
 //   3. in the picture, a lean on his speed too small to see (r.aid); out of the picture, a bigger one.
 // Over the last stretch all of that lets go. He rides as well as he rides today, and so do you.
 // It never touches the player.
+// Easy, normal and hard are other numbers for the same four things, and no other tricks: SKILL, below.
 (function (root) {
     'use strict';
     const isNode = typeof module === 'object' && module.exports;
@@ -26,37 +27,37 @@
     //   hat          the one he always goes for at a pair: the 'high' one, or the 'straw' one
     const FAMILY = {
         ansel: {        // springs straight up out of a heap, and is never far behind for long
-            caption: 'NEVER GIVES UP', times: { heapUp: 1.333 },
+            caption: 'POPS OUT OF SNOW', times: { heapUp: 1.333 },
             habits: { high: 0.6, sigma: 0.09 },
             style: { early: -2, late: 1.5, swing: 1.1, form: [0.24, 0.4], waits: 10, ace: 1 },
         },
         papa: {         // little low hops, down again at once; always just there
-            caption: 'SMALL TIDY HOPS', times: { uppah: 0.917, drop: 1.2, rush: 0.94 },
+            caption: 'SHORT, QUICK HOPS', times: { uppah: 0.917, drop: 1.2, rush: 0.94 },
             habits: { high: 0.25, sigma: 0.05 },
             style: { early: 0, late: 0, swing: 0.65, form: [0.28, 0.34], waits: 9, ace: 1 },
         },
         gigi: {         // comes out of every good landing quicker than she went in
-            caption: 'LANDS RUNNING', plus: { swoosh: 0.7 }, times: { heapV: 1.12, rush: 0.905 },
+            caption: 'FAST LANDINGS', plus: { swoosh: 0.7 }, times: { heapV: 1.12, rush: 0.905 },
             habits: { high: 0.6, sigma: 0.1, lead: 0.9 },
             style: { early: -1, late: 1, swing: 1, form: [0.24, 0.4], waits: 10, ace: 1 },
         },
         mama: {         // her mug lasts longest, and she stops to wave you along
-            caption: 'TIME FOR A SIP', times: { nogT: 1.5, nogV: 0.952, rush: 0.99 },
+            caption: 'LONGER EGG NOG BOOST', times: { nogT: 1.5, nogV: 0.952, rush: 0.99 },
             habits: { high: 0.4, sigma: 0.07, thirst: 1 },
             style: { early: 1, late: 0, swing: 0.9, form: [0.24, 0.36], waits: 4.5, ace: 1 },
         },
         dada: {         // the silly hat, please; and out of any snow the soonest, grinning
-            caption: 'LAUGHS IT OFF', times: { heapV: 1.16, packT: 0.6, rush: 0.955 },
+            caption: 'SHAKES OFF SNOW', times: { heapV: 1.16, packT: 0.6, rush: 0.955 },
             habits: { high: 0.6, sigma: 0.09, fooled: 0.8 },
             style: { early: 0, late: 0, swing: 1.1, form: [0.3, 0.5], waits: 9, ace: 1, hat: 'straw' },
         },
         domdom: {       // the highest hops on the hill. All of it, or none of it
-            caption: 'BIGGEST JUMPS EVER', times: { uppah: 1.25, glide: 0.9, fly: 1.03, rush: 1.09 },
+            caption: 'HIGHEST JUMPS', times: { uppah: 1.25, glide: 0.9, fly: 1.03, rush: 1.09 },
             habits: { high: 0.95, sigma: 0.1 },
             style: { early: 0, late: 0, swing: 1.4, form: [0.12, 0.54], waits: 11, ace: 1 },
         },
         mario: {        // gone before you have blinked, and then he has to keep it up
-            caption: 'FIRST AWAY', times: { start: 1.4, push: 2, rush: 0.89 },
+            caption: 'FASTEST START', times: { start: 1.4, push: 2, rush: 0.89 },
             habits: { high: 0.4, sigma: 0.09 },
             style: { early: 5, late: -1.5, swing: 1, form: [0.26, 0.42], waits: 11, ace: 1 },
         },
@@ -92,6 +93,7 @@
         turn: 0.3, turnFar: 2,          // how quickly it may change, each second
         // the race to the line
         let: 0.85, gone: 0.93,          // the help starts to fade here, and there is none from here on (share of the course)
+        ready: 0.14,                    // and over this much of the course before that they come to where they line up
         ace: [-7, 5], chaser: [-6, -5],  // where the two line up for it: for somebody who has ridden very well all the way, and for somebody who hasn't, which is
         lag: [0.04, 0.24],              // going between these two shares slower than a very good run. This is what the first part of the race is worth. A level can have its own lines
         great: [0.06, 8],               // how often the one to beat has the day of his life, and how many metres further ahead he means to be then: nobody wins them all
@@ -104,7 +106,27 @@
                                         // less and less, down to this share: not looking at the hill never wins
         hammer: [2.4, 3.2], soft: 0.8, gentle: 4, // but a small child who presses for the fun of it, and not as fast as this (presses a second), may beat one of them now and then: that one muffs this
                                         // share as often after all, and lines up this many metres further back. A level can have its own
-        home: 12,                       // he waves now only when he is this far ahead, and about to leave the picture
+        waits: 1,                       // the family's own waits, this many times as far
+        keep: 0.3,                      // of the metres egg nog wins you, this share is yours to keep: they don't ride to make up for it
+        home: 12,                       // over the last stretch he waves only when he is this far ahead, and about to leave the picture
+        awake: null,                    // Easy: a finger that presses less often than this (times a second, from and to) is asleep, and that is all he goes by, not by how much it gets over. Whoever
+                                        // taps now and then, a very small child, is then playing; and gentle and soft count for both of them, not only for the one behind
+    };
+
+    // ── easy, normal, hard ───────────────────────────────────────────────────────────────────
+    // What changes, from the numbers a hill has on Normal (p). up and down, the lean on their speed in the picture, are the same on all three: nobody wins or loses by cheating.
+    // A level can have its own for each (easy: {}, next to its pace), and S.plug.pace still has the last word.
+    const SKILL = {
+        // They line up well behind you whoever you are, and in good time; they muff more, even a long heap when they are only just ahead; they stop to wave sooner; and the day of his life comes
+        // half as often. But never touching, or a finger left down, still finds them well ahead
+        easy: p => ({
+            awake: [0.04, 0.12], away: 8, hammer: [3, 5], soft: 1,
+            ace: [-6, -6], chaser: [-9, -9], ready: 0.25, great: [p.great[0] / 2, p.great[1]],
+            loose: p.loose * 1.6, worst: 0.8, bigShare: 0.3, waits: 0.5, home: 7,
+        }),
+        normal: () => null,             // the game as it is
+        // They line up further ahead, muff half as much over the last stretch, and have the day of their lives more often
+        hard: p => ({ ace: p.ace.map(v => v + 6), chaser: p.chaser.map(v => v + 5), great: [Math.min(0.6, p.great[0] + 0.2), p.great[1]], loose: p.loose * 0.5 }),
     };
 
     function attach(S) {
@@ -121,7 +143,7 @@
         // whatever the hill is made of. One quick run against nobody, the first time a hill is met.
         const pars = new Map();
         function parOf(race) {
-            const T = race.Ts[1], c = race.c, key = [c.id, c.length, c.crests.length, race.me].join(' ');
+            const T = Object.assign({}, race.body, { nogUp: [0, 0] }), c = race.c, key = [c.id, c.length, c.crests.length, race.me].join(' ');
             if (pars.has(key)) return pars.get(key);
             const r = Object.assign(S.makeRider(race.me, c, T, c.start[1]), { events: null }), bot = S.makeBot({ sigma: 0.02, fooled: 0, thirst: 1 }, c, 7), at = [0], ups = [0];
             while (!r.done && r.tick < 60 * 150) { S.stepRider(r, bot(r, T, c), c, T); while (at.length * 5 <= r.x) { at.push(r.tick * DT); ups.push(r.uppahs); } }
@@ -133,7 +155,7 @@
         const glide = (pts, u) => { let i = 1; while (i < pts.length - 1 && u > pts[i][0]) i++; return lerp(pts[i - 1][1], pts[i][1], smooth((u - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]))); };
 
         function make(race) {
-            const P = Object.assign({}, PACE, race.hill && race.hill.pace, S.plug.pace), R = rng(race.seed * 7919 + 13), c = race.c, L = c.length, p = race.player, par = parOf(race);
+            const usual = Object.assign({}, PACE, race.hill && race.hill.pace), P = Object.assign({}, usual, SKILL[race.skill](usual), race.hill && race.hill[race.skill], S.plug.pace), R = rng(race.seed * 7919 + 13), c = race.c, L = c.length, p = race.player, par = parOf(race);
             // today's draw: which of the two is the one to beat, and which has a good day
             const two = [0, 2].map(i => ({ r: race.riders[i], style: (S.CAST[race.ids[i]] || FAMILY.snowman).style, help: 0, waved: 0, rest: 0, want: 0, sunk: 0, hat: -1, oops: -999, side: 1, since: -999 }));
             let ace = R() * (two[0].style.ace + two[1].style.ace) < two[0].style.ace ? 0 : 1, wrong = 0, swapAt = R() < 0.6 ? lerp(0.35, 0.65, R()) : 9;     // more often than not they change parts once anyway
@@ -149,23 +171,26 @@
                 }
                 return pts;
             }
-            let fell = -999, falls = 0;             // when you last muffed something, and how often so far
+            let saved = 0, won = 0;                 // the seconds and the metres egg nog has given you. The seconds are not taken for skill, or a mug would only make the other two ride better
+            const clock = () => race.tick * DT + saved;
+            let fell = -999, fellAt = -999, falls = 0;             // when you last muffed something, and how often so far
             const marks = [0], paces = [], free = [];         // when you got to each twentieth of the hill, how much slower than a very good run each took you, and the same for those where nothing had gone wrong
             const self = { two, par, lag: 0.08, usual: 0.05, knack: 0.05, dozed: 0, get ace() { return ace; }, step() {
-                if (p.muffs > falls) { falls = p.muffs; fell = race.tick; }
+                if (p.nog > 0 && !p.done) { saved += DT * p.nogOff; won += DT * p.nogOff * (p.air ? p.vx : p.v); }
+                if (p.muffs > falls) { falls = p.muffs; fell = race.tick; fellAt = clock(); }
                 const u = p.x / L, t = par.to(p.x);
-                if (!p.done) self.lag = Math.max(0, (race.tick * DT - t + 0.8) / (t + 10));      // you start as an ordinary rider, and it learns
+                if (!p.done) self.lag = Math.max(0, (clock() - t + 0.8) / (t + 10));      // you start as an ordinary rider, and it learns
                 if (u * 20 >= marks.length) {
-                    const n = marks.push(race.tick * DT) - 1, slow = (marks[n] - marks[n - 1]) / (par.to(n * L / 20) - par.to((n - 1) * L / 20)) - 1;
+                    const n = marks.push(clock()) - 1, slow = (marks[n] - marks[n - 1]) / (par.to(n * L / 20) - par.to((n - 1) * L / 20)) - 1;
                     paces.push(slow); paces.sort((a, b) => a - b); self.usual = Math.max(0, paces[n >> 1]);      // the middle one: one mistake makes nobody a worse rider
-                    if (fell * DT < (marks[n - 2] || 0)) { free.push(slow); self.knack = free.reduce((s, v) => s + v, 0) / free.length; }
+                    if (fellAt < (marks[n - 2] || 0)) { free.push(slow); self.knack = free.reduce((s, v) => s + v, 0) / free.length; }
                 }
                 if (u > 0.5) self.dozed = Math.max(self.dozed, few());       // and whoever wakes up late has still been asleep
                 wrong = two[1 - ace].r.x - two[ace].r.x > P.swap ? wrong + DT : 0;
                 if (u < P.let && (wrong > P.swapT || u > swapAt)) { ace = 1 - ace; wrong = 0; swapAt = 9; }
                 two.forEach((h, k) => lead(h, k, u));
             } };
-            const gap = h => h.r.x - p.x, off = h => gap(h) - h.want;           // how far ahead of you; and how far ahead of where he wants to be
+            const gap = h => h.r.x - p.x, off = h => gap(h) + P.keep * won - h.want;           // how far ahead of you; and how far ahead of where he wants to be
 
             function lead(h, k, u) {
                 const r = h.r, last = clamp((Math.max(u, r.x / L) - P.let) / (P.gone - P.let), 0, 1);       // 0 until the race to the line, 1 once it is on
@@ -181,15 +206,15 @@
                 if (Math.abs(d) > 1 && Math.sign(d) !== h.side) { h.side = Math.sign(d); h.since = race.tick; }
                 let to = glide(h.story, u);
                 if ((race.tick - h.since) * DT < P.stay) to = h.side > 0 ? Math.max(to, 2.5) : Math.min(to, -2.5);       // a pass is something that happened, not a flicker
-                const line = k === ace ? P.ace : P.chaser, ready = lerp(line[0], line[1], part(self.lag, P.lag)) + (k === ace ? great : -P.gentle * (idle() - hard()));
-                h.want = lerp(to, ready, smooth((u - P.let + 0.14) / 0.14)) + (p.uppahs ? P.away * self.dozed * smooth((u - 0.5) / 0.2) : 0);
+                const line = k === ace ? P.ace : P.chaser, ready = lerp(line[0], line[1], part(self.lag, P.lag)) + (k === ace ? great : 0) - (k === ace && !P.awake ? 0 : P.gentle * (idle() - hard()));
+                h.want = lerp(to, ready, smooth((u - P.let + P.ready) / P.ready)) + (p.uppahs || P.awake ? P.away * self.dozed * smooth((u - 0.5) / 0.2) : 0);
                 const his = two[1 - k].want;
                 if (k !== ace && Math.abs(h.want - his) < P.own) h.want = his + (h.want < his ? -P.own : P.own);
             }
             // 1. what he does about the next thing in his way
             function muff(h, other, last, k) {
                 const r = h.r, e = clamp(off(h) / P.band, -1, 1), too = (race.tick - fell) * DT < P.echo, like = Math.min(P.most, P.match * (self.usual + 0.03) * (p.x > P.even * L ? 1 : P.with[too ? 1 : 0]));
-                const now = (e > 0 ? lerp(like, P.most, e) : lerp(like, 0, -e)) * (gap(h) > 0 && gap(h) < P.big && costly(r) ? P.bigShare : 1), form = Math.min(P.worst, P.loose * h.form * lerp(P.ease[0], P.ease[1], part(self.knack, P.knack) * (1 - self.dozed))), his = form * lerp(1, k === ace ? P.best : lerp(P.soft, P.best, hard()), idle());
+                const now = (e > 0 ? lerp(like, P.most, e) : lerp(like, 0, -e)) * (gap(h) > 0 && gap(h) < P.big && costly(r) ? P.bigShare : 1), form = Math.min(P.worst, P.loose * h.form * lerp(P.ease[0], P.ease[1], part(self.knack, P.knack) * (1 - self.dozed))), his = form * lerp(1, k === ace && !P.awake ? P.best : lerp(P.soft, P.best, hard()), idle());
                 if (r.muffs > h.sunk) { h.sunk = r.muffs; h.oops = race.tick; }          // a heap, a swim, a branch, a roller, a snowball
                 if (r.deep) return;                             // too late to change his mind
                 r.slip = lerp(now, his, last) * (!too && (race.tick - other.oops) * DT < P.apart && e < 0.9 ? P.after : 1);      // one at a time, or you are left on your own
@@ -200,7 +225,7 @@
             const costly = r => c.things.some(t => t.kind === 'over' && (t.ref.long || t.wet) && t.b > r.x && t.a < r.x + 7);
             // is nobody looking? few: 0 for somebody who plays, 1 for a finger that hardly moves, or only now and then and to no use. idle: 1 too for one that never stops. hard: that as well, but not for a small child's
             const part = (v, [a, b]) => clamp((v - a) / (b - a), 0, 1), each = n => n / Math.max(10, race.tick * DT);
-            const of = n => n / Math.max(4, par.hops(p.x)), few = () => Math.max(1 - part(of(p.uppahs), P.idle), part(self.lag - of(p.swooshes), P.dozing) * (1 - part(each(p.uppahs), P.blind))), idle = () => Math.max(few(), part(each(p.uppahs), P.blind)), hard = () => Math.max(few(), part(each(race.edges.length / 2), P.hammer));
+            const of = n => n / Math.max(4, par.hops(p.x)), vain = () => part(self.lag - of(p.swooshes), P.dozing) * (1 - part(each(p.uppahs), P.blind)), few = () => P.awake ? 1 - part(each(race.edges.length / 2), P.awake) : Math.max(1 - part(of(p.uppahs), P.idle), vain()), idle = () => Math.max(few(), P.awake ? vain() : 0, part(each(p.uppahs), P.blind)), hard = () => Math.max(few(), part(each(race.edges.length / 2), P.hammer));
             const hatsNear = r => c.picks.find(q => q.high && q.low && q.x > r.x && q.x - r.x < P.hats);
             // A pair of hats is worth 25 m or more between two riders, so somebody has to go the same way as you. If you
             // have been there already, both take what you took. If he can guess what you will do (you only ever slide, or you
@@ -220,7 +245,7 @@
                 const r = h.r;
                 h.rest = Math.max(0, h.rest - DT);
                 if (r.wave) { h.waved += DT; if (h.waved > 2.4 || off(h) < 0 || hatsNear(r) || gap(h) < (last ? P.home - 3 : 2)) { r.wave = false; h.rest = gap(h) > P.far + P.edge[0] ? 0.4 : 2.5; } }
-                else if (gap(h) > (last ? P.home : h.style.waits) && off(h) > 2 && !h.rest && !r.air && !r.deep && !r.pack && !hatsNear(r)) { r.wave = true; h.waved = 0; }
+                else if (gap(h) > (last ? P.home : h.style.waits * P.waits) && off(h) > 2 && !h.rest && !r.air && !r.deep && !r.pack && !hatsNear(r)) { r.wave = true; h.waved = 0; }
             }
             // 3. a lean on his speed: small and slow while you can see him, more when you can't
             function lean(h, last) {
@@ -232,7 +257,7 @@
             return self;
         }
         S.plug.director = { make };
-        return { attach, FAMILY, PACE, make };
+        return { attach, FAMILY, PACE, SKILL, make };
     }
 
     if (isNode) module.exports = attach(require('./rules.js'));

@@ -68,10 +68,11 @@
         // bells: how near one you have to pass, up or down (on the snow, in the air along an arch), and how high it hangs over your path; metres between them along the snow and
         // along an arch; the push each gives, up to a top speed; and the whoosh for a whole trail: seconds, and more for every bell in it, and speed (for a trail
         // you have to hang on for: more). deck: the same for the bells on a bridge. There is no ice up there, so they push harder, and both roads are worth taking
-        ring: [0.45, 0.95], bellH: 0.4, lowGap: 2.2, arcGap: 1.2, bellV: 0.12, bellTop: 11, deckV: 0.6, deckTop: 13, tuneT: [0.4, 0.1], tuneV: [11.5, 12],
+        ring: [0.45, 1.1], bellH: 0.4, lowGap: 4.4, arcGap: 2.4, bellV: 0.24, bellTop: 11, deckV: 1.2, deckTop: 13, tuneT: [0.4, 0.2], tuneV: [11.5, 12],
         // and you carry them: up to so many, and so many fall out at every mishap. The more, the faster, all the time. Each of them: on the snow, m/s each second; in the air, this share of his speed;
-        // and this share more for the big throw off a ramp, or with a full bag the snow would be just as quick
-        bag: 10, spill: 3, bagA: 0.055, bagFly: 0.0021, bagRamp: 0.012,
+        // and this share more for the big throw off a ramp, or with a full bag the snow would be just as quick. There are 80 to 140 on a hill, and somebody who looks has his bag full a third of the way down it: with twice as many
+        // of them, and room for ten, that took a few seconds, and from then on they were worth nothing and a mishap cost nothing
+        bag: 20, spill: 5, bagA: 0.0275, bagFly: 0.00105, bagRamp: 0.006,
         // creek: how wide; or [the first floe, the others], and the gap before each: the first is a big one, for nobody comes at it at the same
         // speed. A belly this far over the near edge is not in yet, and this close to the far one is out already
         water: 7, floe: [4.8, 3.2], gap: [2.2, 1.8], edge: 0.35, brink: 0.5,
@@ -106,7 +107,7 @@
     // have put him further back: no hop of his is as slow as before (fly). And hop, hop, hop never puts him out of breath (tired). Whoever never presses has nothing from any of it.
     // His bells push him less in the air than elsewhere (bagFly): on top of all that, a child who drums would be home before a beginner who looks
     const SKILLS = ['easy', 'normal', 'hard'];
-    const HELP = { body: { lift: 0.7, tired: 99, bagFly: 0.001 }, times: { fly: 1.25 } };
+    const HELP = { body: { lift: 0.7, tired: 99, bagFly: 0.0005 }, times: { fly: 1.25 } };
 
     // ── hills ────────────────────────────────────────────────────────────────────────────────
     // A course is a string of rises. hill: up and over, L long and A high. bar: a striped bar across
@@ -186,7 +187,7 @@
     const LEVELS = [
         // 1. The very first race. Tap for a small bump, hold for a big one, and the bells show you which. Clap it: tap . tap . | tap tap HOOOLD
         {
-            name: 'BACK YARD', rival: 'papa', scene: { light: [0.2, 0], snow: 0.25 }, pace: { each: 0.0046, loose: 2.65, ace: [-7.6, -2.2], knack: [0.014, 0.045], soft: 0.5, gentle: 2, great: [0.08, 8]}, easy: { gentle: -1 },
+            name: 'BACK YARD', rival: 'papa', scene: { light: [0.2, 0], snow: 0.25 }, pace: { each: 0.0023, loose: 2.65, ace: [-7.6, -4.2], chaser: [-6, -6], knack: [0.014, 0.045], soft: 0.5, gentle: 2, great: [0.08, 8]}, easy: { gentle: 5 },
             parts: [
                 { from: 0, name: 'THE YARD', landmark: 'The washing line, with long johns frozen stiff on it. At every uppah near it the long johns kick both legs.' },
                 { from: 0.259, name: 'THE VEGETABLE PATCH', landmark: 'The doghouse, snow up to its door. At every uppah the dog pops his head out, snow on his nose, and says woof.' },
@@ -230,7 +231,7 @@
         // 2. Everything comes in threes, like the cows: three bumps, three hops over the creek, and a snowball that says it too. Clap it: moo moo moo . | moo
         // moo MOOOO
         {
-            name: 'MOO HILL', rival: 'gigi', scene: { light: [0.25, 0.6], snow: 0.25, mist: 0.3, moon: true }, pace: { each: 0.004, loose: 2.95, ace: [-4.4, -1.2], great: [0.15, 10], gentle: 1, soft: 0.65 }, easy: { gentle: 11, ace: [-5, -6] },
+            name: 'MOO HILL', rival: 'gigi', scene: { light: [0.25, 0.6], snow: 0.25, mist: 0.3, moon: true }, pace: { each: 0.002, loose: 2.95, ace: [-4.4, -3.2], chaser: [-6, -6], great: [0.15, 10], gentle: 1, soft: 0.65 }, easy: { gentle: 11, ace: [-5, -6] },
             parts: [
                 { from: 0, name: 'THE COW FIELD', landmark: 'Five cows along the fence, all looking at you. At every uppah near them they hop too, all four feet at once, and look surprised.' },
                 { from: 0.275, name: 'THE MILL CREEK', landmark: 'The old water mill. At every uppah its wheel gives a turn, tips out a bucketful and a duck comes down it.' },
@@ -275,7 +276,7 @@
         // 3. The door of the hat shop blew open and the hats are out. Hush under the boughs, slide with the wind, and choose your hat. Clap it: hush . hush .
         // HOP
         {
-            name: 'WRONG HAT', rival: 'dada', scene: { light: [0, 0.08], snow: 0.35, wind: 1.6 }, pace: { each: 0.0036, loose: 2.3, ace: [-7.5, 6.5], gentle: 8, soft: 1.9 }, easy: { gentle: 13 },
+            name: 'WRONG HAT', rival: 'dada', scene: { light: [0, 0.08], snow: 0.35, wind: 1.6 }, pace: { each: 0.0018, loose: 2.3, ace: [-7.5, 4.5], chaser: [-6, -6], gentle: 8, soft: 1.9 }, easy: { gentle: 13 },
             parts: [
                 { from: 0, name: 'THE WINDY LANE', landmark: 'The scarecrow. At every uppah his hat goes straight up, turns over once and comes down on his head again. Near the end of the lane it comes down on the crow.' },
                 { from: 0.258, name: 'THE PINE WOOD', landmark: 'The great pine, all its boughs loaded. At every uppah one bough lets go and springs up, and the owl on it pulls down his nightcap.' },
@@ -321,7 +322,7 @@
         // 4. Long glides against quick steps. A lake is the one place where the fastest thing you can do is nothing, and the next moment you have to be quick on
         // your feet. Clap it: gliiiide - step, step (long, short, short)
         {
-            name: 'MOOSE LAKE', rival: 'mama', scene: { light: [0.94, 1], aurora: true, moon: true, snow: 0.08, wind: 0.15 }, pace: { each: 0.0026, loose: 2.5, ace: [-4.8, 3.8], great: [0.29, 11], knack: [0.014, 0.026], gentle: 0, soft: 0.4, up: 0.5, leg: 60, stay: 35, ahead: [8.5, 12.5], behind: [-7, -6] }, easy: { gentle: 0 },
+            name: 'MOOSE LAKE', rival: 'mama', scene: { light: [0.94, 1], aurora: true, moon: true, snow: 0.08, wind: 0.15 }, pace: { each: 0.0013, loose: 2.5, ace: [-4.8, 1.8], chaser: [-6, -6], great: [0.29, 11], knack: [0.014, 0.026], gentle: 0, soft: 0.4, up: 0.5, leg: 60, stay: 35, ahead: [8.5, 12.5], behind: [-7, -6] }, easy: { gentle: 0 },
             parts: [
                 { from: 0, name: 'THE SHORE', landmark: 'A row of penguins with their skates on, waiting politely for the lake to open. At every uppah of yours the whole row hops, one after the other, and the last one is always late and sits down.' },
                 { from: 0.289, name: 'THE ICE', landmark: 'The moose, on skates, for the first time in his life. He slides along beside you with a leg going each way. At every uppah of yours he tries to jump too, and sits down. At the ramp he looks at the skates, takes them off, and lies on his belly.' },
@@ -364,7 +365,7 @@
         // 5. The hill is asleep. First you breathe with it, then you creep past it, and then, whatever you did, it sneezes. Clap it: innnnn - ouuuut (hold, two,
         // three - rest, two, three), then tip-toe, tap, tap, tip-toe, then a - a - CHOO, bump, bump, BUMP
         {
-            name: 'SNORE HILL', rival: 'domdom', scene: { light: [1, 0.74], mist: 0.15, snow: 0.35, wind: 0.2 }, pace: { each: 0.0038, loose: 3.3, ace: [-6.2, -3.6], chaser: [-8, -6.5], great: [0.16, 10], knack: [0.003, 0.05], gentle: 6, leg: 40, stay: 25, ahead: [7.5, 11.5], behind: [-7, -6] }, easy: { gentle: -3, ace: [-5, -6] },
+            name: 'SNORE HILL', rival: 'domdom', scene: { light: [1, 0.74], mist: 0.15, snow: 0.35, wind: 0.2 }, pace: { each: 0.0019, loose: 3.3, ace: [-6.2, -5.6], chaser: [-8, -7.5], great: [0.16, 10], knack: [0.003, 0.05], gentle: 6, leg: 40, stay: 25, ahead: [7.5, 11.5], behind: [-7, -6] }, easy: { gentle: 3, ace: [-5, -6] },
             parts: [
                 { from: 0, name: 'THE BLANKET', landmark: 'What you thought was a hill is a belly under a patchwork blanket, going up and down in time with the swells. At an uppah he smacks his lips, or gives one hiccup, and the whole belly wobbles.' },
                 { from: 0.267, name: 'THE BEARD', landmark: 'His beard is the wood you creep through, and an owl sits in his ear with a nightcap on. At every uppah the owl puts a wing to its beak, shh, and the ear twitches. The more you hop, the more his nose wrinkles.' },
@@ -412,7 +413,7 @@
         // 6. Everything you have learnt, on the way home to supper. One tune, tap, tap, HOLD, three times, each time quicker, and your hops switch the lights
         // on. Clap it: tap, tap, HOOOLD (short, short, long), three times, each time quicker
         {
-            name: 'HOME TIME', rival: 'mario', scene: { light: [0.62, 1], moon: true, snow: 0.3, wind: 0.25 }, pace: { each: 0.0028, loose: 2.45, ace: [-4, 6], chaser: [-5.5, -6], great: [0.29, 10], gentle: 6, leg: 40, stay: 35, ahead: [8.5, 12.5], behind: [-6, -5] }, easy: { gentle: 8, ace: [-4.8, -6] },
+            name: 'HOME TIME', rival: 'mario', scene: { light: [0.62, 1], moon: true, snow: 0.3, wind: 0.25 }, pace: { each: 0.0014, loose: 2.45, ace: [-4, 4], chaser: [-5.5, -7], great: [0.29, 10], gentle: 6, leg: 40, stay: 35, ahead: [8.5, 12.5], behind: [-6, -5] }, easy: { gentle: 8, ace: [-4.8, -6] },
             parts: [
                 { from: 0, name: 'LAST LIGHT', landmark: 'The village, small and dark, down in the valley. At every uppah of yours one more window lights up, with a tiny pling. Somebody down there has heard you.' },
                 { from: 0.256, name: 'THE WOODS', landmark: 'Lanterns on strings between the trees, and a fox who carries one in his teeth. At every uppah the next lantern goes on ahead of you, and the fox hops. Over the brook the lanterns hang on the bridge.' },

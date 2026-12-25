@@ -11,7 +11,7 @@ Pick one, two or three snowflakes (easy, normal, hard) and a character. Then the
 - **Tap**: Uppah! A small hop, over a short heap of snow.
 - **Hold**: a big one, over a long heap or a creek. **Let go** to come down.
 - **Follow the bells.** They always hang on the right answer: low means stay down, a small arch means tap, a big arch means hold.
-- **Keep the bells.** You carry up to ten, and each one makes you slide a little faster. A crash shakes three out: a heap, the water, a big snowball, a snowman. The number is at the top of the picture. Under it stand the orange arrows that mean fast: one, two, and three at ten, when it all turns to gold.
+- **Keep the bells.** You carry up to twenty, and each one makes you slide a little faster. A crash shakes five out: a heap, the water, a big snowball, a snowman. The number is at the top of the picture. Under it stand the orange arrows that mean fast: one at four bells, two at twelve, and three at twenty, when it all turns to gold.
 - Miss, and you plough through the heap or get wet. It costs a second or two, never the race.
 - Never touching the screen still gets you to the finish.
 
@@ -37,16 +37,16 @@ One for each of the family. The first four bring something new; the last two put
 
 | | Length | What is new | Practised | Beginner | Never touching |
 | --- | --- | --- | --- | --- | --- |
-| 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 49 s | 59 s | 67 s |
-| 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 69 s | 79 s |
+| 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 49 s | 59 s | 69 s |
+| 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 70 s | 79 s |
 | 3 Wrong Hat | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
-| 4 Moose Lake | 591 m | a fork: the bridge or the ice | 52 s | 63 s | 73 s |
+| 4 Moose Lake | 591 m | a fork: the bridge or the ice | 51 s | 64 s | 74 s |
 | 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |
-| 6 Home Time | 671 m | one tune three times, each time quicker | 57 s | 72 s | 84 s |
+| 6 Home Time | 671 m | one tune three times, each time quicker | 57 s | 73 s | 85 s |
 
 What helps, and what doesn't:
 
-- **Bells** are like the coins in a kart game: they help all the way down, not in one push. At ten the wind rushes by, there are small bells on your belt, and you leave golden tracks in the snow. Branches cost none, and what has fallen out stays in the snow. The rivals carry bells by the same rule.
+- **Bells** are like the coins in a kart game: they help all the way down, not in one push. There are 80 to 140 on a hill, and somebody who rides well has twenty about a third of the way down. Then the wind rushes by, and you leave golden tracks in the snow. Branches cost none, and what has fallen out stays in the snow. The rivals carry bells by the same rule.
 - **Egg nog** pushes you along for 2 seconds, on top of the speed you have. The further behind you are, the harder it pushes. Orange arrows show which mug is yours, and stream out behind whoever is being pushed for as long as it lasts. Whoever drinks yells EGG NOG! It lies in the snow or comes in a present.
 - **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or a snowball to throw, and are kindest to whoever is behind.
 - **The top hat** is the magic one: 3 seconds of Jack Frost at your back, straight through any heap.

@@ -109,8 +109,8 @@
         beat: 4,                        // whoever does press as fast as that rings bells enough, without looking for them: both line up this much further ahead of him. Not on Easy
         waits: 1,                       // the family's own waits, this many times as far
         keep: 0.3,                      // of the metres egg nog wins you, this share is yours to keep: they don't ride to make up for it
-        each: 0.0036, hold: 0.1,        // the same for the bells: each one you carry makes you about this share quicker (every level has its own, for it is not the same on all), and of the
-        bags: 8.5,                      // metres that wins you this share is yours, counted from the bag somebody who looks usually has: more bells than that and they let you have a little more
+        each: 0.0018, hold: 0.1,        // the same for the bells: each one you carry makes you about this share quicker (every level has its own, for it is not the same on all), and of the
+        bags: 14,                       // metres that wins you this share is yours, counted from the bag somebody who looks usually has: more bells than that and they let you have a little more
         home: 12,                       // over the last stretch he waves only when he is this far ahead, and about to leave the picture
         awake: null,                    // Easy: a finger that presses less often than this (times a second, from and to) is asleep, and that is all he goes by, not by how much it gets over. Whoever
                                         // taps now and then, a very small child, is then playing; and gentle and soft count for both of them, not only for the one behind

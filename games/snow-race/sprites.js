@@ -124,7 +124,7 @@
         }
         // something from the props, on a canvas of its own. big: twice the size, corners rounded off; or a number, for any size between
         function prop(name, big) {
-            const key = 'prop' + name + (+big || 0), old = cache.get(key); if (old) return old;
+            const key = 'prop' + name + (big === true ? 2 : big || 1), old = cache.get(key); if (old) return old;
             const p = ART.props && ART.props[name]; if (!p) return null;
             let a = cutOut(p), w = p[2], h = p[3], k = big === true ? 2 : big || 1;
             if (k === 2) { a = twice(a, w, h); w *= 2; h *= 2; }

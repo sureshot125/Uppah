@@ -1652,9 +1652,9 @@
     }
     // ── the bells you carry ──────────────────────────────────────────────────────────────────
     // The rules count them (r.bag, at most FULL) and make him faster by them; here one sees it. A bell and a number at the top of the picture, and what you
-    // ring flies there. Under the number stand the arrows of the polished ice and the egg nog, the sign for fast: one, two, and three at ten, when all of it is gold and
-    // glows. Whoever has ten wears some round his middle and leaves light in the snow. Whoever comes to grief drops a few.
-    const FULL = 10, LEAVE = 0.16, WAY = 0.42, SHINE = 0.9, GOLD = '#ffe100', swift = n => n >= FULL ? 3 : n >= 6 ? 2 : n >= 2 ? 1 : 0;      // seconds a bell you have rung goes on hanging there, how long it is on its way, and how long the light lies in the snow. swift: so many arrows
+    // ring flies there. Under the number stand the arrows of the polished ice and the egg nog, the sign for fast: one, two, and three with a full bag, when all of it is gold
+    // and glows. Whoever has his bag full leaves light in the snow. Whoever comes to grief drops a few.
+    const FULL = S.TUNE.bag, LEAVE = 0.16, WAY = 0.42, SHINE = 0.9, GOLD = '#ffe100', swift = n => n >= FULL ? 3 : n >= FULL * 0.6 ? 2 : n >= FULL * 0.2 ? 1 : 0;      // seconds a bell you have rung goes on hanging there, how long it is on its way, and how long the light lies in the snow. swift: so many arrows
     let purse = {};      // this race's: what flies to the number, what tumbles over the snow, where the light lies
     const mine = () => purse.race === G.race ? purse : purse = { race: G.race, fly: [], lost: [], wake: [], bag: 0, seen: 0, hop: 0, shake: 0, nod: 0 };
     const belled = () => six() && G.race.c.bells.length > 0, leaves = b => mine().fly.some(f => f.b === b && f.x !== undefined);      // leaves: it is on its way there
@@ -1667,7 +1667,7 @@
                 if (e.type === 'spill') spill(r, i, z, v, e.n);
                 if (e.type === 'full') puff(r.x, r.y + 0.8, z, me ? 5 : 2, { w: 1.6, sp: 4, vx: v, vy: 2.4, life: 0.6, star: true });
                 if (!me || e.type !== 'bell') continue;
-                if (r.bag > q.bag) { q.bag++; q.fly.push({ b: c.bells[e.i], t: 0 }); } else q.nod = 0.3;      // it flies only while there is room for it. Afterwards that would be three a second, all the way down
+                if (r.bag > q.bag) { q.bag++; q.fly.push({ b: c.bells[e.i], t: 0 }); } else q.nod = 0.3;      // it flies only while there is room for it. Afterwards that would be two a second, all the way down
             }
             if (me && r.bag !== q.bag) { if (r.bag < q.bag) q.fly.length = 0; q.bag = r.bag; }
             // light in the snow, on either side of him: it stays where he left it, and pales
@@ -1684,7 +1684,7 @@
         const n = clamp(q.bag - q.fly.length, 0, FULL);
         if (swift(n) !== swift(q.seen)) q.pop = n > q.seen ? 0.3 : 0; q.pop = Math.max(0, (q.pop || 0) - DT);
         if (n > q.seen && G.mode === 'race') { q.hop = 0.2; if (n === FULL) { q.gold = 0.5; q.gust = 0.7; whoosh(500, 2100, 0.4, 0.3); [1047, 1319, 1568].forEach((f, k) => note(f, k * 0.07, 0.3, 0.05, 'triangle')); } }
-        if (q.gust > 0) { const p = race.player; q.gust -= DT; if (!calm && race.tick % 2) puff(p.x + 3, p.y + RP() * 1.9 - 0.1, laneZ(1, p.x, p.route === 'high') + 0.3, 1, { vx: 0, vy: 0, r: 3.2, life: 0.45, star: 'wind' }); }      // the tenth: the wind goes by him all at once
+        if (q.gust > 0) { const p = race.player; q.gust -= DT; if (!calm && race.tick % 2) puff(p.x + 3, p.y + RP() * 1.9 - 0.1, laneZ(1, p.x, p.route === 'high') + 0.3, 1, { vx: 0, vy: 0, r: 3.2, life: 0.45, star: 'wind' }); }      // the last one that fits: the wind goes by him all at once
         q.gold = Math.max(0, (q.gold || 0) - DT); q.seen = n;
         q.lost = q.lost.filter(b => { // they hop over the snow behind him, roll out, and are gone
             const g = S.groundY(c, b.route, b.x), wet = b.route === 'low' && S.waterAt(c, b.x); b.t += DT; b.vy -= 11 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.turn += b.vx * DT / 0.42;
@@ -1718,25 +1718,6 @@
         }
         ctx.globalAlpha = 1;
     }
-    // Three small bells on a band round his middle, red, or cream on whoever wears red himself. Where that is, his picture says: the middle of all there is of him behind his head
-    const TINY = ['..11..', '.1431.', '143331', '133321', '111111', '.1321.', '..11..'], TINT = { 1: INK, 2: '#d6a43e', 3: '#fcc72c', 4: '#ffec96' }, waists = new WeakMap(), BAND = { ansel: '#fff6e0', gigi: '#fff6e0', dada: '#fff6e0' };
-    let tiny = null;
-    function waist(f, bones) {
-        if (bones) { const a = (bones.tilt || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a); return { x: f.fx - 27 * cs + 5 * sn, y: f.fy + 27 * sn + 5 * cs, ux: sn, uy: cs, a: -8, b: 8 }; }      // the snowman is drawn afresh every time, but his bones know how he lies
-        let w = waists.get(f.c); if (w) return w;
-        const W = f.c.width, H = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, W, H).data, hx = f.ox + f.fx, hy = f.oy + f.fy - 4, on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 127; let n = 0, mx = 0, my = 0;
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x, y) && (x - hx) * (x - hx) + (y - hy) * (y - hy) > 400 && x < hx) { n++; mx += x; my += y; }
-        if (!n) { mx = hx - 26; my = hy + 8; n = 1; } mx = lerp(mx / n, hx, 0.18); my = lerp(my / n, hy + 8, 0.18);
-        const far = Math.hypot(hx - mx, hy + 8 - my) || 1, ux = (hx - mx) / far, uy = (hy + 8 - my) / far, reach = s => { let k = 0; while (k < 14 && on(Math.round(mx - uy * s * (k + 1)), Math.round(my + ux * s * (k + 1)))) k++; return k * s; };
-        w = { x: mx - f.ox, y: my - f.oy, ux: -uy, uy: ux, a: reach(-1), b: reach(1) }; waists.set(f.c, w); return w;
-    }
-    function belt(r, i, s) {
-        if (!(r.bag >= FULL) || r.pack > 0 || r.roll > 0 || r.swim || !s.fr.c) return;
-        if (!tiny) { tiny = document.createElement('canvas'); tiny.width = 6; tiny.height = 7; const g = tiny.getContext('2d'); TINY.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = TINT[ch]; g.fillRect(x, y, 1, 1); } })); }
-        const w = waist(s.fr, r.id === 'snowman' && G.moods[i].bones), at = k => [Math.round(s.x + w.x + w.ux * k), Math.round(s.y + w.y + w.uy * k)];
-        for (let k = w.a; k <= w.b; k++) { const [x, y] = at(k); rect(x - 1, y, 3, 1, BAND[r.id] || '#d02228'); }
-        for (let k = 0; k < 3; k++) { const [x, y] = at(lerp(w.a + 2, w.b - 1, k / 2)); ctx.drawImage(tiny, x - 3, y - 3); }
-    }
     // Where the bell and the number stand: beside the two faces of the start, or, where there is no room for that, under the mute button. Never over a face, its metres or a title
     function hook() {
         const k = W / window.innerWidth, mute = Math.round(60 * k), x = (W >> 1) + 56;
@@ -1762,15 +1743,15 @@
             if (f.x === undefined) continue; const u = smooth(clamp((f.t - LEAVE) / WAY, 0, 1)), v = 1 - u, tx = x + 10, ty = y + 14, p = rig.prop('bell' + [2, 1, 2, 3][Math.floor(f.t * 14) & 3], u < 0.3 ? true : u < 0.6 ? 1.5 : 1);
             ctx.drawImage(p.c, Math.round(v * v * (v + 3 * u) * f.x + u * u * (u + 3 * v) * tx) - p.ax, Math.round(v * v * v * f.y + 3 * v * v * u * lerp(f.y, ty, 0.6) + 3 * v * u * u * lerp(ty, f.y, 0.45) + u * u * u * ty) - p.ay);
         }
-        if (q.gold > 0) for (let k = 0; k < 4; k++) pic('sparkle' + (1 + Math.min(2, (0.5 - q.gold) * 6 | 0)), x + 12 + [-20, 14, -14, 26][k], y + 14 + [-6, -15, 15, 22][k], true);      // once, as the tenth comes
+        if (q.gold > 0) for (let k = 0; k < 4; k++) pic('sparkle' + (1 + Math.min(2, (0.5 - q.gold) * 6 | 0)), x + 12 + [-20, 14, -14, 26][k], y + 14 + [-6, -15, 15, 22][k], true);      // once, as the bag is full
     }
     // At the finish: how many you have rung on this hill, of how many there are, and a star if you never had more. Each of the family has a best of his own: the bells
     // hang where a rider's own hops go, so there are a few more of them for one than for another
     // Where the road splits you can only take one: of the two rows of bells there the longer one counts
     const most = c => c.forks.reduce((n, f) => { const on = c.bells.filter(b => b.x > f.x0 && b.x < f.end), high = on.filter(b => b.route === 'high').length; return n - Math.min(high, on.length - high); }, c.bells.length);
     function rungs(keep) {
-        const race = G.race, id = bestKey() + '-' + race.player.id, n = race.player.bells, all = Math.max(n, most(race.c)), best = book('bells'), old = Number.isInteger(best[id]) && best[id] > 0 && best[id] <= all ? best[id] : 0;
-        if (keep) { G.star = opt.drive === 'you' && !G.test && !G.slowed && n > 0 && n >= old; if (G.star) store.set('bells', Object.assign(best, { [id]: n })); return; }
+        const race = G.race, id = bestKey() + '-' + race.player.id, n = race.player.bells, all = Math.max(n, most(race.c)), best = book('rung'), old = Number.isInteger(best[id]) && best[id] > 0 && best[id] <= all ? best[id] : 0;
+        if (keep) { G.star = opt.drive === 'you' && !G.test && !G.slowed && n > 0 && n >= old; if (G.star) store.set('rung', Object.assign(best, { [id]: n })); return; }
         const box = $('rung'); box.hidden = !belled() || race.player.bag === undefined; if (box.hidden) return;
         const g = $('rungbell').getContext('2d'), a = rig.prop('bell2'); g.clearRect(0, 0, 12, 14); g.drawImage(a.c, 0, 0);
         $('rungsay').textContent = n + ' / ' + all; const star = G.star && !G.replaying; $('rungstar').style.display = star ? '' : 'none'; $('rungbest').textContent = !star && old ? 'BEST ' + old : '';
@@ -1946,7 +1927,7 @@
             if (!under(r, i)) rider(r, i, spots[i]);
             else if (room(r) < 2.3) { ctx.globalAlpha = 2.3 - room(r); rider(r, i, spots[i]); ctx.globalAlpha = 1; }      // where the bridge comes down he fades through it, not pops
             if (r.mound) pushed(r, spots[i], L);
-            if (belled()) { if (!under(r, i)) belt(r, i, spots[i]); lost(i); } wear(r, i, spots[i]); shows(i);
+            if (belled()) lost(i); wear(r, i, spots[i]); shows(i);
             drawPuffs(L, -1, k ? spots[ORDER[k - 1]].z + 0.45 : -99, k < 2 ? spots[i].z + 0.45 : 99);
             bars.forEach(b => barSlice(b, cuts[k], cuts[k + 1], L, r.air ? 0 : clamp((1.7 - Math.abs(r.x - b.x)) / 0.4, 0, 1)));
             for (const b of c.boughs) if (shown(b.x, 4)) branch(b, i);      // over his back, and behind whoever is nearer

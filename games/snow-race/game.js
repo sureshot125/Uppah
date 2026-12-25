@@ -984,8 +984,9 @@
     }
     // The music (music.js) has its own way out, so it plays behind the title too. It is told what is going on and does the
     // rest itself; it may be missing, and if something in it breaks the race goes on without it. score() says how things stand and may be
-    // called as often as you like. fresh: a race has just begun, so the music begins again as well.
-    const band = (what, ...a) => { try { if (window.SnowMusic && snd.ac) window.SnowMusic[what](...a); } catch (e) { console.error(e); } };
+    // called as often as you like. fresh: a race has just begun, so the music begins again as well. Two questions it answers: is there
+    // a piece for this finish (fanfare, then no jingle), and by how many semitones must bells and tunes, written in C, move to fit it (key)?
+    const band = (what, ...a) => { try { if (window.SnowMusic && snd.ac) return window.SnowMusic[what](...a); } catch (e) { console.error(e); } };
     function score(fresh) {
         if (!G.race) return;
         band('on', opt.music && !opt.mute); band('pause', !!G.paused); muffled(true);
@@ -1020,7 +1021,7 @@
     // to: where it glides, or a list of places on the way. Struck, it rings off. With soft it is a voice: it swells up so many
     // seconds, keeps on and dies away; and a sawtooth then has a mouth, which takes the buzz off.
     function note(freq, at, dur, vol, type, to, soft) {
-        const ac = snd.ac; if (!ac) return;
+        const ac = snd.ac; if (!ac) return; if (!to && !soft) freq = Math.min(freq * Math.pow(2, (band('key') || 0) / 12), ac.sampleRate / 2);      // what rings goes along with the music; voices and slides don't
         const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at, way = to ? [].concat(to) : [];
         o.type = type || 'square'; o.frequency.setValueAtTime(freq, t); way.forEach((f, i) => o.frequency.exponentialRampToValueAtTime(f, t + dur * (i + 1) / way.length));
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (soft || 0.004));
@@ -1679,7 +1680,7 @@
         // a rival far out of the picture is brought to just outside it, or the winner's lap starts alone
         const p = race.player, edge = (W - cam.ax) / cam.S + 5;
         race.riders.filter(r => r !== p && r.done && !r.air).sort((a, b) => b.done - a.done).forEach((r, k) => { r.x = Math.min(r.x, p.x + edge + k * 3); G.prev[race.riders.indexOf(r)].x = r.x; });
-        jingle(mine.place);
+        if (!band('fanfare', mine.place)) jingle(mine.place);       // before ui(), which tells the music that the race is over
         ui();
     }
     // Same race, same inputs: compare cameras and light on an identical run.
@@ -2027,6 +2028,7 @@
         ['wait', 'Rivals wait', [[true, 'Yes'], [false, 'No']], 'Far ahead, they sit up and wave. Same body, same physics.', true],
         ['hand', 'Show the hand', [['first', 'First race'], [true, 'Always'], [false, 'Never']], 'It presses when a good rider would. On Easy, First race means every race.'],
         ['slow', 'Speed', [[false, 'Full'], [true, 'Half']], ''],
+        ['music', 'Music', [[true, 'On'], [false, 'Off']], 'The bells and the shouting stay. The loudspeaker button is for everything at once.'],
     ];
     function fill() {
         const box = $('choices'); box.textContent = '';

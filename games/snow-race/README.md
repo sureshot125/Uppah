@@ -16,7 +16,7 @@ Pick one, two or three snowflakes (easy, normal, hard) and a character. Then the
 
 You are the one with the gold ring and the yellow arrow. Somebody who is out of the picture shows as a face at the edge, with how many metres ahead or behind.
 
-After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. P or Escape pauses, M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
+After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. P or Escape pauses, M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, music, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
 
 ## Easy, normal, hard
 
@@ -124,6 +124,7 @@ The look-back poses are drawings of their own, with the head really turned round
 - `game.js`: drawing, sound, input. It can't change a result.
 - `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
+- `music.js`: plays the music in `music/` and changes it with the screen and the hill. Without it the game runs on, silent but for its own sounds. `make_music.py` cuts the pieces out of longer recordings, sets them to one loudness and finds where each one loops.
 - `places.js`: what stands along each hill and answers when you go up: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the house with the lights. The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`; the elves who sit on top of it all are in `places_elves.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. The people who cheer are in `places_people.js`: a small table at its top says who is there and for whom each of them cheers.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
@@ -159,4 +160,4 @@ These are the first two hills. The six have their own numbers: `SIX` and each le
 
 A recorded ghost to race against, two players, a proper finish photo, and family voices.
 
-Not yet tried on a physical phone, or by a child, and the newest sounds have been measured but not listened to.
+Not yet tried on a physical phone, or by a child, and the newest sounds and the cuts in the music have been measured but not listened to.

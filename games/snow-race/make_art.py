@@ -3,8 +3,9 @@
     python games/snow-race/make_art.py            (standard library only)
 
 Reads art/source/*.png and writes art/sheet.png (the cut-outs at mockup resolution, to look at)
-and art.js (the same sheet as a data URI plus its boxes, which is what the game loads, so it also
-runs from a file:// page). The game builds every pose, tilt and scarf flutter from these cut-outs.
+and art.js (the same sheet as a data URI plus its boxes, but with nothing on it except what the game
+still uses, USED below; that is what the game loads, so it also runs from a file:// page). The game
+builds every pose, tilt and scarf flutter of the snowman from his cut-out.
 
 Outlines below are traced by hand on a 2x view of the mockup; `at` is where that view starts.
 Gigi has no belly-sliding drawing yet: she is her storyboard head on Ansel's body, dyed purple.
@@ -71,7 +72,8 @@ def write_png(path, w, h, img):
         return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     out = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 3, 0, 0, 0)) + chunk(b'PLTE', plte)
            + chunk(b'tRNS', b'\0') + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
-    open(path, 'wb').write(out)
+    if path:
+        open(path, 'wb').write(out)
     return out
 
 
@@ -192,6 +194,11 @@ GIGI = [(190, 168), (120, 166), (78, 156), (52, 134), (58, 104), (112, 80), (150
 CABIN = [(465, 176), (482, 152), (526, 147), (526, 133), (541, 133), (541, 145), (564, 143), (596, 180), (586, 186), (583, 207), (470, 207)]
 
 
+# The others are sprites by now (pack_riders.py), and what isn't used only makes the game start later. These two keep
+# their places, and the sheet its size: when they are drawn larger or smaller, a graphics chip rounds by where they are
+USED = ('snowman', 'cabin')
+
+
 def main():
     _, _, bridge = read_png(os.path.join(SRC, 'bridge_mockup.png'))
     _, _, story = read_png(os.path.join(SRC, 'storyboard_descent.png'))
@@ -215,17 +222,21 @@ def main():
                 body[x, y] = (110, 54, 166)
     parts['gigi'] = {**body, **head}
 
-    sheet, boxes, y0, width = {}, {}, 0, 0
+    sheet, used, boxes, y0, width = {}, {}, {}, 0, 0
     for name, img in parts.items():
         img = reduce_colours(img)
         xs, ys = [p[0] for p in img], [p[1] for p in img]
         x1, y1 = min(xs), min(ys)
         w, h = max(xs) - x1 + 1, max(ys) - y1 + 1
-        sheet.update({(x - x1, y - y1 + y0): c for (x, y), c in img.items()})
-        boxes[name] = [0, y0, w, h]
+        laid = {(x - x1, y - y1 + y0): c for (x, y), c in img.items()}
+        sheet.update(laid)
+        if name in USED:
+            used.update(laid)
+            boxes[name] = [0, y0, w, h]
         y0 += h + 1
         width = max(width, w)
-    png = write_png(os.path.join(HERE, 'art', 'sheet.png'), width, y0, sheet)
+    write_png(os.path.join(HERE, 'art', 'sheet.png'), width, y0, sheet)
+    png = write_png(None, width, y0, used)
     js = ('// Written by make_art.py from art/source/. Don\'t edit by hand.\n'
           'window.SnowArt = {\n    boxes: ' + json.dumps(boxes) + ',\n'
           "    sheet: 'data:image/png;base64," + base64.b64encode(png).decode() + "',\n};\n")

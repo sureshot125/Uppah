@@ -45,8 +45,8 @@
         W = Math.ceil(w / k); H = Math.ceil(h / k);
         view.width = W; view.height = H;
         view.style.width = W * k / dpr + 'px'; view.style.height = H * k / dpr + 'px';
-        [terC, terX, terI, ter] = buffer();
-        [shC, shX, shI, sh] = buffer();
+        [terC, terX, terI, ter] = buffer(); snow.x1 = snow.x0;       // an empty one: nothing of the hill is on it yet
+        [shC, shX, shI, sh] = buffer(); shelf.x0 = shelf.x1 = shelf.y0 = shelf.y1 = 0;
         bg.key = '';
         ctx.imageSmoothingEnabled = false;
     }
@@ -136,14 +136,14 @@
     // ── riders: whole drawn pictures (sprites.js), or for the snowman the bones in rig.js ─────
     const HEAD = [88, 0, 122, 112];                         // the snowman's, on the sheet
     let sheet = null, rig = null;
-    function loadArt() {
+    function loadArt() { // the riders. The hills come after them (PLACES.load, at the very end)
         return new Promise((ok, no) => {
             const im = new Image();
             im.onload = () => {
                 const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
                 const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
                 sheet = { im, w: im.width, h: im.height, px: new Uint32Array(x.getImageData(0, 0, im.width, im.height).data.buffer) };
-                try { rig = RIG.load(sheet, ART.boxes); Promise.all([rig.ready, PLACES && PLACES.load()]).then(() => ok(), no); } catch (e) { no(e); }
+                try { rig = RIG.load(sheet, ART.boxes); rig.ready.then(() => ok(), no); } catch (e) { no(e); }
             };
             im.onerror = no; im.src = ART.sheet;
         });
@@ -391,7 +391,7 @@
         const d = G.lay.dip; G.rocks = G.rocks.filter(q => {
             const t = (G.race.tick - q.at) * DT, v = t > 0.7 ? 0 : 0.16 * Math.sin(t * 9) * Math.exp(-t * 3.5);
             for (let k = cell(q.a); k <= cell(q.b); k++) d[k] = v;
-            spoil(q.a - 0.5, q.b + 0.5, -4.5, 4.5);
+            tread(q.a - 0.5, q.b + 0.5, -5, SIDE);
             return t <= 0.7;
         });
     }
@@ -416,22 +416,33 @@
     // a few dozen columns a frame instead of all 800. snow.px holds them as colour numbers, not colours, so
     // nightfall and running water only change the paint-box (dye). It is a ring both ways: column w of the
     // hill lies at w & cm, and row r (counted from the foot of the hill's own zero, not the picture's) at r & rm.
-    const snow = { px: null, who: null, lo: null, hi: null, w: 0, h: 0, cb: 0, cm: 0, rm: 0, lay: null, trail: null, L: null, flow: -1, bend: null };
+    // terC is a ring too, as big as the picture, and in colours: what was in the picture a frame ago (columns x0 to x1,
+    // rows y0 to y1) is still on it, so only what has come in or changed (old) is carried over (ink), and hill() lays it down.
+    // When the paint-box changes, the columns are coloured again: all of them as night falls, those with water in them as it runs.
+    // For each column: wet, whether water runs in it; lap, whether it was painted a lap ago; z0 and z1, where somebody has
+    // just left his track; and how far column() had come at SIDE (at, ymin, last, below), so that it can go on from there.
+    const snow = { px: null, who: null, lo: null, hi: null, old: null, wet: null, lap: null, z0: null, z1: null, at: null, ymin: null, last: null, below: null, w: 0, h: 0, cb: 0, cm: 0, rm: 0, lay: null, trail: null, L: null, flow: -1, bend: null, x0: 0, x1: 0, y0: 0, y1: 0 };
     const NOBODY = -0x80000000, ROOM = 96, BACK = 512, DYES = 16, dye = new Uint32Array(DYES + TX * TZ);
-    const cHi = 1, cMid = 2, cLo = 3, cDeep = 4, cWall = 5, cBankHi = 6, cBankLo = 7, cIceHi = 8, cIceMid = 9, cIceLo = 10, cWaterLo = 11, cOrange = 12, cBlack = 13, cRed = 14;
-    const spoil = (x0, x1, z0, z1) => { // whatever shows between x0 and x1, z0 and z1 has changed
-        if (snow.who) for (let w = Math.floor((x0 - z1 * SKEW) * PX) - 1, end = Math.ceil((x1 - z0 * SKEW) * PX) + 1; w <= end; w++) if (snow.who[w & snow.cm] === w) snow.who[w & snow.cm] = NOBODY;
+    const cHi = 1, cMid = 2, cLo = 3, cDeep = 4, cWall = 5, cBankHi = 6, cBankLo = 7, cIceHi = 8, cIceMid = 9, cIceLo = 10, cWaterLo = 11, cOrange = 12, cBlack = 13, cRed = 14, SIDE = 4.5;      // SIDE: nothing on the snow ever changes nearer than that
+    const tread = (x0, x1, z0, z1) => { // what lies between x0 and x1, z0 and z1 has changed, a track in the snow or a floe: only that is painted again
+        if (snow.who) for (let w = Math.floor((x0 - z1 * SKEW) * PX) - 1, end = Math.ceil((x1 - z0 * SKEW) * PX) + 1; w <= end; w++) { const cx = w & snow.cm; if (snow.who[cx] === w) { snow.z0[cx] = Math.min(snow.z0[cx], z0); snow.z1[cx] = Math.max(snow.z1[cx], z1); } }
     };
-    function column(w, lo, hi) { // near to far, height first, and colour only for what shows
+    function column(w, lo, hi, far, near) { // near to far, height first, and colour only for what shows. far, near: only between these, on a column that is there already
         const c = G.race.c, lay = snow.lay, low = c.low, S1 = cam.S, n = c.n, ice = c.ice, sunAt = lay.sun, halfs = lay.half, mids = lay.mid, lanes = lay.lane, base = c.base, trail = snow.trail;
         const dz = 1 / (S1 * cam.s), hc = S1 * cam.c, zs = S1 * cam.s, slope = G.race.T.slope, len = c.length, zNear = snow.near, bend = snow.bend, last0 = bend.length - BACK;
         const skin = lay.skin, plain = lay.plain, wet = lay.wet, slab = lay.slab, size = lay.size, dip = lay.dip, px = snow.px, cb = snow.cb, rm = snow.rm, cx = w & snow.cm, wx0 = w / S1;
-        snow.who[cx] = w; snow.lo[cx] = lo; snow.hi[cx] = hi;
-        // start where the snow is sure to be below the last row wanted
-        const high = x => x < 0 ? low[0] - slope * x : low[Math.min(n - 1, x / STEP | 0)];
-        let up = high(wx0); for (let x = wx0, end = wx0 + ((hi + up * hc) / zs + 12) * SKEW; x < end; x += 0.4) up = Math.max(up, high(x));
-        let ymin = hi, below = -1e9, last = hi;             // below: how far under the last row the last hidden step was; last: ymin before rounding
-        for (let i = Math.max(-BACK, Math.floor((zNear - (hi + up * hc) / zs) / dz) - 3); i < last0 && ymin > lo; i++) {
+        const part = near !== undefined, end = part ? Math.min(last0, Math.ceil((zNear - far) / dz) + 1) : last0;
+        let ymin = hi, below = -1e9, last = hi, i, side = -1e9;             // below: how far under the last row the last hidden step was; last: ymin before rounding
+        snow.old[cx] = 1; snow.z0[cx] = 99; snow.z1[cx] = -99;
+        if (part) { i = snow.at[cx]; ymin = snow.ymin[cx]; last = snow.last[cx]; below = snow.below[cx]; }
+        else { // start where the snow is sure to be below the last row wanted
+            const high = x => x < 0 ? low[0] - slope * x : low[Math.min(n - 1, x / STEP | 0)];
+            let up = high(wx0); for (let x = wx0, end = wx0 + ((hi + up * hc) / zs + 12) * SKEW; x < end; x += 0.4) up = Math.max(up, high(x));
+            i = Math.max(-BACK, Math.floor((zNear - (hi + up * hc) / zs) / dz) - 3); side = Math.max(i, Math.floor((zNear - SIDE) / dz));
+            snow.who[cx] = w; snow.lo[cx] = lo; snow.hi[cx] = hi; snow.wet[cx] = snow.lap[cx] = 0; snow.at[cx] = side; snow.ymin[cx] = lo;
+        }
+        for (; i < end && ymin > lo; i++) {
+            if (i === side) { snow.ymin[cx] = ymin; snow.last[cx] = last; snow.below[cx] = below; }
             const z = zNear - i * dz, wx = wx0 + z * SKEW;
             let f = wx / STEP; if (f < 0) f = 0; else if (f > n - 2) f = n - 2;
             const xi = f | 0, g = low[xi] + (low[xi + 1] - low[xi]) * (f - xi), half = halfs[xi], off = z - mids[xi];
@@ -452,11 +463,12 @@
             let y = Math.floor(yf);
             if (y < lo) y = lo;
             if (y >= ymin) { if (ymin === hi) below = y; continue; }     // hidden behind something nearer, or too low to matter
+            if (part && z > near) { ymin = y; last = yf; continue; }
             const tx = (wx * PX + 4096) | 0, tz = (z * PX * 0.42 + 4096) | 0, row = (tz & 63) << 9, st = streak[row + (tx & 511)], sun = st * 0.62 + sunAt[xi];
             let col;
             if (sk === 1) { // dark under the near bank, wavelets that run, and a pale edge where it laps the far one
                 const on = skin[at + 2], over = skin[at - 3];
-                col = on !== 1 && on !== 5 ? cIceHi : over !== 1 && over !== 5 ? cWaterLo : DYES + row + (tx & 511);
+                col = on !== 1 && on !== 5 ? cIceHi : over !== 1 && over !== 5 ? cWaterLo : DYES + row + (tx & 511); snow.wet[cx] = 1;
             } else if (sk === 5) col = rim > 0.86 ? cIceHi : rim > 0.72 ? cHi : st > 176 ? cLo : st > 60 ? cHi : cMid;
             else if (off < half && off > -half) {
                 const lane = lanes[xi], ln = off > lane * 0.5 ? off > lane * 1.5 ? 2 : 1 : off < lane * -0.5 ? off < lane * -1.5 ? -2 : -1 : 0, da = off - ln * lane, dl = da < 0 ? -da : da;
@@ -485,60 +497,88 @@
             else for (let q = y + 1; q < ymin; q++) px[((q & rm) << cb) + cx] = col;
             ymin = y; last = yf;
         }
+        if (part) return;
         for (let q = lo; q < ymin; q++) px[((q & rm) << cb) + cx] = 0;      // sky
+    }
+    const round = (v, n) => (v % n + n) % n;
+    function ink(w, n, r0, r1) { // n columns from w on, rows r0 to r1, from numbers to colours. In pieces where one of the rings begins again
+        const { px, cb, cm, rm } = snow;
+        for (let k; n > 0; w += k, n -= k) {
+            const cx = w & cm, X = round(w, W); k = Math.min(n, cm + 1 - cx, W - X);
+            for (let r = r0, m; r < r1; r += m) {
+                const ry = r & rm, Y = round(r, H); m = Math.min(r1 - r, rm + 1 - ry, H - Y);
+                for (let y = 0; y < m; y++) for (let p = y * W, q = (ry + y << cb) + cx, e = q + k; q < e;) ter[p++] = dye[px[q++]];
+                terX.putImageData(terI, X, Y, 0, 0, k, m);
+            }
+        }
     }
     function paintHill(L) {
         const S1 = cam.S, hc = S1 * cam.c, zs = S1 * cam.s, c = G.race.c;
         if (snow.w !== W || snow.h !== H) {
             const two = v => { let k = 0; while (1 << k < v) k++; return k; }, rows = 1 << two(H + ROOM * 2 + 128); snow.w = W; snow.h = H; snow.cb = two(W + 8); snow.cm = (1 << snow.cb) - 1; snow.rm = rows - 1; snow.lay = null;
-            snow.px = new Uint16Array(rows << snow.cb); snow.who = new Int32Array(snow.cm + 1); snow.lo = new Int32Array(snow.cm + 1); snow.hi = new Int32Array(snow.cm + 1);
+            const n = snow.cm + 1; snow.px = new Uint16Array(rows << snow.cb); for (const k of ['who', 'lo', 'hi', 'at', 'ymin', 'below']) snow[k] = new Int32Array(n); for (const k of ['old', 'wet', 'lap']) snow[k] = new Uint8Array(n); for (const k of ['z0', 'z1']) snow[k] = new Float32Array(n); snow.last = new Float64Array(n);
             snow.near = (H - Math.round(H * (W > H ? 0.69 : 0.6))) / zs + 5; snow.bend = new Int8Array(BACK + Math.ceil((snow.near + 8) * zs)); for (let i = 0; i < snow.bend.length; i++) snow.bend[i] = wander(snow.near - (i - BACK) / zs);
         }
         if (snow.lay !== G.lay || snow.trail !== G.trail) { snow.lay = G.lay; snow.trail = G.trail; snow.L = null; snow.who.fill(NOBODY); }      // another hill, or the same one untouched
-        const w0 = Math.round(cam.x * S1) - cam.ax, foot = cam.ay + Math.round(cam.y * hc), lo = -foot, hi = H - foot, here = grade(cam.x), who = snow.who, los = snow.lo, his = snow.hi, cm = snow.cm;
-        for (let w = w0, end = w0 + W; w < end; w++) {
-            const cx = w & cm; if (who[cx] === w && los[cx] <= lo && his[cx] >= hi) continue;
-            const fall = Math.max(0, here - grade((w + cam.ax) / S1)) * hc | 0;       // by the time it leaves on the left the picture has come down this much
-            column(w, lo - ROOM, Math.min(hi + ROOM + fall, lo - ROOM + snow.rm + 1));
+        const w0 = Math.round(cam.x * S1) - cam.ax, w1 = w0 + W, foot = cam.ay + Math.round(cam.y * hc), lo = -foot, hi = H - foot, here = grade(cam.x), { who, lo: los, hi: his, old, wet, lap, z0, z1, cm } = snow;
+        let runs = false;
+        for (let w = w0; w < w1; w++) {
+            const cx = w & cm, fresh = who[cx] !== w || los[cx] > lo || his[cx] < hi, worn = z1[cx] > z0[cx];
+            if (fresh || worn && (his[cx] < hi + ROOM / 2 || lap[cx])) {
+                const fall = Math.max(0, here - grade((w + cam.ax) / S1)) * hc | 0;       // by the time it leaves on the left the picture has come down this much
+                column(w, lo - ROOM, Math.min(hi + ROOM + fall, lo - ROOM + snow.rm + 1));
+            } else if (worn) column(w, los[cx], his[cx], z0[cx], z1[cx]);
+            if (wet[cx]) runs = true;
         }
-        const flow = calm ? 0 : G.t * 16 | 0;
-        if (snow.L !== L || snow.flow !== flow) {
-            const P = L.px, orange = pack([255, 122, 28].map((v, j) => Math.round(lerp(v, L.rgb.deep[j], L.u * 0.3)))); snow.L = L; snow.flow = flow;
+        const flow = calm ? 0 : G.t * 16 | 0, P = L.px, anew = snow.L !== L;
+        if (anew) {
+            const orange = pack([255, 122, 28].map((v, j) => Math.round(lerp(v, L.rgb.deep[j], L.u * 0.3)))); snow.L = L; snow.flow = -1; snow.x1 = snow.x0;
             [0, P.hi, P.mid, P.lo, P.deep, P.wall, P.bankHi, P.bankLo, P.iceHi, P.iceMid, P.iceLo, P.waterLo, orange, 0xff2a1d1b, 0xff3a3ad8].forEach((v, i) => { dye[i] = v; });
-            if (c.creeks.length) for (let q = 0; q < TX * TZ; q++) { const v = streak[(q & ~511) + (q + flow & 511)]; dye[DYES + q] = v > 214 ? P.iceHi : v > 172 ? P.iceMid : v > 84 ? P.water : P.waterLo; }
         }
-        const px = snow.px, from = w0 & cm, cut = Math.min(W, cm + 1 - from);
-        for (let y = 0, p = 0; y < H; y++) {
-            const r = (y - foot & snow.rm) << snow.cb; let q = r + from, x = 0;
-            for (; x < cut; x++) ter[p++] = dye[px[q++]];
-            for (q = r; x < W; x++) ter[p++] = dye[px[q++]];
+        if (runs && snow.flow !== flow) {
+            for (let q = 0; q < TX * TZ; q++) { const v = streak[(q & ~511) + (q + flow & 511)]; dye[DYES + q] = v > 214 ? P.iceHi : v > 172 ? P.iceMid : v > 84 ? P.water : P.waterLo; }
+            snow.flow = flow; for (let w = w0; w < w1; w++) if (wet[w & cm]) old[w & cm] = 1;
         }
-        terX.putImageData(terI, 0, 0);
+        const { x0, x1, y0, y1 } = snow, off = lo >= y1 || hi <= y0, stale = w => off || w < x0 || w >= x1 || old[w & cm] === 1;
+        for (let w = w0, n; w < w1; w += n) { n = 1; if (!stale(w)) continue; while (w + n < w1 && stale(w + n)) n++; ink(w, n, lo, hi); }
+        if (!off) { if (lo < y0) ink(w0, W, lo, y0); if (hi > y1) ink(w0, W, y1, hi); }
+        for (let w = w0; w < w1; w++) old[w & cm] = 0;
+        snow.x0 = w0; snow.x1 = w1; snow.y0 = lo; snow.y1 = hi;
+    }
+    let laid = null;
+    function hill() { // what paintHill() has on its ring: put together from up to four pieces, and laid down as one. The strokes on the picture itself are the ones they always were: when there are more or fewer, a graphics chip rounds some of the others differently
+        if (!laid || laid.canvas.width !== W || laid.canvas.height !== H) { laid = document.createElement('canvas').getContext('2d'); laid.canvas.width = W; laid.canvas.height = H; }
+        const X = round(snow.x0, W), Y = round(snow.y0, H), a = W - X, b = H - Y; laid.clearRect(0, 0, W, H);
+        laid.drawImage(terC, X, Y, a, b, 0, 0, a, b); if (X) laid.drawImage(terC, 0, Y, X, b, a, 0, X, b);
+        if (Y) { laid.drawImage(terC, X, 0, a, Y, 0, b, a, Y); if (X) laid.drawImage(terC, 0, 0, X, Y, a, b, X, Y); }
+        ctx.drawImage(laid.canvas, 0, 0);
     }
     const WOOD = ['#d98a45', '#b5652b', '#7f4220', '#4a2413'].map(hex);
+    const shelf = { x0: 0, x1: 0, y0: 0, y1: 0 };       // which part of its picture the bridge was on the last time
     function paintShelf(L) { // the snowy timber deck over the brook. Returns false if none is in view.
         const c = G.race.c, P = L.px, lay = G.lay, S1 = cam.S, kx = 1 / S1, dz = 1 / (S1 * cam.s), hc = S1 * cam.c;
         const left = cam.x - cam.ax * kx - 2, right = cam.x + (W - cam.ax) * kx + 2;
         const fs = c.forks.filter(f => f.end > left && f.deck < right);
         if (!fs.length) return false;
-        sh.fill(0);
+        for (let y = shelf.y0; y < shelf.y1; y++) sh.fill(0, y * W + shelf.x0, y * W + shelf.x1);       // wipe off the last one
+        let x0 = W, x1 = 0, y0 = H, y1 = 0; const { mid, half: halfs, lane: lanes, deckSun } = lay, high = c.high, trail = G.trail;
         const dim = 1 - 0.42 * clamp((L.u - 0.5) * 2, 0, 1), wood = WOOD.map(w => pack(w.map((v, i) => Math.round(v * dim + (i === 2 ? 26 * (1 - dim) : 0)))));
-        for (const f of fs) for (let sx = 0; sx < W; sx++) {
-            let ymin = -1;
+        for (const f of fs) for (let sx = Math.max(0, Math.floor((f.deck - TRACK * SKEW - cam.x) * S1 + cam.ax) - 1), to = Math.min(W, Math.ceil((f.end + (TRACK + SPLIT + 0.3) * SKEW - cam.x) * S1 + cam.ax) + 1); sx < to; sx++) {
+            let ymin = -1, foot = -1;
             const wx0 = cam.x + (sx - cam.ax) * kx;
             for (let z = TRACK; z > -TRACK - SPLIT - 0.2; z -= dz) {
                 const wx = wx0 + z * SKEW;
                 if (wx < f.deck || wx > f.end) continue;
-                const xf = wx / STEP, xi = xf | 0, half = lay.half[xi], off = z + lay.mid[xi];
+                const xf = wx / STEP, xi = xf | 0, half = halfs[xi], off = z + mid[xi];
                 if (off > half || off < -half) continue;
-                let h = c.high[xi]; if (h !== h) continue;
-                const h2 = c.high[xi + 1]; if (h2 === h2) h += (h2 - h) * (xf - xi);
+                let h = high[xi]; if (h !== h) continue;
+                const h2 = high[xi + 1]; if (h2 === h2) h += (h2 - h) * (xf - xi);
                 const tx = Math.floor(wx * PX), tz = Math.floor(z * PX * 0.42), st = streak[((tz + 20 & 63) << 9) + (tx & 511)];
-                const ln = Math.round(off / lay.lane[xi]), dl = Math.abs(off / lay.lane[xi] - ln) * lay.lane[xi];
-                const sun = st * 0.62 + lay.deckSun[xi];
+                const lane = lanes[xi], ln = Math.round(off / lane), dl = Math.abs(off / lane - ln) * lane;
+                const sun = st * 0.62 + deckSun[xi];
                 let col = sun > 128 ? P.hi : sun > 74 ? P.mid : sun > 14 ? P.lo : P.deep;
                 if (dl > 0.2 && dl < 0.3) col = P.lo;
-                if (dl < 0.3 && ln >= -1 && ln <= 1 && G.trail[ln + 1][xi] & 2) col = dl > 0.16 ? P.deep : P.lo;
+                if (dl < 0.3 && ln >= -1 && ln <= 1 && trail[ln + 1][xi] & 2) col = dl > 0.16 ? P.deep : P.lo;
                 if (wx < f.deck + 0.16) col = P.hi; else if (off < -half + 0.12) col = P.deep;
                 const y = Math.round(cam.ay - (h - cam.y) * hc + z * S1 * cam.s);
                 if (ymin < 0) {                             // the deck's near face: snow lip, beam, shadow
@@ -549,12 +589,14 @@
                         const post = Math.abs(((wx - f.deck) % 6) - 0.25) < 0.2;
                         sh[(y + q) * W + sx] = q < drip ? (q < 2 ? P.hi : P.lo) : q === face - 1 ? wood[3] : post ? wood[0] : (q - drip) % 4 === 3 ? wood[2] : wood[1];
                     }
-                    ymin = y;
+                    ymin = y; foot = y + Math.max(0, face);
                 }
                 if (y < ymin) { for (let q = Math.max(0, y); q < ymin; q++) sh[q * W + sx] = col; ymin = y; }
             }
+            if (foot >= 0 && ymin < H) { x0 = Math.min(x0, sx); x1 = sx + 1; y0 = Math.min(y0, Math.max(0, ymin)); y1 = Math.max(y1, Math.min(H, foot)); }
         }
-        shX.putImageData(shI, 0, 0);
+        const a = Math.min(x0, shelf.x0), b = Math.min(y0, shelf.y0); shX.putImageData(shI, 0, 0, a, b, Math.max(x1, shelf.x1) - a, Math.max(y1, shelf.y1) - b);
+        shelf.x0 = x0; shelf.x1 = x1; shelf.y0 = y0; shelf.y1 = y1;
         return true;
     }
 
@@ -796,6 +838,7 @@
             return d;
         });
     }
+    setTimeout(() => { if (!waves) makeWaves(); }, 1300);       // made ready before anybody is stuck: it takes a moment
     function pushed(r, s, L) {
         const c = G.race.c, m = r.mound, px = m.t ? m.x : s.px, sx = m.t ? riderX(px, s.z) : s.x, h = c.heaps.find(o => px > o.a - 1 && px < o.b + 2); if (!h) return;      // once he has left it, it stays where it was, and sinks here a little sooner than there
         if (!waves) makeWaves();
@@ -1232,7 +1275,7 @@
         race.riders.forEach((r, i) => {
             const a = Math.round(G.prev[i].x / STEP), b = Math.round(r.x / STEP);
             const z = laneZ(i, r.x, r.route === 'high'), v = r.air ? r.vx : r.v, me = i === 1, track = r.route === 'high' ? 2 : 1;
-            if (!r.air) for (let k = a, line = G.trail[LANES[i]]; k <= b && k < c.n; k++) if (!(line[k] & track)) { line[k] |= track; if (track === 1) spoil(k * STEP, (k + 1) * STEP, z - 0.5, z + 0.5); }
+            if (!r.air) for (let k = a, line = G.trail[LANES[i]]; k <= b && k < c.n; k++) if (!(line[k] & track)) { line[k] |= track; if (track === 1) tread(k * STEP, (k + 1) * STEP, z - 0.5, z + 0.5); }
             r.flopT = Math.max(0, (r.flopT || 0) - DT); r.flapT = Math.max(0, (r.flapT || 0) - DT);
             slide(r);
             // the faster he goes, the bigger the rooster tail
@@ -1812,7 +1855,7 @@
         race.riders.forEach((r, i) => { if (r.done) { r.x -= LOOP; G.prev[i].x -= LOOP; } });
         G.trail.forEach(tr => { tr.copyWithin(k0, k0 + cells); tr.fill(0, tr.length - cells); });
         // a lap is 1024 columns exactly: what is painted can stay and only gets its new number, unless the ring is longer than that
-        if (snow.who && snow.cm < 2 * TX) { for (let q = 0; q < snow.who.length; q++) if (snow.who[q] !== NOBODY) snow.who[q] -= 2 * TX; } else snow.lay = null;
+        if (snow.who && snow.cm < 2 * TX) { for (let q = 0; q < snow.who.length; q++) if (snow.who[q] !== NOBODY) snow.who[q] -= 2 * TX; snow.lap.fill(1); snow.x1 = snow.x0; } else snow.lay = null;
         puffs.forEach(q => { q.x -= LOOP; });
         G.lap += LOOP;
     }
@@ -1873,7 +1916,7 @@
         const left = cam.x - cam.ax / cam.S - 3, right = cam.x + (W - cam.ax) / cam.S + 3, shown = (x, by) => x > left - (by || 2) && x < right + (by || 2);
         if (G.rocks.length) rock();
         paintHill(L);
-        ctx.drawImage(terC, 0, 0);
+        hill();
         const bankY = (x, z) => scrY(bankTop(x) + 0.5, z);
         for (const o of G.spots) {
             if (o.draw) { if (!o.near && inView(o)) PLACES.show(kit, o); continue; }
@@ -2096,7 +2139,7 @@
     const press = id => {
         audio();
         if (!panel.hidden) { togglePanel(false); return; }  // a tap beside the page of words only puts it away
-        if (G.mode === 'title') start();
+        if (G.mode === 'title') start(); if (!G.race) { owner = id; return; }      // the hills aren't in yet: start() has made a note of it, and a finger that stays down counts once they are
         owner = id; G.fresh = G.race.c.play === 'wings' ? !G.held && G.race.last : G.held || G.race.last;     // in game B letting go is what hops, so a second finger mustn't look like it
         G.held = G.tap = true;
         G.pressed = G.mode === 'done' ? G.finishT : -9;
@@ -2125,7 +2168,7 @@
     });
     addEventListener('keyup', e => let_go(e.code));
     addEventListener('blur', drop);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); if (G.mode === 'race') pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } else if (snd.ac) snd.ac.resume().catch(() => {}); });      // and back again: the first page and the finish go on by themselves, music and all. Always asked for, for it may still be on its way to sleep
+    document.addEventListener('visibilitychange', () => { snow.x1 = snow.x0; if (document.hidden) { drop(); if (G.mode === 'race') pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } else if (snd.ac) snd.ac.resume().catch(() => {}); });      // and back again: the first page and the finish go on by themselves, music and all, and the hill is carried over afresh, in case the browser has thrown its picture away. Always asked for, for it may still be on its way to sleep
 
     // ── buttons and the "Try it" panel ───────────────────────────────────────────────────────
     const $ = id => document.getElementById(id), panel = $('panel');
@@ -2168,7 +2211,9 @@
         for (const { id, b, g } of cards) { const on = id === me(); b.setAttribute('aria-pressed', String(on)); pose(g, 92, 80, id, on ? [beat ? 'cheer2' : 'cheer1', 'cheer1', 'slide'] : ['slide']); }
     }
     function head(canvas, id) { const f = rig.face(id, 24), g = canvas.getContext('2d'); g.clearRect(0, 0, 24, 24); if (f) g.drawImage(f[0], f[1], f[2], 24, 24, 0, 0, 24, 24); }
-    const start = () => { panel.hidden = true; G.hill = six() ? G.hill : 0; drop(); begin('race', false, true); };
+    // Touched before the hills are there: the card shows who it will be, and the race begins as soon as they are, not before
+    const start = () => { if (!G.race) { G.early = true; ui(); lineup(); return; } go(); };
+    const go = () => { panel.hidden = true; G.hill = six() ? G.hill : 0; drop(); begin('race', false, true); };
     const again = () => { panel.hidden = true; audio(); drop(); tally('again'); begin('race', false, true); G.tap = true; }; // same hill, same rivals, off the line with an uppah
     const next = () => { panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % hills().length; if (six()) store.set('level', G.hill); begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
     const change = () => { panel.hidden = true; audio(); drop(); begin('title'); };      // somebody else's turn
@@ -2207,7 +2252,7 @@
     function ui(fresh) {
         const done = G.mode === 'done';
         document.body.dataset.mode = G.mode; buttons(); hush(); score(fresh);
-        $('how').textContent = HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : six() ? 'NEXT LEVEL' : 'OTHER HILL';
+        $('how').textContent = G.early ? 'HERE WE GO...' : HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : six() ? 'NEXT LEVEL' : 'OTHER HILL';
         if (G.mode !== 'race') $('card').hidden = true;
         if (G.mode === 'title') { lineup.key = ''; $('skill').hidden = !six(); picked(); }
         $('title').hidden = G.mode !== 'title'; $('end').hidden = !done; $('paused').hidden = !(G.paused && panel.hidden && G.mode === 'race');
@@ -2226,7 +2271,7 @@
     }
     $('again').onclick = () => { if (G.ready) again(); }; $('next').onclick = () => { if (G.ready) next(); }; $('change').onclick = () => { if (G.ready) change(); }; $('mute').onclick = () => setMute(!opt.mute);
     $('home').onclick = () => { location.href = '../../'; };
-    $('gear').onclick = () => togglePanel(panel.hidden); $('close').onclick = () => togglePanel(false);
+    $('gear').onclick = () => { if (G.race) togglePanel(panel.hidden); }; $('close').onclick = () => togglePanel(false);
     $('replay').onclick = () => { panel.hidden = true; G.paused = false; replay(); };
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
     $('other').onclick = () => { panel.hidden = true; G.paused = false; next(); };
@@ -2273,9 +2318,9 @@
     G.debug = { opt, begin, draw, cam, one, HILLS, hills, replay, rig: () => rig,
         to(x, ctl) { let n = 0; while (G.race.player.x < x && n++ < 6000) one(ctl ? !!ctl(G.race.player, G.race) : true); G.jump = true; draw(1); return n; },
         size: () => [W, H], relay() { G.lay = layout(G.race.c); G.spots = plant(G.race.c); G.jump = true; } };       // relay: after a test has changed the ground
-    loadArt().then(() => {
+    loadArt().then(() => { ui(); lineup(); return PLACES && PLACES.load(); }).then(() => { // the first page can be touched as soon as the family is there; behind it no hill shows before all of it can
         if (location.search.indexOf('film') > 0) { const s = document.createElement('script'); s.src = 'film.js'; document.body.append(s); }
         const lv = /[?&]level=([1-6])/.exec(location.search); if (six()) G.hill = lv ? lv[1] - 1 : clamp(store.get('level', 0) | 0, 0, S.LEVELS.length - 1);
-        resize(); pads(); begin('title'); requestAnimationFrame(t => { then = t; frame(t); }); })
+        resize(); pads(); if (G.early) { const finger = owner; G.early = false; go(); owner = finger; G.held = !!finger; G.tap = true; } else begin('title'); requestAnimationFrame(t => { then = t; frame(t); }); })
         .catch(() => { $('title').textContent = 'Could not load the riders. Run make_art.py and pack_riders.py, then reload.'; });
 })();

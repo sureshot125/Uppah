@@ -52,8 +52,14 @@
     const kept = new Map(), shades = new Map(), art = () => root.SnowPlaceArt, FEW = 2;
     let painted = 0, when = -1, free = false;
 
-    function load() { // no pictures is no trouble: then only what is drawn by hand shows
-        return new Promise(ok => {
+    // The other files of the hills, in the order in which they run. They are about half of all there is to fetch, and the first page needs none of them. So they aren't in index.html:
+    // they are asked for from here, when the riders are in, all at once. One that can't be had is left out, as if it had never been there.
+    const FILES = ['places_art.js', 'places_ginger.js', 'places_12.js', 'places_34.js', 'places_56.js', 'places_elves.js', 'places_people.js'];
+    const bring = src => new Promise(ok => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = s.onerror = () => ok(); document.head.append(s); });
+    let here = null;
+
+    function load() { // when it is all there. No pictures is no trouble: then only what is drawn by hand shows
+        return here.then(() => new Promise(ok => {
             if (!art() || !art().sheet) { ok(); return; }
             const im = new Image();
             im.onload = () => {
@@ -62,7 +68,7 @@
                 px = new Uint32Array(x.getImageData(0, 0, im.width, im.height).data.buffer); ok();
             };
             im.onerror = () => ok(); im.src = art().sheet;
-        });
+        }));
     }
     // One picture on a canvas of its own, in the light of the hour. When it gets darker everything in sight wants
     // painting again: a few a frame do it, and the others wear the last shade a moment longer.
@@ -130,4 +136,5 @@
     // Every frame, instead of o.draw(s, o): each of them has a clock of its own
     function show(s, o) { s.up = o.met === undefined ? 99 : now - o.met; s.n = count; drawn = 0; o.draw(s, o); o.shown = drawn > 0; s.up = 99; }
     root.SnowPlaces = { LEVELS, load, kit, turns, show, ready: () => !!px, fresh: () => { free = true; } };      // fresh: the first picture of a race is in its own light at once, however many that takes
+    here = Promise.all(FILES.map(bring));
 })(typeof self !== 'undefined' ? self : this);

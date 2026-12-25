@@ -4,6 +4,8 @@ A one-finger belly-slide race for a phone held sideways: six hills, seven people
 
 Open `index.html`. There is no build step.
 
+It comes in three helpings, so that nobody looks at an empty page for long: the page itself, then the riders, and with them the first page can be touched, and last the hills. Whoever touches it before the hills are in waits that moment: a race never begins while its scenery is still on the way. The letters come from Google Fonts and hold nothing up.
+
 ## How to play
 
 Pick one, two or three snowflakes (easy, normal, hard) and a character. Then there is one button, and it is the whole screen (or Space, Up, W or Enter).
@@ -129,13 +131,13 @@ The look-back poses are drawings of their own, with the head really turned round
 - `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
 - `music.js`: plays the music in `music/` and changes it with the screen and the hill. Without it the game runs on, silent but for its own sounds. `make_music.py` cuts the pieces out of longer recordings, sets them to one loudness and finds where each one loops.
-- `places.js`: what stands along each hill and looks up as you come by, one at a time: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the house with the lights. The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`, the gingerbread houses in `places_ginger.js`; the elves who sit on top of it all are in `places_elves.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. The people who cheer are in `places_people.js`: a small table at its top says who is there and for whom each of them cheers.
+- `places.js`: what stands along each hill and looks up as you come by, one at a time: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the house with the lights. The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`, the gingerbread houses in `places_ginger.js`; the elves who sit on top of it all are in `places_elves.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. All of these are fetched by `places.js` itself: a new file goes into its list `FILES`, not into `index.html`. The people who cheer are in `places_people.js`: a small table at its top says who is there and for whom each of them cheers.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.
 - `sim.js`: players that race on `rules.js` and a score for how the hill plays. Run `node games/snow-race/sim.js`, or open `lab.html` if you don't have Node. One part at a time: `node sim.js checks promises levels`. All of it takes 20 to 30 minutes; a check that fails is listed at the end. How hard the rivals are on easy and hard is `SKILL` in `rivals.js`; the help in the air on easy is `HELP` in `rules.js`.
 - `film.js`: film strips for looking at motion. Open `index.html?film` and run `SnowFilm.strip(0, 46)` in the console.
-- `make_art.py`: cuts the first drawings of the riders and the cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Only the snowman and cabin are still used. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
+- `make_art.py`: cuts the first drawings of the riders and the cabin out of the mockups in `art/source/` and writes `art/sheet.png` and `art.js`. Only the snowman and cabin are still used, so only they are in `art.js`, each in its old place. Standard library only. It takes under a minute. Snow, trees, mountains and sky are painted in code.
 
 ## The self-play loop
 

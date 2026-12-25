@@ -8,8 +8,21 @@
     <meta name="claude:search" content="Ansel and Frosty go bellywhopping: a one-touch pixel-art snow race for the whole family. Pick one of seven riders and slide six hills on your belly. Tap for a small hop, hold for a big one, and follow the bells over snow heaps, brooks and bridges. Grab the egg nog, and mind which hat you pick.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23141a44' d='M4 1h8v2h2v10h-2v2H4v-2H2V3h2z'/%3E%3Cpath fill='%23fff' d='M4 3h8v10H4z'/%3E%3Cpath fill='%23141a44' d='M5 5h2v2H5zM9 5h2v2H9zM6 11h4v1H6z'/%3E%3Cpath fill='%23ff8a1f' d='M7 8h5v2H7z'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link id="letters" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" media="print">
+    <script>
+        // The page doesn't wait for its letters: they come as if for print, and are let in once they are here. Until then the browser's own stand in, as wide as they are (.room, below), so
+        // nothing moves when they come. If they can't be had, or this script isn't allowed, the browser's own letters stay, at their own width, as they always did then.
+        (letters => {
+            if (!letters) return;
+            const room = document.documentElement.classList, without = () => room.remove('room'); room.add('room');
+            letters.onload = () => { letters.media = 'all'; if (document.fonts) document.fonts.load("12px 'Press Start 2P'").catch(without); };
+            letters.onerror = without;
+        })(document.getElementById('letters'));
+    </script>
     <style>
+        @font-face { font-family: 'Room'; src: local('Menlo Bold'), local('Menlo-Bold'), local('Droid Sans Mono'), local('DroidSansMono'), local('Roboto Mono'), local('Courier New Bold'), local('CourierNewPS-BoldMT'), local('Liberation Mono Bold'), local('DejaVu Sans Mono Bold');
+            size-adjust: 166.6%; ascent-override: 60%; descent-override: 0%; line-gap-override: 0%; }     /* all of them are 0.6 wide, the real ones 1 */
         :root {
             --ink: #141a44; --cream: #fff6e0; --gold: #ffe100; --red: #e8332f; --blue: #2f6fe0;
             --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
@@ -18,6 +31,7 @@
         * { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); overscroll-behavior: none;
             font: 12px/1.6 'Press Start 2P', ui-monospace, monospace; -webkit-font-smoothing: none; }
+        .room, .room body { font-family: 'Press Start 2P', 'Room', ui-monospace, monospace; }
         [hidden] { display: none !important; }
         #stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
         #view { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
@@ -161,14 +175,7 @@
     <script src="rig.js"></script>
     <script src="riders.js"></script>
     <script src="sprites.js"></script>
-    <script src="places.js"></script>
-    <script src="places_art.js"></script>
-    <script src="places_ginger.js"></script>
-    <script src="places_12.js"></script>
-    <script src="places_34.js"></script>
-    <script src="places_56.js"></script>
-    <script src="places_elves.js"></script>
-    <script src="places_people.js"></script>
+    <script src="places.js"></script>     <!-- fetches places_*.js by itself, after what the first page needs -->
     <script src="music.js"></script>
     <script src="game.js"></script>
 </body>

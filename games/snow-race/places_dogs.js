@@ -42,7 +42,7 @@
             if (!awake) s.put('sleepz1', B + 14, yb - 46 - (s.calm ? 0 : Math.round((s.t * 0.7 % 1) * 8))); else if (said(s, o, 0.3)) s.say('YIP!', B - 2, yb - 50);
         } });
     // They come from behind, run along beside you for a while, over the heaps as they come, and are off ahead. The tan one has the shorter legs, and has to take twice as many steps.
-    // Their turn is over when they have barked (lasts): the cows and the house with the lights, which they run past, have theirs all the same
+    // Their turn is over when they have barked (lasts): the cows and the first of the two houses with lights, which they run past, have theirs all the same
     const run = (a, b) => ({ x: a, z: -4.2, from: a, to: b, again: 1e9, rank: 3, lasts: 0.05, k: 0, kind: 'dogs', hop(s, o) { o.k++; woof(s, 0.06); yip(s, then(s)); },
         draw(s, o) {
             const t = (s.px - o.from) / (o.to - o.from), q = 0.55 * 12, side = 4.6 + 1.6 * Math.sin((clamp(t, 0.2, 0.75) - 0.2) * 12), ahead = t < 0.2 ? s.lerp(-9, 4.6, s.smooth(t / 0.2)) : t < 0.75 ? side : s.lerp(4.6 + 1.6 * Math.sin(q), 33, (t - 0.75) / 0.25);

@@ -342,6 +342,8 @@
     // Along the fields, in the wood and in the street. k: how many of its kind came before it, as on hill 5
     const ZH = -6.4, ROOM = 5.6, HOUSES = ['house0', 'house1', 'house2', 'house3'], HOUSESON = ['house0on', 'house1on', 'house2on', 'house3on'];
     const flameOn = (s, x, y, k) => { glow(s, x, y - 2, 8, 0.2); s.rect(x - 1, y - 5 - (s.calm ? 0 : (s.t * 8 + k * 3 | 0) & 1), 3, 5, '#fcc72c'); s.rect(x, y - 3, 1, 2, '#fff'); };
+    // The turn of a house with lights. No bells in the last metres: your own windows have a tune, and it needs the room. On a narrow screen the house is still coming in: then the lights wait for it a little
+    const lightUp = bells => turn((s, o) => { o.late = clamp((s.X(o.x + 0.7, LAWN) + 105 - s.W) / 350 - 0.35, 0, 0.5); if (s.px < eve.ramp - 8) bells(s); if (o.row) P.nutsGo(s, o.row, o.late + (s.W > s.H ? 0.8 : 0.4)); });
     const EVENING = {
         gate: { wide: 10.4, draw(s, o) { // it swings open for you, and stays open
             for (let k = -2; k < 3; k++) if (k) { const q = o.x + k * 2.02 + Math.sign(k) * 0.28; stand(s, 'fence', s.X(q, ZH), s.Y(q, ZH)); } stand(s, o.at === undefined ? 'gate1' : 'gate2', s.X(o.x, ZH), s.Y(o.x, ZH));
@@ -379,12 +381,18 @@
             const X = o.x + 0.7, x = s.X(X, o.z), y = terrace(s, X, o.z), t = o.party ? (s.t + o.x) % 6 : ago(s, o, o.late); s.put('house4', x, y); s.put('house4on', x, y, LIT); snowed(s, X, o.z, 104, y);
             const cx = X - 4.25, cy = s.Y(cx, o.z) + 3; s.put('crib', s.X(cx, o.z), cy); s.put('cribon', s.X(cx, o.z), cy, LIT); foot(s, 'crib', s.X(cx, o.z), cy);
             for (let k = 0; k < GLEAM.length; k++) { const g = GLEAM[k]; gleam(s, g[0], k ? x + g[1] : s.X(cx, o.z), (k ? y : cy) + g[2], t - 0.04 - k * 0.06, k); }
-        }, hop: turn((s, o) => { o.late = clamp((s.X(o.x + 0.7, LAWN) + 105 - s.W) / 350 - 0.35, 0, 0.5); if (s.px < eve.ramp - 8) chimes(s); if (o.row) P.nutsGo(s, o.row, o.late + (s.W > s.H ? 0.8 : 0.4)); }) },      // no bells in the last metres: your own windows have a tune, and it needs the room       // on a narrow screen it is still coming in: then the lights wait for it a little
+        }, hop: lightUp(s => chimes(s)) },
+        // And the one with the long porch. Every post of it has its lamp in the snow, red and green in turn, and on the lawn stand two trees that are nothing but light. The door and the garage stay shut here too
+        porch: { wide: 8.7, rank: 3, lasts: 3, draw(s, o) {
+            const X = o.x + 0.7, x = s.X(X, o.z), y = terrace(s, X, o.z) - 4, t = o.party ? (s.t + o.x) % 6 : ago(s, o, o.late); s.put('house5', x, y); s.put('house5on', x, y, LIT); snowed(s, X, o.z, 104, y);
+            for (let k = 0; k < GLEAM5.length; k++) { const g = GLEAM5[k], tree = g[0] === 'tree', q = tree ? Math.max(Math.round(s.Y(X + g[1] / 29, o.z)) + 3, g[1] > -100 ? y + 2 : 0) : y + g[2]; if (tree) { s.put('h5tree', x + g[1], q); s.put('h5treeon', x + g[1], q, LIT); } gleam(s, g[0], x + g[1], q, t - 0.04 - k * 0.07, k); }
+        }, hop: lightUp(s => carol(s)) },
     };
     const LAWN = -5.4;     // a little nearer than the other houses: it is the highest, and all of it has to be in the picture
     // what shines on it, from left to right, measured from its middle
     const GLEAM = [['crib', 0, -9], ['vine', -98, 0], ['star', -82, -28], ['vine', -58, 0], ['door', -37, -18], ['vine', -17, 0], ['bow', -9, -74], ['bow', 15, -74], ['vine', 25, 0], ['bow', 39, -74], ['vine', 97, 0]];
-    const SHINE = { crib: [0, 15, 0, 0], vine: [-16, 15, 3, 12], star: [0, 17, 0, 0], door: [0, 17, 0, 0], bow: [4, 14, 6, 5] }, BRIGHT = { vine: ['h4vine1', 'h4vine2'], star: ['h4star1', 'h4star2'], bow: ['h4bow1', 'h4bow2'] }, BOXES = ['h4box1', 'h4box2'];       // the middle of the light and how far it goes, and how far to the side and up and down it twinkles
+    const GLEAM5 = [['tree', -119, 0], ['red', -100, 0], ['tree', -74, 0], ['green', -48, 0], ['door', -32, -17], ['red', -18, 0], ['green', 36, 0], ['lamp', 43, -23], ['lamp', 100, -23]];
+    const SHINE = { crib: [0, 15, 0, 0], vine: [-16, 15, 3, 12], star: [0, 17, 0, 0], door: [0, 17, 0, 0], bow: [4, 14, 6, 5], tree: [-15, 14, 8, 12], red: [-12, 14, 3, 11], green: [-12, 14, 3, 11], lamp: [0, 11, 0, 0] }, BRIGHT = { tree: ['h5tree1', 'h5tree2'], red: ['h5red1', 'h5red2'], green: ['h5green1', 'h5green2'], vine: ['h4vine1', 'h4vine2'], star: ['h4star1', 'h4star2'], bow: ['h4bow1', 'h4bow2'] }, BOXES = ['h4box1', 'h4box2'];       // the middle of the light and how far it goes, and how far to the side and up and down it twinkles
     const spark = (s, x, y, r) => { s.rect(x - r, y, r * 2 + 1, 1, '#fff3b8'); s.rect(x, y - r, 1, r * 2 + 1, '#fff3b8'); if (r > 2) s.rect(x - 1, y - 1, 3, 3, '#ffffff'); else s.rect(x, y, 1, 1, '#ffffff'); };
     function gleam(s, what, x, y, t, k) { // one of them: it flares up, twinkles for some seconds and grows quiet again. Before that a little of it comes and goes by itself
         const on = t > 0 && t < 3.6, q = on ? Math.max(0, 1 - t / 0.7) : 0, a = on ? Math.min(1, (3.6 - t) / 0.9) : s.calm ? 0 : 0.45 * Math.max(0, Math.sin(s.t * 1.1 + k * 2.3)), h = SHINE[what], pic = BRIGHT[what], f = s.calm ? 0 : (s.t * 2.2 + k * 0.6 | 0) & 1; if (a <= 0.03) return;
@@ -404,6 +412,8 @@
     }
     const CHIMES = [1047, 1319, 1568, 2093, 1760, 2093, 2637];
     const chimes = s => { if (first(s)) CHIMES.forEach((f, k) => s.note(f, 0.2 + k * 0.1, 0.28, 0.03, 'triangle')); };      // a soft run of bells, as quick as the lights
+    const CAROL = [[1568, 0], [1397, 0.27], [1319, 0.36], [1175, 0.54], [1047, 0.72], [1175, 0.9], [1319, 1.08], [1047, 1.26]];
+    const carol = s => { if (first(s)) CAROL.forEach(([f, at]) => s.note(f, 0.2 + at * (s.W < s.H ? 0.65 : 1), 0.26, 0.03, 'triangle')); };      // deck the halls. Quicker on an upright phone, where your own windows follow so soon
     const BITS = [[['woodpile', -0.9], ['shovel', 1.2]], [['homesledge', -1], ['barrel', 0.1], ['barrel', 1.2]], [['shovel', -1.1], ['snowman1', 0.6]], [['barrel', -1.2], ['woodpile', 0.8]]];
     const DOORS = [-20, 18, -14, 0], SMOKE = [[27, -112], [-34, -102], [0, 0], [32, -88]], FOLK = ['gran', 'cook', 'cat', 'homekid'], ARM = { gran: [8, -18], cook: [10, -17], cat: [7, -13], homekid: [6, -13] };
     const SPOON = ['spoon0a', 'spoon1a', 'spoon2a'], SPOONB = ['spoon0b', 'spoon1b', 'spoon2b'], ARMA = { gran: 'granarma', cook: 'cookarma', cat: 'catarma', homekid: 'homekidarma' }, ARMB = { gran: 'granarmb', cook: 'cookarmb', cat: 'catarmb', homekid: 'homekidarmb' };
@@ -447,9 +457,9 @@
             let from = a - 6; for (const x of [...rooms.map(x => [x, ROOM / 2]), [eve.den, 3.5], [b - 1, 2]].sort((p, q) => p[0] - q[0])) { out.push(...strings(c, from, x[0] - x[1])); from = x[0] + x[1]; }
             const hops = upAt(c, b + 1, last - 12).filter(o => o.sure && !o.water && !o.ramp && !c.forks.some(f => o.x > f.x0 - 9 && o.x < f.end)), shut = [], soon = at => eve.lights.some(q => q > at && q < at + 36); let h = 0;      // shut: from here to there a lamp would stand in front of something. soon: just before the house with the lights nobody has a turn, or it would come too late
             const house = (at, kind, w) => { put('house', at, { k: kind, who: h++, wide: w, z: -6.6, hop: soon(at) ? undefined : EVENING.house.hop, deck: c.forks.some(f => at + w / 2 > f.deck && at - w / 2 < f.end) }); shut.push(at + 2.1 - w / 2, at + 2.1 + w / 2); };
-            const grand = (x, reach) => { if (eve.lights.length > 1 || eve.lights.some(q => Math.abs(q - x) < 40)) return; const w = EVENING.lights.wide, at = spot(c, x, w, taken.concat(c.forks.map(f => [(f.x0 + f.end) / 2, f.end - f.x0])), reach); if (at !== null) { taken.push([at, w]); put('lights', at, { z: LAWN, hop: EVENING.lights.hop }); eve.lights.push(at); shut.push(at + 1.73 - w / 2, at + 1.73 + w / 2); } };
-            if (hops.length) { grand(hops[0].x + 8, 2); grand(hops[hops.length - 1].x + 8, 2); } for (const f of [0.3, 0.8, 0.55]) grand(b + (last - b) * f, 12);       // and if there is no room there, anywhere: twice it has to be
-            for (const l of out.filter(o => o.draw === EVENING.lights.draw)) { const at = spot(c, l.x + 7.7, 6.2, taken, 2.5); if (at !== null) { const n = P.nuts(at, -5.6, 0.6, last - 8); l.row = n[1]; n[1].hop = undefined; out.push(...n); shut.push(at - 1.4, at + 5); } }       // the three nutcrackers beside it, before the cocoa takes their place. They have no turn of their own, the lights set them off. All they do is in places_12.js
+            const grand = (x, reach) => { if (eve.lights.length > 1 || eve.lights.some(q => Math.abs(q - x) < 40)) return; const what = eve.lights.length ? 'porch' : 'lights', w = EVENING[what].wide, at = spot(c, x, w, taken.concat(c.forks.map(f => [(f.x0 + f.end) / 2, f.end - f.x0])), reach); if (at !== null) { taken.push([at, w]); put(what, at, { z: LAWN, hop: EVENING[what].hop }); eve.lights.push(at); shut.push(at + 1.73 - w / 2, at + 1.73 + w / 2); } };
+            if (hops.length) { grand(hops[0].x + 8, 2); grand(hops[hops.length - 1].x + 8, 2); } for (const f of [0.3, 0.8, 0.55]) grand(b + (last - b) * f, 12);       // first the one with the garlands, then the one with the porch. And if there is no room there, anywhere: both have to be
+            for (const l of out.filter(o => o.draw === EVENING.lights.draw || o.draw === EVENING.porch.draw)) { const at = spot(c, l.x + 7.7, 6.2, taken, 2.5); if (at !== null) { const n = P.nuts(at, -5.6, 0.6, last - 8); l.row = n[1]; n[1].hop = undefined; out.push(...n); shut.push(at - 1.4, at + 5); } }       // the three nutcrackers beside each of them, before the cocoa takes their place. They have no turn of their own, the lights set them off. All they do is in places_12.js
             for (const o of hops.length > 2 ? [hops[1], hops[hops.length - 2]] : hops.slice(0, 1)) { const x = spot(c, o.x + 6.5, 5, taken, 3); if (x !== null) { put('cocoa', x); shut.push(x, x + 4.8); } }
             const rows = []; for (let x = b + 1.5, k = 0, n = 0; x < last - 11; k++) { // the street, up to a little before the ramp: the last house is yours. Down beside the bridge only the tall houses show
                 const deep = c.forks.some(f => x + 4 > f.x0 && x < f.end), what = deep ? 'house' : STREET[k % STREET.length], kind = deep ? n % 2 * 2 : [0, 1, 3, 2][n % 4], w = what === 'house' ? BROAD[kind] : EVENING[what].wide, at = spot(c, x + w / 2, w, taken, 5); rows.push(x); x += w + (deep ? 1.2 : 2.6);
@@ -457,7 +467,7 @@
             }
             for (let x = b - 4, was = -99; x < last - 6; x += 0.25) if (x - was > 12 && !wetAt(c, x, 1.4) && !c.boughs.some(k => Math.abs(k.x - x) < 2.2) && !shut.some((q, k) => k % 2 === 0 && x + 1.54 > q - 0.25 && x + 1.54 < shut[k + 1] + 0.25)) { put('lamp', was = x, { z: -4.8 }); }       // in the gaps between the houses, never in front of a window
             out.push(Object.assign({ x: L + 0.5, z: -6.6, k: 1, who: 1, big: 1 }, EVENING.house, { party: true, hop: undefined }));
-            for (const [d, what, k] of [[20.4, 'house', 1], [27.7, 'lights', 0], [34.6, 'house', 0]]) again(out, Object.assign({ x: L + d, z: what === 'lights' ? LAWN : -6.6, k, who: k * 2, big: 1 }, EVENING[what], { party: true, hop: undefined }));
+            for (const [d, what, k] of [[20.4, 'house', 1], [27.7, 'lights', 0], [34.6, 'house', 0]]) again(out, Object.assign({ x: L + d, z: what === 'lights' ? LAWN : -6.6, k, who: k * 2, big: 1 }, EVENING[what], { party: true, hop: undefined }, what === 'lights' ? { draw: (s, o) => EVENING[Math.floor((o.x - L) / LAP) & 1 ? 'porch' : 'lights'].draw(s, o) } : null));      // the two of them in turn, once round each
             for (const d of [17.2, 32.2]) again(out, Object.assign({ x: L + d, z: -4.8, k: 0 }, EVENING.lamp));
             out.push(...clear(1, a - 4, [9, 12, 8], [4.5, 3.5, 5]), ...clear(b, L + 9, [15, 19], [2.6, 3]));
             // far away it gets dark, window by window and star by star, only by how far you have come. In the fields now and then the church bell rings

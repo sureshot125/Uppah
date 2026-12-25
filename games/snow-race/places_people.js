@@ -5,7 +5,7 @@
 
     // ── WHO IS THERE, AND WHOM THEY CHEER FOR ────────────────────────────────────────────────
     // One line for each. The numbers are those of the line-up. Change only the word between the quotes:
-    //     'ANSEL' 'PAPA' 'GIGI' 'MAMA' 'DADA' 'DOMDOM' 'MARIO' 'STELLA' 'FROSTY'      that is whom they cheer for
+    //     'ANSEL' 'PAPA' 'GIGI' 'MAMA' 'DADA' 'DOMDOM' 'MARIO' 'STELLA' 'CHARLIE' 'COCO' 'FROSTY'      that is whom they cheer for
     //     'OFF'                                                              not in the game, nowhere
     // Somebody whose favourite isn't racing today cheers for whoever is being played.
     const CHEERS = {
@@ -47,8 +47,8 @@
         p01: ['m_denim', 13], p02: ['m_khaki', 13], p03: ['m_denim', 14], p04: ['w_denim', 12], p05: ['m_denim', 14], p06: ['w_denim', 12], p07: ['m_khaki', 14], p08: ['m_khaki', 14], p09: ['m_denim', 14],
         p10: ['w_denim', 11], p11: ['m_pale', 12], p12: ['w_denim', 12], p13: ['w_denim', 11], p14: ['w_black', 11], p15: ['w_denim', 11], p16: ['w_pale', 11], p17: ['m_denim', 12], p18: ['w_pale', 11],
         p19: ['w_black', 11], p20: ['w_denim', 11], p21: ['w_black', 12], p22: ['w_black', 11], p23: ['w_pale', 12], p24: ['w_black', 11], p25: ['w_pine', 13], p26: ['m_khaki', 14], p27: ['w_black', 11], p28: ['w_denim', 12] };
-    const NAME = { ansel: 'ANSEL', papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', stella: 'STELLA', snowman: 'FROSTY' };
-    const PAINT = { ansel: '#d02228', papa: '#27448c', gigi: '#8440a8', mama: '#15835f', dada: '#8a5a2c', domdom: '#3a3c50', mario: '#c0600c', stella: '#3f8a2e', snowman: '#0c7f7e' };      // the letters on the sign: their coats, dark enough to read
+    const NAME = { ansel: 'ANSEL', papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', stella: 'STELLA', charlie: 'CHARLIE', coco: 'COCO', snowman: 'FROSTY' };
+    const PAINT = { ansel: '#d02228', papa: '#27448c', gigi: '#8440a8', mama: '#15835f', dada: '#8a5a2c', domdom: '#3a3c50', mario: '#c0600c', stella: '#3f8a2e', charlie: '#0e6c4c', coco: '#7a4420', snowman: '#0c7f7e' };      // the letters on the sign: their coats (a collar, a fur), dark enough to read
     const PX = 29, SKEW = 0.32, LAP = 2 * 512 / PX, at = o => o.x - o.z * SKEW, both = (list, a, b) => list.some(l => l.includes(a) && l.includes(b)), alike = (a, b) => both(LIKE, a, b);
     const all = Object.keys(LOOK).filter(n => Object.values(NAME).includes(String(CHEERS[n]).toUpperCase())), wish = n => Object.keys(NAME).find(id => NAME[id] === CHEERS[n].toUpperCase());
 
@@ -82,7 +82,7 @@
     };
 
     // ── the sign ─────────────────────────────────────────────────────────────────────────────
-    const ABC = { A: '01110100011000111111100011000110001', D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000', G: '01110100011000010111100011000101110', I: '01110001000010000100001000010001110', M: '10001110111010110101100011000110001', L: '10000100001000010000100001000011111',
+    const ABC = { A: '01110100011000111111100011000110001', C: '01110100011000010000100001000101110', D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000', G: '01110100011000010111100011000101110', H: '10001100011000111111100011000110001', I: '01110001000010000100001000010001110', M: '10001110111010110101100011000110001', L: '10000100001000010000100001000011111',
         N: '10001110011010110011100011000110001', O: '01110100011000110001100011000101110', P: '11110100011000111110100001000010000', R: '11110100011000111110101001001010001', S: '01111100001000001110000010000111110', T: '11111001000010000100001000010000100', Y: '10001100010101000100001000010000100', '!': '00100001000010000100001000000000100' };
     const boards = {}, LIT = { lit: true }, HIGH = 24, WIDE = id => 12 * (NAME[id].length + 3) + 14;
     function board(s, id) { // letters twice as big as in the balloons, so that they can be read on a phone. One for each hour, like the pictures

@@ -29,7 +29,11 @@ OWN = {('gigi', 'fast'): 10, ('ansel', 'slide'): 19}
 MEN = ('dada', 'domdom', 'mario')      # when they look back they lie flatter on the snow: that sheet was drawn so
 OWN.update({('stella', p): d for p, d in {'slide': 4, 'slide2': 4, 'fast': 1, 'land': 5, 'push1': 5, 'push2': 6, 'glance': 4, 'tease': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})       # her sheets were drawn flat
 OWN.update({(m, p): d for m in MEN for p, d in {'glance': 4, 'worry': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})
+DOGS = {'charlie': (2, 8), 'coco': (3, 10)}     # drawn flat, all of it; and from the hat seat to the middle of the face, so that an ear is in the portrait too
+OWN.update({(m, p): 0 for m in DOGS for p in LEAN})
 NUDGE = {}       # (rider, pose): so many pixels, so that his head stays put when two frames are not equally long
+# One sheet holds 255 colours. These are so near to another one that nobody can tell them apart, and are packed as that one
+TWINS = {'fcf7ee': 'fffbf0', 'fcf8f0': 'fffbf0', 'fcf6ec': 'fffbf0', 'fdfbf9': 'ffffff', 'fcc793': 'fbc794', 'fcc832': 'fcc72c', 'f8a27f': 'f6a07a', 'f6af7f': 'f9b282', '48a050': '51a252'}
 BACK = ('glance', 'tease', 'worry', 'wave1', 'wave2', 'point')         # he looks back up the hill, so a hat goes on the other way round
 
 
@@ -86,7 +90,10 @@ def face(w, h, rows):
     return round(sum(p[0] for p in skin) / len(skin)), round(sum(p[1] for p in skin) / len(skin))
 
 
-def under(at, rider):  # the men wear tan and cream, which look like skin to face(); their hat seats say where the head is
+def under(at, rider, pose):  # the men wear tan and cream, which look like skin to face(), and the dogs have none; their hat seats say where the head is
+    if rider in DOGS:
+        x, y = DOGS[rider]
+        return round(at[0]) + (-x if pose in BACK else x), round(at[1]) + y
     return round(at[0]) + 2, round(at[1]) + (12 if rider == 'mario' else 9)
 
 
@@ -98,14 +105,18 @@ def main():
     WIDE, x0, y0, row, colours, frames, cells, props = 512, 0, 0, 0, {}, {}, [], {}
     load = lambda p: json.load(open(p)) if os.path.exists(p) else {}
     hats, sits = load(os.path.join(SRC, 'hats.json')), load(os.path.join(PROPS, 'anchor.json'))
+    twins = {tuple(int(a[i:i + 2], 16) for i in (0, 2, 4)): tuple(int(b[i:i + 2], 16) for i in (0, 2, 4)) for a, b in TWINS.items()}
     pictures = [(r, f[:-4], read_png(os.path.join(SRC, r, f))) for r in sorted(os.listdir(SRC)) if os.path.isdir(os.path.join(SRC, r)) for f in sorted(os.listdir(os.path.join(SRC, r))) if f.endswith('.png')]
     if os.path.isdir(PROPS):
         pictures += [(None, f[:-4], read_png(os.path.join(PROPS, f))) for f in sorted(os.listdir(PROPS)) if f.endswith('.png')]
+    for _, _, (_, _, rows) in pictures:
+        for line in rows:
+            line[:] = [twins.get(c, c) for c in line]
     for rider, pose, (w, h, rows) in sorted(pictures, key=lambda p: -p[2][1]):
         if x0 + w > WIDE:
             x0, y0, row = 0, y0 + row, 0
         if rider:
-            frames.setdefault(rider, {})[pose] = [x0, y0, w, h, *lie(w, h, rows, rider, pose), *(under(hats[rider][pose], rider) if rider in MEN and pose in hats.get(rider, {}) else face(w, h, rows)), *hat(hats.get(rider, {}).get(pose), pose)]
+            frames.setdefault(rider, {})[pose] = [x0, y0, w, h, *lie(w, h, rows, rider, pose), *(under(hats[rider][pose], rider, pose) if (rider in MEN or rider in DOGS) and pose in hats.get(rider, {}) else face(w, h, rows)), *hat(hats.get(rider, {}).get(pose), pose)]
         else:
             at = sits.get(pose, [w // 2, h - 1])
             props[pose] = [x0, y0, w, h, *(at['brim'] + [at['head']] if isinstance(at, dict) else at[:2])]

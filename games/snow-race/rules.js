@@ -458,7 +458,7 @@
         },
     ];
     LEVELS.forEach((l, i) => { l.id = 'level' + (i + 1); l.level = i + 1; l.play = 'heaps'; l.start = [7, 0, 3.6]; l.tail = -14; l.tune = SIX; });
-    const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario', 'stella'];         // everybody Ansel can meet
+    const CAST = {}, FAMILY = ['papa', 'gigi', 'mama', 'dada', 'domdom', 'mario', 'stella', 'charlie', 'coco'];         // everybody Ansel can meet
     const tuned = (def, over) => Object.assign({}, TUNE, def.tune || {}, over || {});
 
     // one of the family's own body: `body` gives numbers of his own, `times` makes some of the usual ones so many times as big (rush: 0.95)

@@ -1,6 +1,6 @@
 # Ansel & Frosty's Bellywhopping
 
-A one-finger belly-slide race for a phone held sideways: six hills, eight people to be, and a snowman. Built from [the design draft](../../docs/game-design/snow-race.md). What an early version taught is in [the review](../../docs/game-design/snow-race-review.md); it was written when there were two hills and other rules.
+A one-finger belly-slide race for a phone held sideways: six hills, eight people and two dogs to be, and a snowman. Built from [the design draft](../../docs/game-design/snow-race.md). What an early version taught is in [the review](../../docs/game-design/snow-race-review.md); it was written when there were two hills and other rules.
 
 Open `index.html`. There is no build step.
 
@@ -21,7 +21,11 @@ You are the one with the gold ring and the yellow arrow. Somebody who is out of 
 
 The finish shows how many bells you rang on that hill, out of how many you could, with a star for your best. Each character has a best of their own on each hill.
 
-After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. P or Escape pauses, M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, music, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
+After the line everyone slides on in the order they finished until you pick AGAIN (or press Enter), the next hill or another character. You can still hop. The buttons come up once you stop tapping, after 4 seconds at the latest. M mutes. The house takes you back to all the Uppah games. The gear opens **Try it**: camera, light, music, the coaching hand, half speed, letting the AI drive, the older games, and *Replay last run*, which reruns your exact inputs.
+
+**Pause**: the button in the top right corner while you race (or P, or Escape). The menu has RESUME, RESTART LEVEL and MAIN MENU, which is the page with the characters. A tap beside the menu resumes too, and so do Space and Enter; the arrow keys go up and down it. The race comes back slowly for the first moment, until your finger is ready. It also pauses by itself when the page goes out of sight.
+
+**Best times**: the cup in the top left corner of the first page, the finish and the pause menu. There is one page for each hill, with the best time of each character and the most bells they rang there. Easy has pages of its own. A run counts if you rode it yourself at full speed. Everything on the board is kept on this device, in the browser's own storage, and sent nowhere. A best time from before there was a board stands there as BEFORE, until somebody beats it.
 
 ## Easy, normal, hard
 
@@ -68,12 +72,14 @@ What helps, and what doesn't:
 | DomDom | HIGHEST JUMPS | the highest hops on the hill |
 | Mario | FASTEST START | quickest away from the start |
 | Stella | REACHES MORE BELLS | a bell only has to be near |
+| Charlie | FASTEST ON FLAT SNOW | runs on where the others slow down |
+| Coco | FLOATS ON LONG EARS | a held jump lasts longer |
 
 Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
 
 **How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
 
-How often each kind of player comes first, 420 races on each hill (counted before Stella joined; a shorter count with her came out the same):
+How often each kind of player comes first, 420 races on each hill (counted before Stella and the dogs joined; a shorter count of the first three kinds with all ten came out the same):
 
 | | Best and worst hill |
 | --- | --- |
@@ -127,12 +133,12 @@ The look-back poses are drawings of their own, with the head really turned round
 ## Files
 
 - `rules.js`: the whole race. Fixed 60 Hz, seeded, no drawing. Hills, physics and every tuning number (`TUNE`, `HILLS`, and `SIX` and `LEVELS` for the six).
-- `rivals.js`: who the eight are, how they ride, and the race director that keeps them near you. Loaded after `rules.js`; without it the rivals ride as they used to.
+- `rivals.js`: who the ten are, how they ride, and the race director that keeps them near you. Loaded after `rules.js`; without it the rivals ride as they used to.
 - `game.js`: drawing, sound, input. It can't change a result.
 - `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
 - `music.js`: plays the music in `music/` and changes it with the screen and the hill. Without it the game runs on, silent but for its own sounds. `make_music.py` cuts the pieces out of longer recordings, sets them to one loudness and finds where each one loops.
-- `places.js`: what stands along each hill and looks up as you come by, one at a time: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the two houses with lights (one with garlands and a violet door, one with a long porch lit in red and green). The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`, the gingerbread houses in `places_ginger.js`; the elves who sit on top of it all are in `places_elves.js`, the two dogs who wait beside every track and at every finish in `places_dogs.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. All of these are fetched by `places.js` itself: a new file goes into its list `FILES`, not into `index.html`. The people who cheer are in `places_people.js`: a small table at its top says who is there and for whom each of them cheers.
+- `places.js`: what stands along each hill and looks up as you come by, one at a time: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the two houses with lights (one with garlands and a violet door, one with a long porch lit in red and green). The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`, the gingerbread houses in `places_ginger.js`; the elves who sit on top of it all are in `places_elves.js`, the two dogs who wait beside every track and at every finish in `places_dogs.js` (one who races is not there as well); the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. All of these are fetched by `places.js` itself: a new file goes into its list `FILES`, not into `index.html`. The people who cheer are in `places_people.js`: a small table at its top says who is there and for whom each of them cheers.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.

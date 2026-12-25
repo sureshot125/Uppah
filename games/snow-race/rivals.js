@@ -66,6 +66,16 @@
             habits: { high: 0.7, sigma: 0.08 },
             style: { early: -1, late: 0.5, swing: 1.2, form: [0.24, 0.42], waits: 10, ace: 1 },
         },
+        charlie: {      // a dog who runs on where the others only slide
+            caption: 'FASTEST ON FLAT SNOW', times: { mu: 0.3, k: 0.85, rush: 0.77 },
+            habits: { high: 0.5, sigma: 0.08 },
+            style: { early: 1.5, late: 0, swing: 1.1, form: [0.24, 0.42], waits: 9, ace: 1 },
+        },
+        coco: {         // a dog with short legs, and ears to fly with
+            caption: 'FLOATS ON LONG EARS', times: { glide: 0.6, rush: 1.04 },
+            habits: { high: 0.8, sigma: 0.09, thirst: 0.9 },
+            style: { early: -1, late: 0.5, swing: 1.2, form: [0.24, 0.42], waits: 9, ace: 1 },
+        },
         snowman: {      // up for every hat that hangs high, right or wrong
             caption: 'OOH, A HAT!', times: {},
             habits: { high: 0.8, sigma: 0.09, fooled: 0.5, thirst: 0.9 },

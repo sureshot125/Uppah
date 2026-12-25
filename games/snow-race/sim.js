@@ -324,7 +324,7 @@
     }
 
     // ── the six levels, raced ────────────────────────────────────────────────────────────────
-    // Whole races, with the race director (rivals.js), by every kind of player as each of the eight.
+    // Whole races, with the race director (rivals.js), by every kind of player as each of the ten.
     const RIDERS = ['ansel', ...S.FAMILY], BACK = -7, AHEAD = 14;                    // you see this far behind you and ahead
     // a small child: down, up, down, whenever it likes, without looking
     const child = seed => { const R = S.rng(seed); let h = false, left = 0; return () => { if (--left <= 0) { h = !h; left = h ? 4 + 14 * R() : 6 + 24 * R(); } return h; }; };
@@ -369,7 +369,7 @@
         const pairs = c.picks.filter(q => q.high && q.low).sort((a, b) => a.x - b.x); w.hats = two.flatMap((r, k) => { const id = race.ids[k * 2], own = (CAST[id].style || {}).hat, took = r.took.filter(t => t === 'magic' || t === 'straw'); return own && took.length === pairs.length ? took.map((t, j) => [id, own === 'high' ? t === pairs[j].high : t === 'straw']) : []; });
         return Object.assign(w, { t: p.done || 999, place: race.order().find(e => e.r === p).place, behind: Math.max(0, (p.done || 999) - best), won: race.order()[0].id, edges: keep ? race.edges : null, done: race.riders.map(r => r.done) });
     }
-    // The same thumb on eight bodies, alone on the hill
+    // The same thumb on ten bodies, alone on the hill
     function ride({ lv, kind, me, i, mute }) {
         const hill = LEVELS[lv], own = Object.assign({}, S.tuned(hill), CAST[me].body), c = makeCourse(hill, own), T = mute ? Object.assign({}, own, { bag: 0 }) : own, r = makeRider(me, c, T), ctl = (THUMBS[kind] || SPRINGS[kind])(c, i * 13 + 7); let bag = 0;
         while (!r.done && r.tick < MAX) { r.events.length = 0; stepRider(r, ctl(r, T, c), c, T); bag += r.bag; }
@@ -411,20 +411,20 @@
         return [].concat(...out);
     }
     const sum = r => { const w = l => mean(l.map(e => +(e.place === 1))), b = r.slice().sort((x, y) => x.t - y.t), f = Math.max(1, r.length / 5 | 0); return { n: r.length, t: mean(r.map(e => e.t)), place: mean(r.map(e => e.place)), first: w(r), second: mean(r.map(e => +(e.place === 2))), last: mean(r.map(e => +(e.place === 3))), swaps: mean(r.map(e => e.swaps)), seen: mean(r.map(e => e.seen)), long: mean(r.map(e => +(e.alone > 6))), alone: Math.max(...r.map(e => e.alone)), behind: mean(r.map(e => e.behind)), good: w(b.slice(0, f)), poor: w(b.slice(-f)) }; };
-    // n races for each kind of player on each level, the eight taking turns, on Normal or as told. The two sections below look at the same ones.
+    // n races for each kind of player on each level, the ten taking turns, on Normal or as told. The two sections below look at the same ones.
     const kept = {};
-    const bench = (n, from, skill) => { const key = n + ' ' + (from || 0) + ' ' + skill; if (!kept[key]) { const list = []; for (const lv of LEVELS.keys()) for (const kind of Object.keys(THUMBS)) for (let i = 0; i < n; i++) list.push({ lv, kind, me: RIDERS[i % RIDERS.length], i: i + (from || 0), keep: i < 16, skill }); kept[key] = many('raced', list); } return kept[key]; };
+    const bench = (n, from, skill) => { const key = n + ' ' + (from || 0) + ' ' + skill; if (!kept[key]) { const list = []; for (const lv of LEVELS.keys()) for (const kind of Object.keys(THUMBS)) for (let i = 0; i < n; i++) list.push({ lv, kind, me: RIDERS[i % RIDERS.length], i: i + (from || 0), keep: i < 20, skill }); kept[key] = many('raced', list); } return kept[key]; };
     const bodies = n => { const key = 'body ' + n; if (!kept[key]) { const list = []; for (const lv of LEVELS.keys()) for (const kind of LOOK) for (const me of RIDERS) for (let i = 0; i < n; i++) list.push({ lv, kind, me, i }); kept[key] = many('ride', list); } return kept[key]; };
-    const spread = (R, me, lv) => mean(LOOK.map(k => { const t = m => mean(R.filter(e => e.kind === k && e.me === m && (lv === undefined || e.lv === lv)).map(e => e.t)); return t(me) / mean(RIDERS.map(t)) - 1; }));      // slower than the eight together, as a share
+    const spread = (R, me, lv) => mean(LOOK.map(k => { const t = m => mean(R.filter(e => e.kind === k && e.me === m && (lv === undefined || e.lv === lv)).map(e => e.t)); return t(me) / mean(RIDERS.map(t)) - 1; }));      // slower than the ten together, as a share
     const wide = (R, lv) => { const a = RIDERS.map(m => spread(R, m, lv)); return Math.max(...a) - Math.min(...a); };
-    const RACES = isNode ? 448 : 16, EACH = 112, RIDES = isNode ? 42 : 4;                        // a browser has one processor for this and a person waiting. EACH: for Easy and for Hard
+    const RACES = isNode ? 450 : 20, EACH = 120, RIDES = isNode ? 42 : 4;                        // a browser has one processor for this and a person waiting. EACH: for Easy and for Hard
 
     async function levelTables(n, from) {
         const R = await bench(n || RACES, from), B = await bodies(RIDES), kinds = Object.keys(THUMBS), of = (k, f) => sum(R.filter(e => e.kind === k && f(e)));
         const row = (name, v) => [name, f1(v.t), pct(v.first), pct(v.second), pct(v.last), f1(v.swaps), pct(v.seen), pct(v.long), f1(v.behind)], head = ['time s', '1st', '2nd', 'last', 'changes of place', 'in the picture', 'alone over 6 s', 'behind the winner s'];
         const one = LEVELS.map((h, l) => { const line = timeline(h); return `${h.level}. ${h.name}, ${Math.round(line.len)} m: ${line.list.length} things, one every ${f1(line.t / line.list.length)} s, longest time with nothing ${f1(line.gap)} s\n` + table(['player', ...head], kinds.map(k => row(k, of(k, e => e.lv === l)))); });
         const all = 'All six\n' + table(['player', ...head], kinds.map(k => row(k, of(k, () => true))));
-        const who = 'The eight, over all six levels\n' + table(['played as', 'alone on the hill', ...LOOK.map(k => k + ' 1st'), ...BLIND.map(k => k + ' last'), 'learner changes', 'in the picture', 'as a rival 1st'], RIDERS.map(m => { const v = spread(B, m), his = e => e.me === m; return [m, (v > 0 ? '+' : '') + f1(100 * v) + '%', ...LOOK.map(k => pct(of(k, his).first)), ...BLIND.map(k => pct(of(k, his).last)), f1(of('learner', his).swaps), pct(mean(R.filter(his).map(e => e.seen))), pct(rival(R, m))]; }).concat([['snowman', '', ...LOOK.map(() => ''), ...BLIND.map(() => ''), '', '', pct(rival(R, 'snowman'))]]));
+        const who = 'The ten, over all six levels\n' + table(['played as', 'alone on the hill', ...LOOK.map(k => k + ' 1st'), ...BLIND.map(k => k + ' last'), 'learner changes', 'in the picture', 'as a rival 1st'], RIDERS.map(m => { const v = spread(B, m), his = e => e.me === m; return [m, (v > 0 ? '+' : '') + f1(100 * v) + '%', ...LOOK.map(k => pct(of(k, his).first)), ...BLIND.map(k => pct(of(k, his).last)), f1(of('learner', his).swaps), pct(mean(R.filter(his).map(e => e.seen))), pct(rival(R, m))]; }).concat([['snowman', '', ...LOOK.map(() => ''), ...BLIND.map(() => ''), '', '', pct(rival(R, 'snowman'))]]));
         return [...one, all, who].join('\n\n') + `\n\n${n || RACES} races in each line. Against somebody who looks.${isNode ? '' : ' Too few to trust the shares: run it in Node for those.'}` + (isNode ? '\n\n' + await skillTable(n || RACES, from) + '\n\n' + await bellTable(n || RACES, from) : '\n\nEasy and hard are only raced in Node.');
     }
     // how often he comes first when he is one of the two, against somebody who looks
@@ -443,7 +443,7 @@
         ok('SKILL: Normal unless one of the three is asked for, and always on a hill that is not one of the six levels', [undefined, null, '', 'expert', 'Easy', 1, 'constructor'].every(skill => race({ skill }).skill === 'normal') && S.SKILLS.every(skill => race({ skill }).skill === skill) && [...HILLS, ...Object.values(TRIALS), PARK].every(hill => S.SKILLS.every(skill => race({ hill, skill }).skill === 'normal')), S.SKILLS.join(', '));
         { // what is not the same
             let odd = 0, n = 0; const help = Object.keys(Object.assign({}, S.HELP.body, S.HELP.times)).sort().join(), laid = c => text([c.length, Array.from(c.low), c.things, c.bells, c.picks, c.gifts]);
-            LEVELS.forEach((hill, lv) => RIDERS.forEach((me, i) => { const [easy, plain, hard] = S.SKILLS.map(skill => race({ hill, me, near: S.FAMILY[(i + 2) % S.FAMILY.length], seed: lv * 8 + i, skill })), differ = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]).sort().join(); n++;
+            LEVELS.forEach((hill, lv) => RIDERS.forEach((me, i) => { const [easy, plain, hard] = S.SKILLS.map(skill => race({ hill, me, near: S.FAMILY[(i + 2) % S.FAMILY.length], seed: lv * 10 + i, skill })), differ = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]).sort().join(); n++;
                 for (const r of [easy, hard]) odd += text(r.T) !== text(plain.T) || text([r.Ts[0], r.Ts[2]]) !== text([plain.Ts[0], plain.Ts[2]]) || r.director.par.end !== plain.director.par.end || laid(r.c) !== laid(plain.c);
                 odd += differ(easy.Ts[1], plain.Ts[1]) !== help || differ(hard.Ts[1], plain.Ts[1]) !== ''; }));
             ok('SKILL: the same race.T, hill, rivals\' bodies and very good run on all three; only the player\'s own numbers are others, only on Easy, and only the ones in HELP', !odd, n + ' races of each; ' + help);
@@ -534,7 +534,7 @@
             const seen = each(o => { const k = low(o); return [k, o[k].seen]; }); ok('PICTURE: somebody is in it at least 85% of the time, on every level, whoever is playing and however', seen.every(v => v[1] >= 0.85), 'least: ' + seen.map(v => pct(v[1]) + ' ' + v[0]).join(', '));
             const small = each(o => o.toddler.seen); ok('   and at least 80% for a toddler, whom anybody leaves behind on Normal', small.every(v => v >= 0.8), small.map(pct).join(', '));
             const theirs = each(o => Math.min(...LOOK.map(k => o[k].seen))); ok('   and at least 87% for everybody who looks', theirs.every(v => v >= 0.87), theirs.map(pct).join(', '));
-            const by = RIDERS.map(m => mean(R.filter(e => e.me === m).map(e => e.seen))); ok('   and as each of the eight', by.every(v => v >= 0.87), RIDERS.map((m, i) => m + ' ' + pct(by[i])).join(', '));
+            const by = RIDERS.map(m => mean(R.filter(e => e.me === m).map(e => e.seen))); ok('   and as each of the ten', by.every(v => v >= 0.87), RIDERS.map((m, i) => m + ' ' + pct(by[i])).join(', '));
             const swaps = each(o => o.learner.swaps); ok('PASSING: 5 to 8 changes of place for a learner, on every level', swaps.every(v => v >= 5 && v <= 8), swaps.map(f1).join(', '));
             const kid = each(o => o.beginner.first), half = [mean(kid.slice(0, 3)), mean(kid.slice(3))], within = (list, a, b) => list.every(v => v >= a && v <= b);
             ok('BEGINNER: first in 30 to 40% of the races on level 1, and 15 to 28% on level 6, and less over the last three than over the first three', within([kid[0]], 0.3, 0.4) && within([kid[5]], 0.15, 0.28) && half[1] < half[0] && within(kid, 0.15, 0.4), kid.map(pct).join(', '));
@@ -551,7 +551,7 @@
             ok('RIDING BETTER PAYS: a beginner who tries is quicker, too, than somebody who just presses again the moment he is down (both alone on the hill)', after.every(v => v.every(d => d > 0)), Object.keys(SPRINGS).map((k, i) => k + ' ' + after.map(v => f1(v[i])).join(' ')).join('; ') + ' s slower');
             const run = LOOK.slice(0, 3).map(all); ok('RIDING BETTER PAYS: the same player wins more with his good runs than with his poor ones', run.every(v => v.good > v.poor), LOOK.slice(0, 3).map((k, i) => k + ' ' + pct(run[i].good) + ' against ' + pct(run[i].poor)).join(', '));
             // asleep, or half asleep: a tap now and then must not pass for riding
-            const naps = 144, how = [[0.6], [0.75], [0.6, 3], [0.75, 3]], nap = how.flatMap(([sleep, nod]) => [...LEVELS.keys()].flatMap(lv => Array.from({ length: naps }, (_, i) => ({ lv, kind: 'practised', me: RIDERS[i % RIDERS.length], i: i + (from || 0), sleep, nod }))));
+            const naps = 150, how = [[0.6], [0.75], [0.6, 3], [0.75, 3]], nap = how.flatMap(([sleep, nod]) => [...LEVELS.keys()].flatMap(lv => Array.from({ length: naps }, (_, i) => ({ lv, kind: 'practised', me: RIDERS[i % RIDERS.length], i: i + (from || 0), sleep, nod }))));
             const N = await many('raced', nap), won = l => mean(l.map(e => +(e.place === 1))), awake = LEVELS.map((h, l) => won(R.filter(e => e.kind === 'practised' && e.lv === l))), late = how.map(([u, nod]) => LEVELS.map((h, l) => won(N.filter(e => e.sleep === u && e.nod === nod && e.lv === l))));
             ok('THE WHOLE RACE COUNTS: somebody practised who sleeps for 60% of the hill, or only taps every 3 s, wins at least 8 points less often, and for 75% at least 20; and less often on every level', late.every((v, i) => mean(awake) - mean(v) >= [0.08, 0.2][i % 2] && v.every((d, l) => d < awake[l])), pct(mean(awake)) + ' awake (' + awake.map(pct).join(' ') + '); ' + how.map(([u, nod], i) => (nod ? 'tapping' : 'asleep') + ' to ' + pct(u) + ' ' + pct(mean(late[i])) + ' (' + late[i].map(pct).join(' ') + ')').join(', '));
             const fair = each((o, l) => { const r = R.filter(e => e.lv === l && e.kind === 'practised'), n = r.reduce((a, e) => a + e.ends, 0); return [mean(r.map(e => e.lastHeap)), n ? r.reduce((a, e) => a + e.endHits, 0) / n : 0]; });
@@ -564,13 +564,13 @@
             for (const k of [...LOOK, 'all']) for (const s of where) { const d = X.filter(e => (k === 'all' || e.kind === k) && e.spoil === s).map(e => [e.t - plain.get(key(e)).t, e.place - plain.get(key(e)).place]), dp = mean(d.map(v => v[1])), se = Math.sqrt(mean(d.map(v => (v[1] - dp) ** 2)) / d.length); more.push({ k, s, t: mean(d.map(v => v[0])), dp, ok: mean(d.map(v => v[0])) > 0 && dp > -2.5 * se }); }
             const early = more.filter(v => v.k === 'all' && v.s < 0.85), toll = mean(early.map(v => v.dp));
             ok('RIDING BETTER PAYS: one more mistake costs time wherever it comes, and nobody gains a place by it beyond chance; all together, those before 85% of the hill cost places', more.every(v => v.ok) && toll > 0, 'costs ' + f1(Math.min(...more.map(v => v.t))) + ' to ' + f1(Math.max(...more.map(v => v.t))) + ' s; most gained ' + f2(Math.max(0, ...more.map(v => -v.dp))) + ' of a place; before 85% they cost ' + toll.toFixed(3) + ' of a place (at ' + early.map(v => pct(v.s) + ' ' + f2(v.dp)).join(', ') + ')');
-            const B = await bodies(RIDES), gaps = LEVELS.map((h, l) => wide(B, l)); ok('THE EIGHT are within 1.6% of each other over all six levels, and 2.5% on each', wide(B) <= 0.016 && gaps.every(v => v <= 0.025), f1(100 * wide(B)) + '%; ' + gaps.map(v => f1(100 * v) + '%').join(' '));
+            const B = await bodies(RIDES), gaps = LEVELS.map((h, l) => wide(B, l)); ok('THE TEN are within 1.6% of each other over all six levels, and 2.5% on each', wide(B) <= 0.016 && gaps.every(v => v <= 0.025), f1(100 * wide(B)) + '%; ' + gaps.map(v => f1(100 * v) + '%').join(' '));
 
             // worth getting wrong for a sharp rider and for a learner too: then it is only in the way
             const few = 28, two = ['sharp', 'learner'], jobs = [], cost = []; LEVELS.forEach((h, lv) => { for (const kind of two) for (const k of [-1, ...traps(makeCourse(h, T0({}, h))).keys()]) for (let i = 0; i < few; i++) jobs.push({ lv, k, i, kind }); });
             const G = await many('ignore', jobs); LEVELS.forEach((h, lv) => traps(makeCourse(h, T0({}, h))).forEach((s, k) => { const r = G.filter(e => e.lv === lv && e.k === k), v = two.map(kind => { const t = q => mean(G.filter(e => e.lv === lv && e.k === q && e.kind === kind).map(e => e.t)); return t(k) - t(-1); }); if (mean(r.map(e => +e.windy)) < 0.5) cost.push({ what: h.name + ' ' + Math.round(s.a) + ' m ' + s.what, v }); }));
             cost.sort((x, y) => Math.max(...x.v) - Math.max(...y.v)); ok('LEVELS: nothing on any hill is always worth getting wrong', cost.every(e => Math.max(...e.v) > 0.05), cost.length + ' things; what the cheapest cost a sharp rider and a learner: ' + cost.slice(0, 4).map(e => e.what + ' ' + e.v.map(f2).join(' and ') + ' s').join(', '));
-        } else out.push('....  everything that is an average (the picture, passing, who wins, the eight, what each thing is worth) needs more than ' + n + ' races: run it in Node');
+        } else out.push('....  everything that is an average (the picture, passing, who wins, the ten, what each thing is worth) needs more than ' + n + ' races: run it in Node');
 
         const lines = LEVELS.map(h => timeline(h)); ok('LEVELS: never more than 3 s with nothing, and something every 1 to 2.5 s', lines.every(l => l.gap <= 3 && l.t / l.list.length < 2.5 && l.t / l.list.length > 0.9), 'longest ' + lines.map(l => f1(l.gap)).join(' ') + ' s; one every ' + lines.map(l => f1(l.t / l.list.length)).join(' ') + ' s');
         ok('LEVELS: never more than 4.6 s with nothing but low bells', lines.every(l => l.quiet <= 4.6), lines.map(l => f1(l.quiet)).join(' ') + ' s');

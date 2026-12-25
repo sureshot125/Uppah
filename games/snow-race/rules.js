@@ -275,7 +275,7 @@
         // 3. The door of the hat shop blew open and the hats are out. Hush under the boughs, slide with the wind, and choose your hat. Clap it: hush . hush .
         // HOP
         {
-            name: 'HAT DAY', rival: 'dada', scene: { light: [0, 0.08], snow: 0.35, wind: 1.6 }, pace: { each: 0.0036, loose: 2.3, ace: [-7.5, 6.5], gentle: 8, soft: 1.9 }, easy: { gentle: 13 },
+            name: 'WRONG HAT', rival: 'dada', scene: { light: [0, 0.08], snow: 0.35, wind: 1.6 }, pace: { each: 0.0036, loose: 2.3, ace: [-7.5, 6.5], gentle: 8, soft: 1.9 }, easy: { gentle: 13 },
             parts: [
                 { from: 0, name: 'THE WINDY LANE', landmark: 'The scarecrow. At every uppah his hat goes straight up, turns over once and comes down on his head again. Near the end of the lane it comes down on the crow.' },
                 { from: 0.258, name: 'THE PINE WOOD', landmark: 'The great pine, all its boughs loaded. At every uppah one bough lets go and springs up, and the owl on it pulls down his nightcap.' },

@@ -39,7 +39,7 @@ One for each of the family. The first four bring something new; the last two put
 | --- | --- | --- | --- | --- | --- |
 | 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 49 s | 59 s | 67 s |
 | 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 69 s | 79 s |
-| 3 Hat Day | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
+| 3 Wrong Hat | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
 | 4 Moose Lake | 591 m | a fork: the bridge or the ice | 52 s | 63 s | 73 s |
 | 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |
 | 6 Home Time | 671 m | one tune three times, each time quicker | 57 s | 72 s | 84 s |

@@ -1,4 +1,4 @@
-// What stands along hills 3 and 4. places.js says how this works. The pictures: h_... HAT DAY, m_... MOOSE LAKE.
+// What stands along hills 3 and 4. places.js says how this works. The pictures: h_... WRONG HAT, m_... MOOSE LAKE.
 (function (root) {
     'use strict';
     const P = root.SnowPlaces, PX = 29, LIT = { lit: true }, FLIP = { flip: true }, LITFLIP = { lit: true, flip: true }, HALF = { alpha: 0.5 }, nothing = () => {};
@@ -44,7 +44,7 @@
     const arc = t => t > 0 && t < 1 ? Math.sin(t * Math.PI) : 0;
     const pop = (s, t, up, hold) => t < 0 ? 0 : t < up ? s.smooth(t / up) : t < up + hold ? 1 : s.smooth(s.clamp(1 - (t - up - hold) / 0.3, 0, 1));         // up, wait, and down again
 
-    // ── 3. HAT DAY ───────────────────────────────────────────────────────────────────────────
+    // ── 3. WRONG HAT ─────────────────────────────────────────────────────────────────────────
     // Winter hats, and they are where hats belong: on a snowman, on a stand, in the shop, on the tip of a fir. None flies, and nobody runs after one.
     // Five snowmen, and each has a bigger hat than the one before. As you come by he lifts it to you. Under the last, which is the biggest, somebody has been sitting in the warm, and a little further on he lands on a hat stand and looks for another
     const MAN = ['hd_man1', 'hd_man2', 'hd_man3', 'hd_man4', 'hd_man5'], HAT = ['hd_hat1', 'hd_hat2', 'hd_hat3', 'hd_hat4', 'hd_hat5'];

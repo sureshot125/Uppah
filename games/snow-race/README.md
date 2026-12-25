@@ -124,7 +124,7 @@ The look-back poses are drawings of their own, with the head really turned round
 - `game.js`: drawing, sound, input. It can't change a result.
 - `art/riders/`: the family as sprites, one file for each pose, one picture pixel for each game pixel. Open one in any pixel editor. `art/props/` has the hats, mugs, presents and splashes.
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
-- `places.js`: what stands along each hill and answers when you go up: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the house with the lights. The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`.
+- `places.js`: what stands along each hill and answers when you go up: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the house with the lights. The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`; the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. The people who cheer are in `places_people.js`: a small table at its top says who is there and for whom each of them cheers.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.

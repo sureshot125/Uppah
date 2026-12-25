@@ -1160,7 +1160,7 @@
         const across = o => o.x - o.z * SKEW, wide = ART.boxes.cabin[2] / 2.6 / PX, huts = out.filter(o => o.cabin !== undefined);
         const kept = out.filter(o => o.cabin !== undefined || o.fan || !huts.some(h => o.z > h.z - 0.2 && across(o) > across(h) - 0.5 && across(o) < across(h) + wide + 0.5))
             .filter(o => o.near || o.lamp !== undefined || o.fan || !ours.some(h => h.wide && !h.near && Math.abs(across(o) - across(h)) < h.wide / 2 + 0.4 && (o.cabin === undefined ? o.z > h.z - 0.6 : true)));
-        kept.push(...ours);
+        kept.push(...ours); if (along.people) kept.push(...along.people(kept, c, lend(c), far));      // those who cheer: last, so that nothing has to make room for them
         kept.sort((a, b) => a.z - b.z); if (G.along) decorate(kept, c);
         return kept;
     }

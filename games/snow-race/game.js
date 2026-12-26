@@ -1035,7 +1035,7 @@
     function score(fresh) {
         if (!G.race) return;
         band('on', opt.music && !opt.mute); band('pause', !!G.paused); muffled(true);
-        band('scene', G.mode, { hill: hills()[G.hill].level || 1, place: G.mode === 'done' ? G.place : 0, fresh: !!fresh });
+        band('scene', G.net && G.mode === 'done' && !G.place ? 'race' : G.mode, { hill: hills()[G.hill].level || 1, place: G.mode === 'done' ? G.place : 0, fresh: !!fresh });
     }
     function muffled(anyway) { // packed in a snowman, rolled up in a snowball, under water or in a pause: as through snow
         const p = G.race.player, on = !!(G.paused || G.mode !== 'title' && (p.pack > 0 || p.roll > 0 || p.swim)); if (on !== snd.deaf || anyway) { snd.deaf = on; band('muffle', on); }
@@ -1126,7 +1126,7 @@
     // You pick who you are. Anybody but Ansel races Ansel and the snowman. Ansel races the snowman and
     // one of the others, out of a hat: nobody comes twice until everybody has been.
     const PEOPLE = ['ansel'].concat(S.FAMILY), DOGS = ['charlie', 'coco'];
-    const me = () => PEOPLE.includes(opt.me) ? opt.me : 'ansel';
+    const me = () => G.net ? G.net.me : PEOPLE.includes(opt.me) ? opt.me : 'ansel';
     function draws() { // whose turn is it?
         if (me() !== 'ansel') return 'ansel';
         let bag = [].concat(store.get('bag', [])).filter(id => S.FAMILY.includes(id));
@@ -1146,18 +1146,19 @@
     // for the comparison: how often each trial was raced, and how often AGAIN was picked over the other one
     const tally = what => { if (!trial() || G.test) return; const t = book('trials'), k = opt.game; t[k] = t[k] || {}; t[k][what] = (t[k][what] || 0) + 1; store.set('trials', t); };
     const AI = { sigma: 0.05 };                         // a good rider: 50 ms of timing error
-    // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise somebody else comes.
-    function begin(mode, again, rematch) {
+    // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise somebody else comes. net: a race with people on other phones (net.js, start), and everything about it is settled already
+    function begin(mode, again, rematch, net) {
+        G.net = net || null; G.menu = false; G.count = net ? COUNT : 0; if (net) G.hill = net.hill; else if (G.setup && G.setup.net) G.setup = null;
         const was = G.setup, keep = again && was, seed = keep ? was.seed : (Math.random() * 1e9) >>> 0;
         const same = was && was.me === me(), skill = was && mode !== 'title' ? was.skill : opt.skill;      // whatever is ridden on from here is as hard as this one was; the first page goes by what was picked there
         if (!same) G.coming = null;                         // whoever was next was next for somebody else: nobody races himself
-        G.setup = keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws(), skill } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa', skill };
+        G.setup = net ? { seed: net.seed, me: net.me, near: net.ids[2], skill: net.skill, net: true } : keep ? was : six() ? { seed, me: me(), near: (rematch || mode === 'title') && same ? was.near : mode === 'race' && G.coming || draws(), skill } : { seed, me: me(), near: was && (was.near === 'papa') !== !!rematch ? 'gigi' : 'papa', skill };
         if (mode === 'race') G.coming = null;
         G.mode = mode; G.replaying = null; G.paused = false; G.wake = 0; curtain();
         G.hill %= hills().length;
-        G.race = new S.Race({ hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune(), skill: G.setup.skill });
+        G.race = new S.Race(net ? { hill: hills()[G.hill], seed: net.seed, me: net.me, skill: net.skill, ids: net.ids, here: net.here, mark: net.mark } : { hill: hills()[G.hill], seed: G.setup.seed, me: G.setup.me, near: G.setup.near, far: 'snowman', tune: tune(), skill: G.setup.skill });
         const c = G.race.c; stretch(c); G.lap = G.mid = G.pull = 0;
-        G.pilot = mode === 'title' || opt.drive === 'ai' ? S.makeBot(AI, c, seed + 3) : null;
+        G.pilot = mode === 'title' || opt.drive === 'ai' && !net ? S.makeBot(AI, c, seed + 3) : null;
         G.moods = G.race.riders.map(r => RIG.fresh(r.id)); G.rocks = []; G.shows = []; G.hint = false; G.coach = mode === 'race' && !trial() && store.get('good', 0) < 3; G.bubble = 0; G.sips = [null, null, null]; G.tap = false; G.test = false; G.ahead = null; G.gone = {}; G.gap = [];
         G.scene = hills()[G.hill].scene || {}; G.lay = layout(c); G.light = lightCurve(c, G.scene.light);
         G.trail = [0, 1, 2].map(() => new Uint8Array(c.n)); drifts.forEach((d, k) => { if (k.startsWith(c.id + '|')) d.fresh = true; else drifts.delete(k); });
@@ -1167,7 +1168,7 @@
         G.along = PLACES && PLACES.ready() && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.lately = {};
         G.spots = plant(c); G.jump = true; aim(G.race.player.x, G.race.player.y);      // the very first tick can be a hop already, and whoever answers it must know what is in the picture
         const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
-        if (six() && mode === 'race' && !calm) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
+        if (six() && mode === 'race' && !calm && !net) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
         ui(mode === 'race');
     }
     const easy = () => G.race.skill === 'easy';
@@ -1275,7 +1276,7 @@
         if (G.fresh) G.fresh = false; else G.tap = false;     // a new finger while another rests: let go for one tick, then press
         G.bubble = Math.max(0, (G.bubble || 0) - DT); G.sips.forEach((q, i) => { if (q && (q.t += DT) > SIP) G.sips[i] = null; }); G.bounce = Math.max(0, (G.bounce || 0) - DT * 4);
         G.shown = held;
-        race.step(held);
+        race.step(held); if (G.net) Net.tick();
         // the hand shows when to press, also to someone who has left a finger down
         if (G.mode === 'race' && race.tick % 4 === 0) G.hint = S.wants(race.player.air ? race.player : Object.assign({}, race.player, { held: false }), c, race.Ts[1], {});
         race.riders.forEach((r, i) => {
@@ -1327,7 +1328,7 @@
             }
         });
         if (G.along) PLACES.turns(lend(c), G.spots, inView);      // whoever stands beside the track looks up as he comes by, one at a time. No uppah sets anything off out there
-        if (G.mode === 'race') passes();
+        if (G.mode === 'race') passes(); else if (G.net && G.mode === 'done') placed();
         sack(race);
         if (G.mode === 'title' && race.player.x > c.length + 14) { if (!six()) G.hill = (G.hill + 1) % hills().length; begin('title'); }
     }
@@ -1841,7 +1842,7 @@
     const most = c => c.forks.reduce((n, f) => { const on = c.bells.filter(b => b.x > f.x0 && b.x < f.end), high = on.filter(b => b.route === 'high').length; return n - Math.min(high, on.length - high); }, c.bells.length);
     function rungs(keep) {
         const race = G.race, id = bestKey() + '-' + race.player.id, n = race.player.bells, all = Math.max(n, most(race.c)), best = book('rung'), old = Number.isInteger(best[id]) && best[id] > 0 && best[id] <= all ? best[id] : 0;
-        if (keep) { G.star = opt.drive === 'you' && !G.test && !G.slowed && n > 0 && n >= old; if (G.star) store.set('rung', Object.assign(best, { [id]: n })); return; }
+        if (keep) { G.star = (G.net || opt.drive === 'you') && !G.test && !G.slowed && n > 0 && n >= old; if (G.star) store.set('rung', Object.assign(best, { [id]: n })); return; }
         const box = $('rung'); box.hidden = !belled() || race.player.bag === undefined; if (box.hidden) return;
         const g = $('rungbell').getContext('2d'), a = rig.prop('bell2'); g.clearRect(0, 0, 12, 14); g.drawImage(a.c, 0, 0);
         $('rungsay').textContent = n + ' / ' + all; const star = G.star && !G.replaying; $('rungstar').style.display = star ? '' : 'none'; $('rungbest').textContent = !star && old ? 'BEST ' + old : '';
@@ -1914,24 +1915,25 @@
         if (old && !(list.length && list[0].t <= old)) list.unshift({ id: '', t: old });
         return list;
     }
+    const applaud = () => G.race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === G.race.player && o.place === 2 ? 2 : 0; });
     function finish() {
         G.mode = 'done'; G.finishT = 0; G.pressed = -9; G.flash = calm ? 0 : 1; G.coach = false;
         const race = G.race, mine = race.order().find(o => o.r === race.player);
         if (!G.replaying) {
             tally('races');
-            G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
-            const id = bestKey(), t = Math.round(race.player.done * 100) / 100, old = bestOf(id), who = race.player.id, all = book('tops'), his = sound(all[id]), counts = opt.drive === 'you' && !G.test && !G.slowed;      // your own, at full speed
+            if (!G.net) G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
+            const id = bestKey(), t = Math.round(race.player.done * 100) / 100, old = bestOf(id), who = race.player.id, all = book('tops'), his = sound(all[id]), counts = (G.net || opt.drive === 'you') && !G.test && !G.slowed;      // your own, at full speed
             G.record = counts && (!old || t < old); G.own = counts && (!his[who] || t < his[who]);      // the best of all, and the best of whoever you are
             if (G.own) { his[who] = t; store.set('tops', Object.assign(all, { [id]: his })); }
             rungs(true);
             if (G.record) store.set('best3', Object.assign(bests(), { [id]: t }));
         }
-        G.place = mine.place; race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === race.player && o.place === 2 ? 2 : 0; });
-        if (six() && !G.replaying) G.coming = draws();       // who is next: his face is on the button
+        G.menu = false; G.place = G.net ? settled() : mine.place; if (G.place) applaud();
+        if (six() && !G.replaying && !G.net) G.coming = draws();       // who is next: his face is on the button
         // a rival far out of the picture is brought to just outside it, or the winner's lap starts alone
         const p = race.player, edge = (W - cam.ax) / cam.S + 5;
         race.riders.filter(r => r !== p && r.done && !r.air).sort((a, b) => b.done - a.done).forEach((r, k) => { r.x = Math.min(r.x, p.x + edge + k * 3); G.prev[race.riders.indexOf(r)].x = r.x; });
-        if (!band('fanfare', mine.place)) jingle(mine.place);       // before ui(), which tells the music that the race is over
+        if (!G.place) note(784, 0, 0.18, 0.1); else if (!band('fanfare', G.place)) jingle(G.place);       // before ui(), which tells the music that the race is over
         ui();
     }
     // Same race, same inputs: compare cameras and light on an identical run.
@@ -2052,7 +2054,7 @@
     }
     function place(r, i, p) { // where to draw a rider
         const z = lerp(laneZ(i, p.x, false), laneZ(i, p.x, true), smooth(r.side || 0));
-        return { x: riderX(p.x, z), y: riderY(p.y, z) + Math.round(r.sag + (r.sunkIn || 0) + (r.swim && !calm ? Math.sin(G.t * 7 + i * 2) * 1.5 : 0)), z, fr: rig.draw(r.id, G.moods[i]), px: p.x, py: p.y };
+        return { x: riderX(p.x, z), y: riderY(p.y, z) + Math.round((r.sag || 0) + (r.sunkIn || 0) + (r.swim && !calm ? Math.sin(G.t * 7 + i * 2) * 1.5 : 0)), z, fr: rig.draw(r.id, G.moods[i]), px: p.x, py: p.y };
     }
     function shadow(r, i, s, under) {
         const c = G.race.c, route = r.air ? (S.onDeck(c, r.x) && !under ? 'high' : 'low') : r.route;
@@ -2150,7 +2152,7 @@
     }
     // Who is it today? Two faces slide in at the top as the race sets off, and out again. Nothing waits for it.
     function versus(race) {
-        const t = race.tick * DT, k = smooth(Math.min(t / 0.25, (2.5 - t) / 0.3)), y = Math.round(lerp(-52, 8, k)), x = W >> 1;
+        const t = race.tick * DT, k = smooth(Math.min(G.net ? (COUNT - G.count) / 0.25 : t / 0.25, (2.5 - t) / 0.3)), y = Math.round(lerp(-52, 8, k)), x = W >> 1;
         portrait(race.ids[2], x - 46, y, 36); portrait(race.ids[0], x + 6, y, 36);
     }
     const FIGURES = { 0: '01110100011001110101110011000101110', 1: '00100011000010000100001000010001110', 2: '01110100010000100110010001000011111', 3: '11111000100010000010000011000101110', 4: '00010001100101010010111110001000010', 5: '11111100001111000001000011000101110', 6: '00110010001000011110100011000101110', 7: '11111000010001000100010000100001000', 8: '01110100011000101110100011000101110', 9: '01110100011000101111000010001001100', M: '10001110111010110101100011000110001' };
@@ -2218,8 +2220,9 @@
     addEventListener('keydown', e => {
         if (e.target.closest && e.target.closest('#panel') && e.code !== 'Escape') return;
         if (e.repeat) { if (KEYS_HOLD.includes(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON')) e.preventDefault(); return; }       // held down on a button, Enter would press it over and over
+        if (G.lobby) { if (e.code === 'ArrowLeft') other_hill(-1); else if (e.code === 'ArrowRight') other_hill(1); return; }
         if (!wall.hidden) { if (e.code === 'Escape') board(false); else if (e.code === 'ArrowLeft') turn(-1); else if (e.code === 'ArrowRight') turn(1); return; }
-        if (e.code === 'Escape' || e.code === 'KeyP') { if (panel.hidden) pause(!G.paused); else togglePanel(false); return; }
+        if (e.code === 'Escape' || e.code === 'KeyP') { if (panel.hidden) pause(!halted()); else togglePanel(false); return; }
         if (e.code === 'KeyM') { setMute(!opt.mute); return; }
         if (!panel.hidden) return;
         if (G.ready) {                                      // Enter is AGAIN; the other jump keys go on hopping
@@ -2229,11 +2232,11 @@
         if (!$('paused').hidden && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { // up and down the menu
             const all = [...$('paused').querySelectorAll('button')], k = all.indexOf(document.activeElement), d = e.code === 'ArrowUp' ? -1 : 1; e.preventDefault(); all[k < 0 ? (d > 0 ? 0 : all.length - 1) : (k + d + all.length) % all.length].focus(); return;
         }
-        if (KEYS_HOLD.includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (G.paused) pause(false); else press(e.code); }
+        if (KEYS_HOLD.includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (halted()) pause(false); else press(e.code); }
     });
     addEventListener('keyup', e => let_go(e.code));
     addEventListener('blur', drop);
-    document.addEventListener('visibilitychange', () => { snow.x1 = snow.x0; if (document.hidden) { drop(); if (G.mode === 'race') pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } else if (snd.ac) snd.ac.resume().catch(() => {}); });      // and back again: the first page and the finish go on by themselves, music and all, and the hill is carried over afresh, in case the browser has thrown its picture away. Always asked for, for it may still be on its way to sleep
+    document.addEventListener('visibilitychange', () => { snow.x1 = snow.x0; if (document.hidden) { drop(); if (G.mode === 'race' && !G.net) pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } else if (snd.ac) snd.ac.resume().catch(() => {}); });      // and back again: the first page and the finish go on by themselves, music and all, and the hill is carried over afresh, in case the browser has thrown its picture away. Always asked for, for it may still be on its way to sleep
 
     // ── buttons and the "Try it" panel ───────────────────────────────────────────────────────
     const $ = id => document.getElementById(id), panel = $('panel'), wall = $('board');
@@ -2275,18 +2278,20 @@
         const beat = calm ? 0 : Math.floor(G.t * 3.5) % 2, key = me() + beat; if (lineup.key === key) return; lineup.key = key;
         for (const { id, b, g } of cards) { const on = id === me(); b.setAttribute('aria-pressed', String(on)); pose(g, 92, 80, id, on ? [beat ? 'cheer2' : 'cheer1', 'cheer1', 'slide'] : ['slide']); }
     }
-    function head(canvas, id) { const f = rig.face(id, 24), g = canvas.getContext('2d'); g.clearRect(0, 0, 24, 24); if (f) g.drawImage(f[0], f[1], f[2], 24, 24, 0, 0, 24, 24); }
+    function head(canvas, id) { const f = rig.face(id, 24), g = canvas.getContext('2d'); g.clearRect(0, 0, 24, 24); if (f) g.drawImage(f[0], f[1], f[2], 24, 24, 0, 0, 24, 24); else if (ART.boxes[id]) { g.imageSmoothingQuality = 'high'; g.drawImage(sheet.im, ART.boxes[id][0] + HEAD[0], ART.boxes[id][1] + HEAD[1], HEAD[2], HEAD[3], 0, 1, 24, 22); } }
     // Touched before the hills are there: the card shows who it will be, and the race begins as soon as they are, not before
     const start = () => { if (!G.race) { G.early = true; ui(); lineup(); return; } go(); };
-    const go = () => { panel.hidden = true; G.hill = six() ? G.hill : 0; drop(); begin('race', false, true); };
-    const again = () => { panel.hidden = true; audio(); drop(); tally('again'); begin('race', false, true); G.tap = true; }; // same hill, same rivals, off the line with an uppah
-    const next = () => { panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % hills().length; if (six()) store.set('level', G.hill); begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
+    const go = () => { if (G.lobby) return; panel.hidden = true; G.hill = six() ? G.hill : 0; drop(); begin('race', false, true); };
+    const again = () => { if (lonely()) part(); if (G.net) { audio(); Net.go(G.hill); return; } panel.hidden = true; audio(); drop(); tally('again'); begin('race', false, true); G.tap = true; }; // same hill, same rivals, off the line with an uppah
+    const next = () => { if (lonely()) part(); if (G.net) { audio(); Net.go((G.hill + 1) % hills().length); return; } panel.hidden = true; audio(); drop(); if (trial()) { tally('other'); opt.game = other(); saveOpt(); G.hill = 0; begin('race', false, true); } else { G.hill = (G.hill + 1) % hills().length; if (six()) store.set('level', G.hill); begin('race'); } G.tap = true; };     // in a trial the other button swaps games, against the same rivals
     let quiet = 0;      // until then a second quick tap on that button picks nobody and starts nothing
-    const change = () => { panel.hidden = true; audio(); drop(); quiet = performance.now() + 450; begin('title'); };      // somebody else's turn
-    $('title').addEventListener('click', e => { if (e.detail && performance.now() < quiet) e.stopPropagation(); }, true);
+    const change = () => { if (G.net) { if (G.mode === 'done') wait_again(); else leave(); return; } panel.hidden = true; audio(); drop(); quiet = performance.now() + 450; begin('title'); };      // somebody else's turn
+    for (const id of ['title', 'lobby']) $(id).addEventListener('click', e => { if (e.detail && performance.now() < quiet) e.stopPropagation(); }, true);
     // A pause: the button in the corner, P or Escape, or the page goes out of sight. Going on is gentle: the first moments are slow, until the finger is back
     const WAKE = 0.8, waking = () => { if (G.mode !== 'race' || !G.paused) return; G.wake = WAKE; wall.hidden = true; const b = document.activeElement; if (b && b.tagName === 'BUTTON') b.blur(); };       // seconds; and Space is a hop again
-    function pause(on) { if (G.mode !== 'race' && on) return; if (on) drop(); else { waking(); audio(); } G.paused = on; ui(); }
+    // With others nothing stands still: then it is only a small menu, and the race goes on behind it
+    const halted = () => G.net ? G.menu : G.paused;
+    function pause(on) { if (G.mode !== 'race' && on) return; if (G.net) { G.menu = on; drop(); audio(); ui(); return; } if (on) drop(); else { waking(); audio(); } G.paused = on; ui(); }
     function setMute(m) { opt.mute = m; if (!m) audio(); saveOpt(); ui(); }
     function togglePanel(on) { panel.hidden = !on; drop(); if (!on) waking(); G.paused = on; if (on) fill(); ui(); }
     const CHOICES = [
@@ -2346,18 +2351,18 @@
         if (G.mode !== 'race') $('card').hidden = true;
         if (G.mode === 'title') { lineup.key = ''; $('skill').hidden = !six(); picked(); }
         for (const e of document.querySelectorAll('#title, #end, #paused, .corner')) e.inert = !wall.hidden;     // behind the board nothing can be reached, with the Tab key either
-        $('title').hidden = G.mode !== 'title'; $('end').hidden = !done; $('paused').hidden = !(G.paused && panel.hidden && G.mode === 'race');
-        $('gear').hidden = G.mode === 'race' && !G.paused;  // a stray thumb must not stop the race and open a page of words
-        $('cup').hidden = $('gear').hidden; $('home').hidden = !HOME || $('gear').hidden; $('cup').classList.toggle('new', done && !G.replaying && !!G.own);
-        $('pause').hidden = G.mode !== 'race'; $('pause').setAttribute('aria-label', G.paused ? 'Resume' : 'Pause'); $('pause').classList.toggle('on', !!G.paused); if (!$('paused').hidden) { head($('pausedface'), me()); $('pausedhill').textContent = G.race.c.name; }
-        $('mute').setAttribute('aria-pressed', String(opt.mute));
+        $('title').hidden = G.mode !== 'title' || !!G.lobby; $('end').hidden = !done; $('paused').hidden = !(halted() && panel.hidden && G.mode === 'race');
+        $('gear').hidden = G.mode === 'race' && !G.paused || !!G.net || !!G.lobby;  // a stray thumb must not stop the race and open a page of words
+        $('cup').hidden = $('gear').hidden && !(G.net && done); $('home').hidden = !HOME || $('gear').hidden; $('cup').classList.toggle('new', done && !G.replaying && !!G.own);
+        $('pause').hidden = G.mode !== 'race'; $('pause').setAttribute('aria-label', G.net ? 'Menu' : G.paused ? 'Resume' : 'Pause'); $('pause').classList.toggle('on', !!halted()); if (!$('paused').hidden) { head($('pausedface'), me()); $('pausedhill').textContent = G.race.c.name; }
+        $('mute').setAttribute('aria-pressed', String(opt.mute)); together();
         if (done) {
             const p = G.race.player, best = bestOf(bestKey()), k = six() ? SKILLS.indexOf(G.race.skill) : -1;
-            $('place').textContent = ['', '1ST!', '2ND!', '3RD!'][G.place];
+            $('place').textContent = ['...', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
             $('times').textContent = (Math.round(p.done * 100) / 100).toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : G.own && !G.replaying ? '   ' + NAMES_OF[p.id] + '\'S BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
             $('hillname').textContent = G.race.c.name; $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
-            rungs(); head($('whoface'), me()); $('nextface').hidden = !six(); if (six()) head($('nextface'), G.coming || G.setup.near);
+            rungs(); head($('whoface'), me()); $('nextface').hidden = !six() || !!G.net; if (six() && !G.net) head($('nextface'), G.coming || G.setup.near);
             $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : after().name;
         }
     }
@@ -2368,25 +2373,171 @@
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
     $('other').onclick = () => { panel.hidden = true; G.paused = false; next(); };
     let put = false;        // it pauses at the touch: with a thumb held on the hill, no click comes from a second finger. The click that may follow must not undo it
-    $('pause').onpointerdown = e => { put = !e.button && panel.hidden && G.mode === 'race' && !G.paused; if (put) pause(true); };
-    $('pause').onclick = e => { if (put && e.detail) { put = false; return; } put = false; if (panel.hidden) pause(!G.paused); else togglePanel(false); };
+    $('pause').onpointerdown = e => { put = !e.button && panel.hidden && G.mode === 'race' && !halted(); if (put) pause(true); };
+    $('pause').onclick = e => { if (put && e.detail) { put = false; return; } put = false; if (panel.hidden) pause(!halted()); else togglePanel(false); };
     $('paused').onclick = e => { if (e.target === $('paused')) pause(false); }; $('goon').onclick = () => pause(false); $('out').onclick = change;       // beside the menu is as good as RESUME
     $('over').onclick = () => { audio(); drop(); begin('race', true); G.tap = true; };        // the very same race from the top, off the line with an uppah
     $('cup').onclick = e => board(true, !e.detail); $('boardshut').onclick = e => board(false, !e.detail); $('boardback').onclick = () => turn(-1); $('boardon').onclick = () => turn(1);
     $('boardeasy').onclick = () => { page.easy = true; list(); }; $('boardplain').onclick = () => { page.easy = false; list(); }; wall.onclick = e => { if (e.target === wall) board(false); };
-    addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.corner, .row, .menu, #board, #skill')) e.preventDefault(); });     // pressed, then slid off: it must not keep the Space bar
+    addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.corner, .row, .menu, #board, #skill, #lobby, #choose')) e.preventDefault(); });     // pressed, then slid off: it must not keep the Space bar
     addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });     // after a click on a button, Space is a hop again
 
+    // ── play together ────────────────────────────────────────────────────────────────────────
+    // Two or three in one room, each on a phone of their own. net.js passes on what has to be known and rules.js rides whoever is worked out elsewhere; here is what one sees of it: the button on
+    // the first page, the waiting room, 3, 2, 1, and the end, where a place counts only when nobody can change it any more. G.net is such a race (net.js, start), G.lobby: the waiting room is open.
+    // Without a relay there is no button, and nothing of all this ever happens
+    const Net = window.SnowNet || { can: false }, COUNT = 3, LONGEST = 30, FASTEST = 40, PATIENCE = 12, ALONE = 10;       // seconds counted down; seconds that are caught up after a sleep; metres a second nobody can ever reach; seconds I wait at the finish for somebody who has gone silent; and until he has gone home
+    const hall = $('lobby'), three = $('three'), figure = $('count'), changesay = $('change').querySelector('span'), plainsay = changesay.innerHTML;
+    let poll = 0, drawn = '', listed = '', linked = '', copied = 0, lock = null, asking = false, invited = '', back = '', backTill = 0, company = 0;       // invited: the room of a link that nobody has tapped on yet; back: the one that was left last, and until when it is still meant; company: when somebody else was last seen in the room
+    const twin = Net.can && window.BroadcastChannel ? new BroadcastChannel('snow-race') : null;       // to the other pages of this game in the same browser
+    if (Net.can) { // it stands beside the three steps, over the first cards, where the hill is empty
+        const row = document.createElement('div'); row.id = 'choose'; $('skill').before(row); row.append($('together'), $('skill')); $('together').hidden = false;
+        Net.on = kind => { if (kind === 'go') set_off(); else if (kind === 'room') peek(); };
+        addEventListener('hashchange', come_in);
+        addEventListener('pagehide', () => Net.close()); addEventListener('pageshow', e => { if (e.persisted && (G.net || G.lobby)) location.reload(); });       // closed for good: the others needn't wait. And if the browser had only put it aside, it comes in anew
+        if (twin) twin.onmessage = e => { if (document.hidden && e.data === Net.room.code) { part(); if (G.race) begin('title'); else ui(); } };        // the same link opened once more on this phone: one seat is enough, and it is for the page one sees
+    }
+    const small = () => { const c = document.createElement('canvas'); c.width = c.height = 24; return c; };
+    const dots = () => { const s = document.createElement('span'); s.className = 'dots'; s.append(...[0, 1, 2].map(() => document.createElement('i'))); return s; };
+    const faces = PEOPLE.map(id => {
+        const b = document.createElement('button'), c = small(); b.type = 'button'; b.setAttribute('aria-label', NAMES_OF[id]); b.append(c); $('faces').append(b);
+        b.onclick = () => { audio(); opt.me = id; saveOpt(); Net.mine({ id }); peek(); };
+        return { id, b, c };
+    });
+    const stairs = SKILLS.map((id, k) => {
+        const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--up', k); b.innerHTML = flakes(k + 1); b.setAttribute('aria-label', id); $('lobbyskill').append(b);
+        b.onclick = () => { audio(); opt.skill = id; kept = ''; saveOpt(); picked(); pling(k + 1); Net.mine({ skill: id }); peek(); };
+        return { id, b };
+    });
+    // Into a room: the one of a link, or a new one. touched: by a button here. Whoever comes by a link hasn't touched anything yet, and without that there is no sound. He isn't in the room before he has: nobody is to race who has only put the phone down
+    // If the room is open in another page here, that one is told first, and gets a moment to leave: its seat may be the last one
+    const into = code => { if (code && twin) twin.postMessage(code); return Net.open(code, code && twin ? 300 : 0); };
+    function enter(code, touched) {
+        const shy = !touched && !(navigator.userActivation && navigator.userActivation.hasBeenActive); if (shy) Net.close();
+        if (!six()) opt.game = 'six';
+        G.early = false; panel.hidden = wall.hidden = true; drop();
+        Net.mine({ id: PEOPLE.includes(opt.me) ? opt.me : 'ansel', skill: opt.skill, at: 'lobby' });
+        if (!code) Net.pick(G.race ? G.hill : clamp(store.get('level', 0) | 0, 0, S.LEVELS.length - 1));
+        const name = shy ? code : into(code); if (!name) return;
+        invited = shy ? code : '';
+        try { history.replaceState(null, '', '#together=' + name); } catch (e) {}       // so that a page that is loaded again comes back into the same room
+        $('tapin').hidden = !shy;
+        clearInterval(poll); poll = setInterval(peek, 300); drawn = ''; G.lobby = true;
+        if (G.race) begin('title'); else ui();
+        quiet = touched ? performance.now() + 450 : 0;       // from now, for all this may have taken a while
+    }
+    function come_in() { const code = Net.can && Net.code(location.hash); if (code && code !== Net.room.code && code !== invited) enter(code); }
+    // Out of the room. For ten minutes PLAY TOGETHER leads back into it: LEAVE may have been a mistake, and the others are still there
+    function part() {
+        const { code, state } = Net.room; back = state === 'full' || state === 'old' ? '' : code; backTill = Date.now() + 600000;
+        Net.close(); clearInterval(poll); G.lobby = false; G.net = null; G.owed = false; invited = '';
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+    const lonely = () => !!G.net && G.mode === 'done' && performance.now() - company > ALONE * 1000;       // the others have gone home. Then AGAIN and NEXT go on without them. Not at once: whoever only loads his page anew is back in a moment
+    function leave() {
+        part(); drop(); audio();
+        if (G.race) begin('title'); else ui();
+        quiet = performance.now() + 450;
+    }
+    function wait_again() { audio(); drop(); Net.mine({ at: 'lobby' }); G.lobby = true; begin('title'); quiet = performance.now() + 450; }       // from the finish back into the waiting room
+    const other_hill = d => { const n = S.LEVELS.length; Net.pick((Net.room.hill + d + n) % n); peek(); };
+    // Somebody said GO, and everybody goes. A finger that is down already counts
+    function set_off() {
+        if (!Net.start) return; if (!G.race) { G.owed = true; return; }        // the hills aren't in yet
+        G.lobby = false; $('tapin').hidden = panel.hidden = wall.hidden = figure.hidden = true; G.tap = G.fresh = false; listed = '';
+        begin('race', false, false, Net.start);
+    }
+    // 3, 2, 1. It gives back what is left of the time when it is over. What the others send in the meantime is kept by net.js until the race is handed to it
+    function counted(dt) {
+        const had = G.count, was = Math.ceil(had); G.count = Math.max(0, G.count - dt); const n = Math.ceil(G.count), show = (text, name) => { figure.hidden = false; figure.className = name; const b = document.createElement('b'); b.textContent = text; figure.replaceChildren(b); };
+        if (n) { if (n !== was || figure.hidden) { show(n, ''); note(523, 0, 0.16, 0.12); } return 0; }
+        show('GO!', 'go'); note(1047, 0, 0.4, 0.12); setTimeout(() => { if (!G.count) figure.hidden = true; }, 650);
+        G.tap = G.held; Net.attach(G.race); return Math.max(1e-6, dt - had);
+    }
+    // The page was out of sight, and the race went on. Everything that was missed happens now, at once and without a sound; if that takes long, the rest in the next picture
+    function catch_up() {
+        const { ac, g, out } = snd, till = performance.now() + 300, m = G.race; yell.g = null; snd.ac = snd.g = snd.out = null;
+        try { while (G.acc >= DT && G.race === m && performance.now() < till) { G.acc -= DT; tick(); stepPuffs(DT); } } finally { Object.assign(snd, { ac, g, out }); }
+        G.shake = 0; G.jump = true; ui();
+    }
+    // The place of whoever is home, or 0 as long as somebody who is still out there may have been quicker: until his own phone has told of a moment after that, or of a place too far back
+    const absent = (r, i) => { const race = G.race, q = race.far[i]; return !!r.gone && (!q || q.left || race.tick * DT > race.player.done + PATIENCE); };       // gone may only mean asleep for a moment, and then he can still have been first
+    function settled(me) {
+        const race = G.race, r = me || race.player, till = r.done + 0.02, lent = i => race.unsure && i !== 1 && race.here[i];        // lent: the computer's rider, right after this phone was asleep
+        if (lent(race.riders.indexOf(r))) return 0;
+        const open = race.riders.some((o, i) => { if (o === r) return false; if (lent(i)) return true; if (o.done || absent(o, i)) return false; const q = race.here[i] ? null : race.far[i], t = (q ? q.last : race.tick) * DT; return t < till && t + (race.c.length - (q ? q.h.x : o.x)) / FASTEST < till; });
+        return open ? 0 : race.order().find(o => o.r === r).place;
+    }
+    function placed() { // once a tick after my own finish. Somebody who was cut off may still turn up and have been quicker
+        const p = settled(); if (!p || p === G.place) return;
+        const first = !G.place; G.place = p; applaud(); if (first && !band('fanfare', p)) jingle(p); ui();
+    }
+    function result() { // all three, with their times as they come in
+        const rows = G.race.order().map(({ r }) => ({ r, id: r.id, done: r.done, gone: absent(r, G.race.riders.indexOf(r)), place: r.done ? settled(r) : 0 })), key = JSON.stringify(rows.map(o => [o.id, o.done, o.gone, o.place])); if (key === listed) return; listed = key;
+        three.replaceChildren(...rows.map(o => {
+            const li = document.createElement('li'), n = document.createElement('i'), c = small(), b = document.createElement('b'); if (o.r === G.race.player) li.className = 'me'; if (o.place) li.dataset.place = o.place;
+            n.textContent = o.place || ''; head(c, o.id); b.textContent = NAMES_OF[o.id]; let t = dots(); if (o.done || o.gone) { t = document.createElement('span'); t.textContent = o.done ? o.done.toFixed(2) : '-'; } t.classList.add('time'); li.append(n, c, b, t); return li;
+        }));
+    }
+    function waiting_room() {
+        const room = Net.room, ready = Net.ready(), taken = Net.taken(), mine = Net.mine({}), say = invited ? '' : { full: 'THIS RACE IS FULL', off: 'NO CONNECTION', old: 'PLEASE LOAD THE PAGE AGAIN' }[room.state] || '';
+        const key = JSON.stringify([room, ready, taken, mine, copied, !!rig]); if (key === drawn || !rig) return; drawn = key;
+        const people = room.people.length ? room.people : [{ id: mine, skill: opt.skill, at: 'lobby', me: true }];
+        if (room.link && room.link !== linked && window.SnowQR) { linked = room.link; window.SnowQR.draw($('qr'), linked, { dark: '#141a44' }); }
+        $('seats').replaceChildren(...[0, 1, 2].map(k => {
+            const li = document.createElement('li'), p = people[k], c = small(), b = document.createElement('b'); if (!p) { li.className = 'free'; b.textContent = 'WAITING'; li.append(b, dots()); return li; }
+            if (p.me) li.className = 'me'; head(c, p.id); b.textContent = NAMES_OF[p.id]; li.append(c, b); if (p.at === 'race') li.append(dots()); else li.insertAdjacentHTML('beforeend', flakes(SKILLS.indexOf(p.skill) + 1)); return li;
+        }));
+        for (const { id, b, c } of faces) { if (!b.dataset.drawn) { head(c, id); b.dataset.drawn = 1; } b.disabled = taken.includes(id); b.setAttribute('aria-pressed', String(id === mine)); }
+        for (const { id, b } of stairs) b.setAttribute('aria-pressed', String(id === opt.skill));
+        $('lobbyhill').textContent = S.LEVELS[room.hill].name; $('lobbygo').disabled = !ready; $('sharesay').textContent = copied ? 'COPIED' : 'SHARE LINK'; $('scan').textContent = room.state === 'in' ? 'SCAN TO JOIN' : '...';
+        $('lobbysay').hidden = !say; $('lobbywhy').textContent = say; if (say) $('tapin').hidden = true;
+    }
+    function peek() { // three times a second while a room is open, and whenever something in it has changed
+        if (!Net.can) return; const { state, code } = Net.room, home = !!G.net && G.mode === 'done';
+        if (state === 'old' && Net.renew()) { location.reload(); return; }
+        if (Net.room.people.some(p => !p.me && p.here)) company = performance.now();
+        $('sign').hidden = !(G.net && code && (state === 'lost' || state === 'off'));
+        if (G.lobby) waiting_room();
+        $('again').disabled = $('next').disabled = home && !Net.ready() && !lonely(); if (home) result();
+    }
+    function together() { // ui() asks for it
+        const net = !!G.net; hall.hidden = !G.lobby; three.hidden = !(net && G.mode === 'done'); if (!net) figure.hidden = true; for (const e of [hall, figure]) e.inert = !wall.hidden;
+        if ($('choose')) $('choose').hidden = $('skill').hidden;
+        $('paused').classList.toggle('net', net); $('end').classList.toggle('net', net); $('over').hidden = net; $('pausedsay').textContent = net ? 'STILL RACING!' : 'PAUSED'; $('outsay').textContent = net ? 'LEAVE' : 'MAIN MENU'; changesay.innerHTML = net ? 'LOBBY' : plainsay;
+        peek(); stay();
+    }
+    // The screen stays on while somebody waits or races. Where that can't be had, it can't
+    function stay() {
+        const want = !!(G.net || G.lobby) && !document.hidden; if (!navigator.wakeLock || asking) return;
+        if (!want && lock) { lock.release().catch(() => {}); lock = null; }
+        if (want && !lock) { asking = true; navigator.wakeLock.request('screen').then(l => { lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); }).catch(() => {}).then(() => { asking = false; if (lock && !(G.net || G.lobby)) stay(); }); }
+    }
+    document.addEventListener('visibilitychange', () => { if (G.net || G.lobby) stay(); });
+    for (const kind of ['click', 'pointerup']) addEventListener(kind, () => { if (G.net || G.lobby) stay(); }, true);       // some phones allow it only right after a touch, and whoever comes by a link hasn't touched anything yet
+    async function share() {
+        audio(); const url = Net.room.link; if (!url) return;
+        if (navigator.share) { try { await navigator.share({ title: document.title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+        try { await navigator.clipboard.writeText(url); } catch (e) { const t = document.createElement('textarea'); t.value = url; hall.append(t); t.select(); try { document.execCommand('copy'); } catch (x) {} t.remove(); }
+        copied++; peek(); setTimeout(() => { copied--; peek(); }, 1800);
+    }
+    $('together').onclick = () => { if (performance.now() < quiet) return; audio(); enter(Date.now() < backTill ? back : '', true); };
+    $('share').onclick = share; $('hillback').onclick = () => { audio(); other_hill(-1); }; $('hillon').onclick = () => { audio(); other_hill(1); };
+    $('lobbygo').onclick = () => { audio(); Net.go(Net.room.hill); }; $('lobbyout').onclick = leave; $('anyway').onclick = () => { leave(); quiet = 0; start(); };
+    $('tapin').onclick = () => { audio(); $('tapin').hidden = true; const code = invited; invited = ''; if (code) into(code); quiet = performance.now() + 450; };
+
     // ── the loop: fixed 60 Hz ticks, drawn between them at whatever rate the screen has ──────
-    let then = 0;
+    let then = 0, clock = 0;
     function advance(dt) {
         G.t += dt;
         if (G.paused) return;
-        G.wake = Math.max(0, (G.wake || 0) - dt); const k = (opt.slow ? 0.5 : 1) * lerp(1, 0.2, smooth(G.wake / WAKE));      // only how soon the ticks come: the race is the same
-        if (opt.slow) G.slowed = true;
+        if (G.count > 0 && !(dt = counted(dt))) return;
+        G.wake = Math.max(0, (G.wake || 0) - dt); const k = (opt.slow && !G.net ? 0.5 : 1) * lerp(1, 0.2, smooth(G.wake / WAKE));      // only how soon the ticks come: the race is the same
+        if (opt.slow && !G.net) G.slowed = true;
         G.shake = Math.max(0, (G.shake || 0) - dt); G.flash = Math.max(0, (G.flash || 0) - dt * 3.5);
         if (G.mode === 'done') { G.finishT += dt; buttons(); }
         G.acc += dt * k;
+        if (G.net && G.acc > 0.5) { catch_up(); return; }
         while (G.acc >= DT) { G.acc -= DT; const m = G.race; tick(); stepPuffs(DT); if (G.race !== m) break; }
     }
     function sizeSound() {
@@ -2396,7 +2547,7 @@
         snd.f.frequency.setTargetAtTime((r.ice ? 1400 : 460) + v * 60, snd.ac.currentTime, 0.05);
     }
     function frame(now) {
-        const dt = Math.min(0.1, (now - then) / 1000 || 0); then = now;
+        const real = (now - then) / 1000 || 0, slept = (Date.now() - clock) / 1000, woke = !!G.net && slept > real + 1, dt = G.net ? clamp(woke ? slept : real, 0, G.mode === 'done' ? 120 : LONGEST) : Math.min(0.1, real); then = woke ? performance.now() : now; clock = Date.now();      // with others time is real time, also after a sleep, in which the clock of the page may have stood still, or after which the first picture still has the time from before it
         const t0 = performance.now();
         try { advance(dt); draw(clamp(G.acc / DT, 0, 1)); } catch (e) { if (!G.along) throw e; console.error(e); G.along = null; G.spots = G.spots.filter(o => !o.draw && !o.hop); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; } sizeSound(); if (G.mode === 'title') lineup();
         G.work = performance.now() - t0;
@@ -2416,9 +2567,9 @@
     G.debug = { opt, begin, draw, cam, one, HILLS, hills, replay, rig: () => rig,
         to(x, ctl) { let n = 0; while (G.race.player.x < x && n++ < 6000) one(ctl ? !!ctl(G.race.player, G.race) : true); G.jump = true; draw(1); return n; },
         size: () => [W, H], relay() { G.lay = layout(G.race.c); G.spots = plant(G.race.c); G.jump = true; } };       // relay: after a test has changed the ground
-    loadArt().then(() => { ui(); lineup(); return PLACES && PLACES.load(); }).then(() => { // the first page can be touched as soon as the family is there; behind it no hill shows before all of it can
+    loadArt().then(() => { ui(); lineup(); come_in(); return PLACES && PLACES.load(); }).then(() => { // the first page can be touched as soon as the family is there; behind it no hill shows before all of it can
         if (location.search.indexOf('film') > 0) { const s = document.createElement('script'); s.src = 'film.js'; document.body.append(s); }
         const lv = /[?&]level=([1-6])/.exec(location.search); if (six()) G.hill = lv ? lv[1] - 1 : clamp(store.get('level', 0) | 0, 0, S.LEVELS.length - 1);
-        resize(); pads(); if (G.early) { const finger = owner; G.early = false; go(); owner = finger; G.held = !!finger; G.tap = true; } else begin('title'); requestAnimationFrame(t => { then = t; frame(t); }); })
+        resize(); pads(); if (G.early) { const finger = owner; G.early = false; go(); owner = finger; G.held = !!finger; G.tap = true; } else begin('title'); if (G.owed) { G.owed = false; set_off(); } requestAnimationFrame(t => { then = t; clock = Date.now(); frame(t); }); })
         .catch(() => { $('title').textContent = 'Could not load the riders. Run make_art.py and pack_riders.py, then reload.'; });
 })();

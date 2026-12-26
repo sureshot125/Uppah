@@ -37,6 +37,20 @@ The three snowflake buttons above the characters. The choice is remembered, and 
 
 The course, the treats and the speed limits are the same on all three. Best times on Easy are kept apart, because of the help in the air.
 
+## Play together
+
+Two or three people, each on their own phone, race the same hill at the same moment. **The button PLAY TOGETHER only shows once a relay is up** (see [relay/](relay/README.md)) and its address stands in `RELAY` at the top of `net.js`; without it the game is as it always was, for one.
+
+One presses PLAY TOGETHER and holds up the square code; the others scan it with the camera and tap TAP TO JOIN. SHARE LINK does the same for somebody further away. In the waiting room everybody picks a character and their own difficulty, somebody picks the hill, and anybody presses GO! With two people Frosty rides as the third; with three he has the day off.
+
+- Your own rider is worked out on your own phone, so a press answers at once, however slow the line is.
+- What is thrown at you is decided on your phone, with your own difficulty: a child on Easy keeps the help and the longer peace of Easy while somebody else rides on Hard.
+- There is no pausing the others. The button in the corner has RESUME and LEAVE, and the race goes on behind it. A phone that loses its line or goes to sleep comes back into its own place.
+- The place at the finish shows as dots until it is certain. Times count for the board as always.
+- No names, no accounts, no chat, and nobody to meet by chance: who hasn't got the code can't come in. What the relay gets to see stands in [its own page](relay/README.md#what-it-can-see).
+
+To try it without a relay: `node relay/local.mjs`, and open `http://localhost:8787/?relay=8787` in two windows.
+
 ## Six hills
 
 The first four bring something new; the last two put it together.
@@ -82,7 +96,7 @@ What helps, and what doesn't:
 
 Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
 
-**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places: both of them are further ahead by then, and further still once you wake up. Whatever is thrown at you comes one thing at a time, with 6 or 7 seconds of peace after it (13 on Easy, 5 or 6 on Hard), never while you are last, not in the first seconds or over the last stretch, and only when there is a fair way out. What hits you brings the others a few metres nearer, less so if you are still learning.
+**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves, right up to the line. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places: both of them are further ahead by then, and further still once you wake up. Whatever is thrown at you comes one thing at a time, with 6 or 7 seconds of peace after it (13 on Easy, 5 or 6 on Hard), never while you are last, not in the first seconds or over the last stretch, and only when there is a fair way out. What hits you brings the others a few metres nearer, less so if you are still learning.
 
 How often each kind of player comes first, 450 races on each hill, on Normal:
 
@@ -144,6 +158,8 @@ The look-back poses are drawings of their own, with the head really turned round
 - `pack_riders.py`: packs those files into `riders.js`. Run it after changing one.
 - `music.js`: plays the music in `music/` and changes it with the screen and the hill. Without it the game runs on, silent but for its own sounds. `make_music.py` cuts the pieces out of longer recordings, sets them to one loudness and finds where each one loops.
 - `places.js`: what stands along each hill and looks up as you come by, one at a time: the blue dog, the nutcrackers, the cows, the moose, the sleeping giant, the candy pig with her little hammer, the two houses with lights (one with garlands and a violet door, one with a long porch lit in red and green) and four more on the same street, where the windows and a string of bulbs go on as you come by. The glass pickles on some of the firs only hang there and glint. Looks and sounds only. Two hills each in `places_12.js`, `places_34.js` and `places_56.js`, the gingerbread houses in `places_ginger.js`; the elves who sit on top of it all are in `places_elves.js`, the two dogs who wait beside every track and at every finish in `places_dogs.js` (one who races is not there as well); the pictures are in `art/places/`, packed into `places_art.js` by `pack_places.py`. All of these are fetched by `places.js` itself: a new file goes into its list `FILES`, not into `index.html`. The people who cheer are in `places_people.js`: a small table at its top says who is there, for whom each of them cheers and who always stands beside whom.
+- `net.js`: PLAY TOGETHER, the messages between the phones and nothing you can see. `qr.js` draws the square code. `net.test.mjs` tries the first against the relay: `node net.test.mjs`.
+- `relay/`: the small server that passes the messages on, how to put it up, what it costs and what it can see. `node relay/test.mjs` tries it.
 - `sprites.js`: picks the sprite for what a rider is doing and tips it to the slope. Nothing is bent, stretched or squashed.
 - `make_sprites.py`: turns a sheet of big pose drawings into sprite files, for the next rider.
 - `rig.js`: the older way, now only for the snowman. His mockup drawing is taken apart into body, head, scarf and pom-pom, gets two twig arms, and is posed by springs.
@@ -176,6 +192,6 @@ These are the first two hills. The six have their own numbers: `SIX` and each le
 
 ## Not built
 
-A recorded ghost to race against, two players, a proper finish photo, and family voices.
+A recorded ghost to race against, a proper finish photo, and family voices.
 
-Not yet tried on a physical phone, or by a child, and the newest sounds and the cuts in the music have been measured but not listened to.
+Not yet tried on a physical phone, or by a child; playing together has only been tried between windows on one computer; and the newest sounds and the cuts in the music have been measured but not listened to.

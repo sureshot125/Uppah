@@ -6,9 +6,10 @@
 //   1. he muffs the next thing (r.slip), or he doesn't: you see him plough in, you go by, you know why;
 //   2. well ahead, he sits up, looks back and waves (r.wave);
 //   3. in the picture, a lean on his speed too small to see (r.aid); out of the picture, a bigger one.
-// Over the last stretch all of that lets go. He rides as well as he rides today, and so do you.
+// Over the last stretch the first and the third let go: he rides as well as he rides today, and so do you. Only the waving stays, right up to the line.
 // It never touches the player.
 // Easy, normal and hard are other numbers for the same four things, and no other tricks: SKILL, below.
+// In a race with others on their own phones it leads only the computer's rider, on the phone that works him out: then he is the one to beat all the way, and there is nobody to change parts with.
 (function (root) {
     'use strict';
     const isNode = typeof module === 'object' && module.exports;
@@ -176,10 +177,12 @@
         const glide = (pts, u) => { let i = 1; while (i < pts.length - 1 && u > pts[i][0]) i++; return lerp(pts[i - 1][1], pts[i][1], smooth((u - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]))); };
 
         function make(race) {
-            const usual = Object.assign({}, PACE, race.hill && race.hill.pace), P = Object.assign({}, usual, SKILL[race.skill](usual), race.hill && race.hill[race.skill], S.plug.pace), R = rng(race.seed * 7919 + 13), c = race.c, L = c.length, p = race.player, par = parOf(race);
+            const usual = Object.assign({}, PACE, race.hill && race.hill.pace), P = Object.assign({}, usual, SKILL[race.skill](usual), race.hill && race.hill[race.skill], S.plug.pace), led = [0, 2].map(i => !race.here || race.here[i]), both = led[0] && led[1];
+            if (!led[0] && !led[1]) return null;            // three people: nobody to lead
+            const R = rng(race.seed * 7919 + 13), c = race.c, L = c.length, p = race.player, par = parOf(race);
             // today's draw: which of the two is the one to beat, and which has a good day
             const two = [0, 2].map(i => ({ r: race.riders[i], style: (S.CAST[race.ids[i]] || FAMILY.snowman).style, help: 0, waved: 0, rest: 0, want: 0, sunk: 0, hat: -1, oops: -999, side: 1, since: -999 }));
-            let ace = R() * (two[0].style.ace + two[1].style.ace) < two[0].style.ace ? 0 : 1, wrong = 0, swapAt = R() < 0.6 ? lerp(0.35, 0.65, R()) : 9;     // more often than not they change parts once anyway
+            let ace = R() * (two[0].style.ace + two[1].style.ace) < two[0].style.ace ? 0 : 1, wrong = 0, swapAt = R() < 0.6 ? lerp(0.35, 0.65, R()) : 9; if (!both) ace = led[0] ? 0 : 1;     // more often than not they change parts once anyway
             const good = R() < 0.5 ? 0 : 1, legs = clamp(Math.round(P.let * par.end / P.leg), 2, 12);
             two.forEach((h, k) => { h.form = h.style.form[k === good ? 0 : 1]; h.story = tell(h, k !== ace); });
             const great = R() < P.great[0] ? P.great[1] : 0;
@@ -212,8 +215,8 @@
                 { const f = 1 - DT / 8, n = par.hops(p.x); good8 = good8 * f + p.swooshes - clean; due8 = due8 * f + n - hops; clean = p.swooshes; hops = n; up = part(good8 / Math.max(1, due8), [0.2, 0.6]); }
                 if (u > 0.5) self.dozed = Math.max(self.dozed, few());       // and whoever wakes up late has still been asleep
                 wrong = two[1 - ace].r.x - two[ace].r.x > P.swap ? wrong + DT : 0;
-                if (u < P.let && (wrong > P.swapT || u > swapAt)) { ace = 1 - ace; wrong = 0; swapAt = 9; }
-                two.forEach((h, k) => lead(h, k, u));
+                if (both && u < P.let && (wrong > P.swapT || u > swapAt)) { ace = 1 - ace; wrong = 0; swapAt = 9; }
+                two.forEach((h, k) => { if (led[k] && (!race.here || race.here[k * 2])) lead(h, k, u); });      // never somebody from elsewhere
             } };
             const gap = h => h.r.x - p.x, off = h => gap(h) + won - h.want;           // how far ahead of you; and how far ahead of where he wants to be
 
@@ -258,11 +261,11 @@
             // he wants to be. If he can't, it is one of each. The answer is how badly he chooses, 0 or 1.
             function hat(h, other, pair) {
                 const own = h.style.hat;                        // what he is known for: up for the high one whatever it is, or the silly one wherever it hangs. If both are, the one who can better afford it
-                if (own && (other.style.hat !== own || off(h) > off(other))) return own === 'high' && pair.high === 'magic' ? 0 : 1;
+                if (own && (!both || other.style.hat !== own || off(h) > off(other))) return own === 'high' && pair.high === 'magic' ? 0 : 1;
                 const got = p.x >= pair.x ? p.took[p.took.length - 1] : '', known = got === 'magic' || got === 'straw';
                 const yours = known ? got : (race.tick - p.hopAt) * DT > 3 ? pair.low : self.lag < P.knows ? 'magic' : '';
-                if (!yours) return off(h) > off(other) ? 1 : 0;
-                const opposite = !known && pair.x < P.room * L && Math.abs(gap(h)) > Math.abs(gap(other)) && (yours === 'magic' ? off(h) > 0 : off(h) < 0);
+                if (!yours) return off(h) > (both ? off(other) : 0) ? 1 : 0;
+                const opposite = both && !known && pair.x < P.room * L && Math.abs(gap(h)) > Math.abs(gap(other)) && (yours === 'magic' ? off(h) > 0 : off(h) < 0);
                 return (yours === 'magic') === opposite ? 1 : 0;
             }
             // 2. well ahead, and further than he meant to be: he sits up, looks back and waves. Out of the picture he hardly does anything else

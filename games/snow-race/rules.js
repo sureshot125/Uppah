@@ -1235,11 +1235,105 @@
         gigi: { sigma: 0.11, first: true },
     };
 
+    // ── riders from elsewhere ────────────────────────────────────────────────────────────────
+    // In a race on several phones everybody is worked out on exactly one of them. The others hear from there ten times a second how he is (report, hear) and in between ride him on
+    // by the same rules. Whatever comes in was written on another phone: it is looked at before it is used, and thrown away whole if anything about it is odd.
+    const BLANK = makeRider('', { low: new Float64Array(9), n: 9, forks: [], bells: [], picks: [], gifts: [], ramps: [], strips: [], boughs: [], rollers: [] }, TUNE, 0);
+    const SENT = Object.keys(BLANK).filter(k => !['id', 'tick', 'held', 'events'].includes(k)), MORE = 3;       // what a rider is, in this order; and after it: does he wave, has he the help of Easy, and how often he has changed phones
+    const WORDS = { route: ['low', 'high'], hat: ['', 'magic', 'straw'], due: ['', 'nog', 'magic', 'snowball', 'bauble', 'lights', 'cloud', 'bells'], armed: [false, true, 'bauble', 'lights', 'cloud'] };
+    const INDEX = { bellI: 'bells', pickI: 'picks', giftI: 'gifts', rampI: 'ramps', stripI: 'strips', boughI: 'boughs', rollI: 'rollers' }, FINE = { v: 1, vx: 1, vy: 1 };
+    const WITHIN = { vy: [-80, 40], slip: [-1, 1], aid: [-4, 4], hopX: [-99, 1e4], upX: [-99, 1e4], asked: [-99, 1e6], rollFrom: [-1, 1e6], trail: [-1, 999], wetK: [-1, 999], zoomI: [-1, 999], sunk: [-2147483648, 2147483647], nogOff: [0, 1] };
+    for (const k of ['v', 'vx', 'low', 'pace', 'fly', 'zipV', 'nogTo']) WITHIN[k] = [0, 40];
+    for (const k of ['puffT', 'zip', 'nog', 'wind', 'pack', 'climb', 'wet', 'lipT', 'snowed', 'roll', 'coming', 'splatT', 'tangle', 'cloud']) WITHIN[k] = [0, 20];
+    const KINDS = ['snowball', 'bauble', 'lights', 'cloud'], ENDS = ['hit', 'keep', 'air', 'wind', 'busy', 'last', 'home', 'gone'];
+    // What can happen to him, and what goes with it. n: a number, few: a small one, b: yes or no, w: a word, or the list of the course it is a number in. Not in here: his bells, which nobody sees but himself, and the
+    // line, which is in what he is (done). Whom a thrown thing is from and to is not sent either: that is known by its id
+    const NEWS = {
+        burst: { what: 'w', i: 'n' }, heap: { long: 'b', hit: 'n' }, flap: { lift: 'b', n: 'few' }, uppah: { up: 'n', size: 'n', from: 'w' }, launch: { i: 'ramps', big: 'b' }, floe: { i: 'creeks', k: 'few' }, gift: { i: 'gifts', what: 'w' },
+        zoom: { i: 'strips' }, under: { i: 'boughs' }, dump: { i: 'boughs' }, tune: { trail: 'n', n: 'n' }, spill: { n: 'few' }, skim: { x: 'n' }, splash: { hit: 'n', again: 'b' }, poof: { i: 'rollers', x: 'n' },
+        dodge: { id: 'n', how: 'w', what: 'w' }, throw: { id: 'n', what: 'w', found: 'b' }, hit: { id: 'n', what: 'w' }, incoming: { id: 'n', secs: 'n', what: 'w' },
+    };
+    for (const k of ['land', 'swoosh', 'flop']) NEWS[k] = { hit: 'n', square: 'n', flown: 'n', held: 'b', route: 'w', streak: 'n', over: 'w' };
+    for (const k of ['rumble', 'boing', 'rolled']) NEWS[k] = { i: 'rollers' };
+    for (const k of ['nog', 'magic', 'straw']) NEWS[k] = { i: 'picks' };
+    for (const k of ['tangled', 'keep', 'snowedon', 'bumped', 'splat']) NEWS[k] = { id: 'n' };
+    for (const k of ['brush', 'calm', 'full', 'climb', 'wriggle', 'spat', 'jingle', 'loose', 'shoo', 'clears', 'shake', 'plop', 'free']) NEWS[k] = {};
+    const SAID = ['', 'heap', 'bough', 'roller', 'water', 'snow', 'ramp', 'creek', 'low', 'high', 'nog', 'magic', 'straw', 'bells', ...KINDS, ...ENDS], has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, short = (v, fine) => Number.isInteger(v) ? v : fine ? Math.round(v * 1e4) / 1e4 : Math.round(v * 1e3) / 1e3;
+    function pack(r, easy, turn) {
+        const out = SENT.map(k => {
+            const v = r[k];
+            if (k === 'done') return v;                     // to the last digit: every phone has to have the same times
+            if (WORDS[k]) return Math.max(0, WORDS[k].indexOf(v));
+            if (k === 'took') return v.slice(-30).map(w => WORDS.due.indexOf(w === 'straw' ? '' : w)).join('');       // the straw hat is the one that is no gift
+            if (k === 'rolls') return Object.keys(v).flatMap(i => [+i, v[i].from, v[i].gone]);
+            return typeof v === 'boolean' ? +v : short(v, FINE[k]);
+        });
+        out.push(+!!r.wave, +!!easy, turn);
+        return out;
+    }
+    // one thing that happened, as it is sent: { t: tick, e: which, ... } without whatever is 0 or empty. off: where an uppah was from, for from is a rider everywhere else
+    function told(e, t) {
+        const how = NEWS[e.type], o = { t, e: e.type };
+        for (const k in how) if (e[k]) o[k === 'from' ? 'off' : k] = typeof e[k] === 'number' ? short(e[k]) : e[k] === true ? 1 : e[k];
+        return o;
+    }
+    function untold(o, last, c) {
+        if (!o || typeof o !== 'object' || !whole(o.t, 0, last) || typeof o.e !== 'string' || !has(NEWS, o.e)) return null;
+        const how = NEWS[o.e], e = { type: o.e };
+        for (const k in how) {
+            const v = o[k === 'from' ? 'off' : k], is = how[k];
+            if (is === 'w') { if (v !== undefined && !SAID.includes(v)) return null; e[k] = v || ''; continue; }
+            if (v !== undefined && !Number.isFinite(v) && typeof v !== 'boolean') return null;
+            const n = +(v || 0);
+            if (is === 'b') e[k] = !!n; else if (is === 'n') e[k] = clamp(n, -1e4, 1e4); else if (is === 'few') e[k] = clamp(n, 0, 20); else { if (!whole(n, 0, c[is].length - 1)) return null; e[k] = n; }
+        }
+        if (o.e === 'floe' && !c.creeks[e.i].floes[e.k]) return null;
+        return { t: o.t, e, key: JSON.stringify([o.t, o.e, e]) };
+    }
+    // A whole report, looked through: { tick, held, r, news, easy, turn }, or null. now: the tick here. A phone may be ahead, but not by more than a minute
+    function unpack(m, c, now) {
+        if (!Array.isArray(m) || m.length !== 4 || !whole(m[0], 0, now + 3600) || !(m[1] === 0 || m[1] === 1 || typeof m[1] === 'boolean') || !Array.isArray(m[2]) || m[2].length !== SENT.length + MORE || !Array.isArray(m[3]) || m[3].length > 60) return null;
+        const r = {}, tick = m[0], list = m[2];
+        for (let n = 0; n < SENT.length; n++) {
+            const k = SENT[n], v = list[n];
+            if (k === 'took') { if (typeof v !== 'string' || !/^[0-7]{0,30}$/.test(v)) return null; r.took = Array.from(v, d => WORDS.due[d] || 'straw'); continue; }
+            if (k === 'rolls') {
+                if (!Array.isArray(v) || v.length % 3 || v.length > 90) return null; r.rolls = {};
+                for (let j = 0; j < v.length; j += 3) { if (!whole(v[j], 0, c.rollers.length - 1) || !whole(v[j + 1], 0, tick) || !whole(v[j + 2], 0, tick)) return null; r.rolls[v[j]] = { from: v[j + 1], gone: v[j + 2] }; }
+                continue;
+            }
+            if (!Number.isFinite(v)) return null;
+            if (WORDS[k]) { if (!whole(v, 0, WORDS[k].length - 1)) return null; r[k] = WORDS[k][v]; }
+            else if (typeof BLANK[k] === 'boolean') r[k] = !!v;
+            else if (INDEX[k]) { if (!whole(v, 0, c[INDEX[k]].length)) return null; r[k] = v; }
+            else { const [a, b] = WITHIN[k] || [0, 1e6]; r[k] = k === 'x' || k === 'y' ? v : clamp(v, a, b); }
+        }
+        const [wave, easy, turn] = list.slice(SENT.length); if (!whole(wave, 0, 1) || !whole(easy, 0, 1) || !whole(turn, 0, 9)) return null;
+        if (r.done && !(r.done > c.length / 40 && r.done <= tick * DT + 1e-6 && r.x > c.length - 1)) return null;       // 40 metres a second: nobody can ever be that fast
+        const low = sample(c.low, c.n, r.x = clamp(r.x, 0, c.length + 140));
+        r.y = r.air ? clamp(r.y, low, low + 30) : groundY(c, r.route, r.x); r.wave = !!wave; r.armed = false; if (r.rampI < 1) r.lipT = 0;
+        const news = []; for (const o of m[3]) { const e = untold(o, tick, c); if (!e) return null; news.push(e); }
+        return { tick, held: !!m[1], r, news, easy: !!easy, turn };
+    }
+    // what is sent about a thing that is thrown (Race.item), looked through in the same way
+    function unwrap(m, now) {
+        if (!m || typeof m !== 'object' || !whole(m.id, 1, 9999) || m.t !== undefined && !whole(m.t, 0, now + 3600)) return null;
+        const t = m.t === undefined ? now : m.t;
+        if (m.k === 'arm') return whole(m.from, 0, 2) && whole(m.to, 0, 2) && m.from !== m.to && KINDS.includes(m.kind) ? { k: 'arm', t, id: m.id, kind: m.kind, from: m.from, to: m.to, found: !!m.found } : null;
+        if (m.k === 'fly') return Number.isFinite(m.secs) && m.secs > 0.1 && m.secs < 6 && (m.at === undefined || m.at === null || Number.isFinite(m.at)) ? { k: 'fly', t, id: m.id, secs: m.secs, at: m.at || 0 } : null;
+        return m.k === 'end' && ENDS.includes(m.how) ? { k: 'end', t, id: m.id, how: m.how } : null;
+    }
+    // AFTER: ticks without news until his finger counts as up, and until he counts as gone. AHEAD: so many ticks he is ridden on at most when news of him comes in. EASE: the seconds in which what one sees runs after what is so;
+    // JUMP: metres too many for that; BACK: up to so many he never slides backwards for it, he only goes slowly. WAIT: seconds more than it can take until something thrown is over, whatever has become of it
+    const FINGER = 20, SILENT = 180, AHEAD = 45, EASE = Math.exp(-DT / 0.12), JUMP = 6, BACK = 1.5, WAIT = 2;
+
     // ── a race ───────────────────────────────────────────────────────────────────────────────
     // riders[1] is always the player, in the middle lane, whoever they are (me). Anybody but Ansel races
     // Ansel and the snowman; Ansel races the snowman and whoever turns up (near).
     // director: { make(race) } gives { step(race) }, called once a tick before anybody moves. It may set slip,
     // aid and wave on the rivals and nothing else. rivals.js sets it; without one the old rule below holds.
+    // here: [yes or no, true, yes or no], for a race on several phones: which of them are worked out on this one. ids: who they all are, mark: the number of this phone (0 to 2). Without here nothing of all that is there.
     const plug = { director: null };
     class Race {
         constructor(o) {
@@ -1247,16 +1341,20 @@
             this.hill = o.hill;    // the director reads the level's own pace, if it has one
             this.seed = o.seed >>> 0;
             this.me = o.me || 'ansel';
-            this.ids = [o.far || 'snowman', this.me, this.me !== 'ansel' ? 'ansel' : o.near || o.hill.rival || 'papa'];
+            this.ids = o.ids ? o.ids.slice(0, 3) : [o.far || 'snowman', this.me, this.me !== 'ansel' ? 'ansel' : o.near || o.hill.rival || 'papa'];
+            this.net = !!o.here; this.here = [0, 1, 2].map(i => i === 1 || !o.here || !!o.here[i]); this.mark = [0, 1, 2].includes(o.mark) ? o.mark : 0;
             const cast = o.hill.level ? CAST : {};          // in the six levels everybody is a little different
             this.Ts = this.ids.map(id => cast[id] ? bodied(this.T, cast[id]) : this.T);
             this.c = makeCourse(o.hill, this.Ts[1]);       // laid out for the player: the bells hang where his own hops go, high ones or low ones
             this.skill = SKILLS.includes(o.skill) && LEVELS.some(l => l.id === o.hill.id) ? o.skill : 'normal';        // easy, normal or hard. Only the six levels have the other two
             this.body = this.Ts[1];                        // the player's own body without help, which is what the course and the director go by
             if (this.skill === 'easy') this.Ts[1] = bodied(this.body, HELP);
+            this.own = this.Ts.slice(); this.eased = [];    // the body of each, and the same with the help of Easy, for somebody who rides on Easy elsewhere
+            this.cs = this.ids.map((id, i) => this.here[i] ? this.c : this.hung(o.hill, i));
             this.tempers = this.ids.map(id => cast[id] && cast[id].slips || [this.T.slipMore, this.T.slip, 0]);
-            this.riders = this.ids.map((id, i) => makeRider(id, this.c, this.Ts[i], this.c.start[i]));
-            this.bots = this.ids.map((id, i) => i === 1 ? null : makeBot((o.habits && o.habits[id]) || cast[id] && cast[id].habits || this.c.play && (TRIAL_RIVALS[id] || TRIAL_RIVALS.papa) || Object.assign({}, RIVALS[id] || RIVALS.gigi, { rest: (RIVALS[id] || RIVALS.gigi).rest * this.c.keen }), this.c, this.seed * 31 + i * 977 + 5));
+            this.riders = this.ids.map((id, i) => makeRider(id, this.cs[i], this.Ts[i], this.c.start[this.here[i] ? i : this.line(i)]));
+            this.bot = i => { const id = this.ids[i]; return makeBot((o.habits && o.habits[id]) || cast[id] && cast[id].habits || this.c.play && (TRIAL_RIVALS[id] || TRIAL_RIVALS.papa) || Object.assign({}, RIVALS[id] || RIVALS.gigi, { rest: (RIVALS[id] || RIVALS.gigi).rest * this.c.keen }), this.cs[i], this.seed * 31 + i * 977 + 5); };
+            this.bots = this.ids.map((id, i) => i === 1 || !this.here[i] ? null : this.bot(i));
             this.tick = 0;
             this.edges = [];        // the player's presses and releases, [tick, held]
             this.last = false;
@@ -1266,7 +1364,16 @@
             this.balls = [];
             this.thrown = 0; this.quiet = -1e9;     // how many so far; until when (tick) nobody may start anything at the player
             this.rule = ITEMS[this.skill]; this.finds = o.hill.level ? rng(this.seed * 6007 + 29) : null; this.nextAt = this.rule.first / DT;       // only on the six levels do the rivals find things by themselves
+            // post: what the others have to be told about things thrown, and mail: what they have told; known: everything that was ever thrown, by its id; calm: like quiet, for the two others, as far as one can tell from here;
+            // turns: how often somebody has gone over to another phone; unsure: this phone was away until a moment ago, and the others may have the computer's rider by now without anybody here knowing it yet (net.js)
+            this.post = []; this.mail = []; this.known = new Map(); this.calm = [-1e9, -1e9, -1e9]; this.turns = [0, 0, 0]; this.unsure = false; this.log = [[], [], []];
+            if (this.net) this.riders.forEach(r => { r.gone = false; });
+            this.far = this.riders.map((r, i) => this.here[i] ? null : this.puppet(i));
         }
+        // The hill as somebody from elsewhere has it: the same snow, only the bells hang where his own hops go. The computer's rider has those of whoever works him out, and that is the other one of the two
+        hung(hill, i) { const k = this.ids[i] === 'snowman' ? 2 - i : i, own = this.here[k] ? this.c : makeCourse(hill, this.Ts[k]); return Object.assign(Object.create(this.c), { bells: own.bells, trails: own.trails }); }
+        // and where he starts: in the middle, as everybody does at home, and the computer's rider where he stands on the phone that has him. The seats say which of the two places that is
+        line(i) { if (this.ids[i] !== 'snowman') return 1; const seats = [0, 1, 2].filter(s => s !== this.mark); return seats[i ? 1 : 0] < this.mark ? 0 : 2; }
         get player() { return this.riders[1]; }
         step(held) {
             held = !!held;
@@ -1274,9 +1381,8 @@
             const p = this.player, T = this.T, c = this.c;
             this.riders.forEach((r, i) => {
                 r.events.length = 0;
-                if (i === 1) return;
+                if (i === 1 || this.director || !this.here[i]) return;
                 const lead = r.x - p.x;
-                if (this.director) return;
                 const [more, even, less] = this.tempers[i], last = this.Ts[i] !== T && r.x > c.length - 45;     // no perfect riding from behind over the last stretch
                 r.slip = lead > T.slipAhead ? more : lead < -T.slipBehind && !last ? less : even;
                 // no waiting over the last stretch: a race to the line is a race
@@ -1284,33 +1390,37 @@
                 r.pace = lead < T.waitNear + (i ? 0 : T.waitGap) && (p.tick - p.hopAt) * DT > T.waitIdle ? (p.air ? p.vx : p.v) + 0.3 : 0;
             });
             if (this.director) this.director.step(this);
-            this.riders.forEach((r, i) => { const g = c.gifts[r.giftI]; if (g && g.x - r.x < 6) r.due = this.wrap(i, g.i); });
-            const front = Math.max(...this.riders.map(r => r.x)); this.riders.forEach(r => { r.lagging = front - r.x; });       // metres behind the first
-            this.riders.forEach((r, i) => stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, this.Ts[i]), c, this.Ts[i]));
+            this.riders.forEach((r, i) => { const g = this.here[i] && c.gifts[r.giftI]; if (g && g.x - r.x < 6) r.due = this.wrap(i, g.i); });
+            const front = Math.max(...this.riders.map(r => r.gone ? -1e9 : r.x)); this.riders.forEach((r, i) => { if (this.here[i]) r.lagging = front - r.x; });       // metres behind the first
+            this.riders.forEach((r, i) => { if (this.here[i]) stepRider(r, i === 1 ? held : r.done ? false : this.bots[i](r, this.Ts[i]), this.cs[i], this.Ts[i]); else this.pull(i); });
+            if (this.mail.length) this.read();
             this.riders.forEach((r, i) => { if (r.armed) { const what = r.armed === true ? 'snowball' : r.armed; r.armed = false; this.arm(i, what); } });
-            if (this.finds && this.tick >= this.nextAt) this.find();
+            if (this.finds && this.tick >= this.nextAt) { if (this.here[0] && this.here[2]) this.find(); else this.seek(); }
             if (this.balls.length) this.throws();
+            if (this.net) this.note();
             this.tick++;
         }
         // What a gift holds goes by your place, as on a kart track: well behind, mostly the top hat, or a cloud for the first one; in the middle, egg nog or something to throw; in front, something to fend them off or
         // a burst of bells.
         wrap(i, g) {
-            const r = this.riders[i], T = this.T, ahead = this.riders.filter(o => o.x > r.x).length, gap = Math.max(...this.riders.map(o => o.x)) - r.x;
+            const r = this.riders[i], T = this.T, ahead = this.riders.filter(o => !o.gone && o.x > r.x).length, gap = Math.max(...this.riders.map(o => o.gone ? -1e9 : o.x)) - r.x;
             const luck = rng(this.seed * 7919 + i * 101 + g * 13 + 1)(), can = kind => this.target(i, kind) >= 0;
             if (ahead === 2 && gap > T.behind || gap > T.behind * 1.6) return luck < 0.65 ? 'magic' : luck < 0.85 || !can('cloud') ? 'nog' : 'cloud';
             if (ahead) return luck < 0.2 && can('snowball') ? 'snowball' : luck < 0.5 && can('bauble') ? 'bauble' : 'nog';
             return luck < 0.45 && can('lights') ? 'lights' : luck < 0.6 && can('snowball') ? 'snowball' : 'bells';
         }
         // Whom it is for. A snowball: the nearest one ahead, or from the front the nearest behind. The glass ball and the cloud: always the first of all. The lights: whoever is right behind. Not too often at the player, never when he is last,
-        // and not in the first seconds or over the last stretch
+        // and not in the first seconds or over the last stretch. For somebody on another phone that is all one can tell here; whether it is a fair moment for him is found out there
         target(i, kind) {
-            const T = this.T, me = this.riders[i], from = kind === 'lights' ? -1 : 1, fair = (o, k) => k !== i && !o.done && Math.abs(o.x - me.x) < (kind === 'cloud' ? 99 : T.ballFar) && !this.balls.some(b => b.to === k && !b.past) && (k !== 1 || this.mayAim());
+            const T = this.T, me = this.riders[i], from = kind === 'lights' ? -1 : 1, fair = (o, k) => k !== i && !o.done && !o.gone && Math.abs(o.x - me.x) < (kind === 'cloud' ? 99 : T.ballFar) && !this.balls.some(b => b.to === k && !b.past) && (k !== 1 && this.here[k] || this.mayAim(k));
             let best = -1, near = 1e9;
-            if (kind === 'bauble' || kind === 'cloud') { this.riders.forEach((o, k) => { if (!o.done && (best < 0 || o.x > this.riders[best].x)) best = k; }); return best >= 0 && best !== i && fair(this.riders[best], best) ? best : -1; }
+            if (kind === 'bauble' || kind === 'cloud') { this.riders.forEach((o, k) => { if (!o.done && !o.gone && (best < 0 || o.x > this.riders[best].x)) best = k; }); return best >= 0 && best !== i && fair(this.riders[best], best) ? best : -1; }
             this.riders.forEach((o, k) => { const d = (o.x - me.x) * from, far = d > 0 ? d : kind === 'lights' ? 1e9 : 1000 - d; if (fair(o, k) && far < near) { near = far; best = k; } });
             return best;
         }
-        mayAim() { const p = this.player, u = p.x / this.c.length; return this.tick >= this.quiet && this.riders.some(q => q !== p && q.x < p.x) && (!this.finds || this.tick * DT >= this.rule.first && u < this.rule.till); }
+        mayAim(k) { const p = this.riders[k], u = p.x / this.c.length; return this.tick >= (k === 1 ? this.quiet : this.calm[k]) && this.riders.some(q => q !== p && !q.gone && q.x < p.x) && (!this.finds || this.tick * DT >= this.ruleOf(k).first && u < this.ruleOf(k).till); }
+        // How often, how soon and what: that goes by whoever it is meant for. Somebody on another phone may ride on Easy while it is Hard here
+        ruleOf(k) { return this.eased[k] && this.Ts[k] === this.eased[k] ? ITEMS.easy : this.rule; }
         // One of the rivals finds something in the snow. The one in front is who they go for; and if that is a rival, he has something for whoever is right behind him
         find() {
             const R = this.finds, rule = this.rule, wait = ([a, b]) => { this.nextAt = this.tick + (a + (b - a) * R()) / DT; };
@@ -1318,11 +1428,11 @@
             const by = [0, 1, 2].filter(i => !this.riders[i].done).sort((a, b) => this.riders[b].x - this.riders[a].x), dice = [R(), R(), R()];
             wait(rule.every);
             if (by.length < 3 || this.riders[by[0]].x > rule.till * this.c.length) return;
-            const at = by.indexOf(1), one = (list, u) => { for (const k in list) if ((u -= list[k]) < 0) return k; return 'snowball'; };
+            const at = by.indexOf(1);
             let i, what;
             if (at === 0 ? dice[0] >= rule.mine : false) return;
             if (at === 1 && dice[0] < rule.mine * 0.5) { i = by[0]; what = 'lights'; }           // he fends you off
-            else { i = at === 0 && dice[1] < 0.5 || at === 2 ? by[1] : by[2]; what = one(i === by[2] ? rule.last : rule.second, dice[2]); }        // the other two go for the first one, whoever that is
+            else { i = at === 0 && dice[1] < 0.5 || at === 2 ? by[1] : by[2]; what = this.one(i === by[2] ? rule.last : rule.second, dice[2]); }        // the other two go for the first one, whoever that is
             const r = this.riders[i]; if (r.air || r.deep || r.swim || r.pack > 0 || r.roll > 0 || r.snowed > 0 || this.target(i, what) < 0) { this.nextAt = this.tick + 20; return; }
             if (this.target(i, what) !== 1) wait(rule.among);
             this.arm(i, what, true);
@@ -1330,46 +1440,54 @@
         arm(i, kind, found) {
             const to = this.target(i, kind), r = this.riders[i];
             if (to < 0) { if (!found) gain(r, 'bells', this.T); return; }    // nobody to throw it at after all
-            this.balls.push({ id: ++this.thrown, kind, found: !!found, from: i, to, t: found ? -0.8 : -this.T.windup, secs: 0, x: r.x + 0.9, y: r.y + 1.4, x0: 0, y0: 0 });
-            say(r, { type: 'throw', to, id: this.thrown, what: kind, found: !!found });
+            const id = this.mark * 1000 + ++this.thrown;    // no two phones ever give the same
+            this.balls.push({ id, kind, found: !!found, from: i, to, t: found ? -0.8 : -this.T.windup, secs: 0, x: r.x + 0.9, y: r.y + 1.4, x0: 0, y0: 0 });
+            say(r, { type: 'throw', to, id, what: kind, found: !!found });
+            if (this.net) { this.known.set(id, { from: i, to }); this.tell({ k: 'arm', id, kind, from: i, to, found: !!found }); }
         }
+        // Whatever is thrown is settled where the one it is meant for is worked out (mine); on the other phones it is only drawn, until word comes (settle) or it is certain that none will
         throws() {
             const T = this.T, c = this.c;
             for (const b of this.balls) {
-                const a = this.riders[b.from], r = this.riders[b.to];
+                const a = this.riders[b.from], r = this.riders[b.to], mine = this.here[b.to], his = this.here[b.from];
                 b.t += DT;
                 if (b.past) { if (b.kind === 'bauble') { b.x += b.v * DT; b.y = groundY(c, 'low', b.x); } if (b.t > (b.kind === 'bauble' ? 0.9 : 4)) b.over = true; continue; }
+                if (a.gone || r.gone) { this.drop(b); continue; }
                 if (!b.secs) {                              // still in his hand: he waits for a fair moment. If none comes, he keeps it, and has a burst of bells instead if it came out of a present
                     b.x = a.x + 0.9; b.y = a.y + 1.4;
+                    if (!mine) { if (b.t > T.patience + WAIT) this.settle(b, 'keep'); continue; }
                     if (b.t < 0) continue;
-                    if (b.to === 1 && !this.riders.some(q => q !== r && q.x < r.x) || r.done || a.done || b.t > T.patience || b.to === 1 && this.finds && r.x > this.rule.till * c.length || b.kind !== 'snowball' && (b.kind === 'lights') !== (a.x > r.x)) {
-                        b.over = true; if (!b.found) { gain(a, 'bells', T); say(a, { type: 'keep', id: b.id }); } continue;
+                    if (b.to === 1 && !this.riders.some(q => q !== r && !q.gone && q.x < r.x) || r.done || a.done || b.t > T.patience || b.to === 1 && this.finds && r.x > this.rule.till * c.length || b.kind !== 'snowball' && (b.kind === 'lights') !== (a.x > r.x)) {
+                        b.over = true; this.tell({ k: 'end', id: b.id, how: 'keep' }); if (!b.found && his) { gain(a, 'bells', T); say(a, { type: 'keep', id: b.id }); } continue;
                     }
-                    if (this.balls.some(q => q.secs && !q.past) || this.riders.some(q => q.cloud > 0) || b.to === 1 && this.tick < this.quiet || a.pack > 0 || a.roll > 0) continue;      // one thing at a time
+                    if (this.balls.some(q => q.secs && !q.past) || this.riders.some(q => q.cloud > 0) || b.to === 1 && (this.tick < this.quiet || this.net && this.finds && this.tick * DT < this.rule.first) || a.pack > 0 || a.roll > 0) continue;      // one thing at a time. And on another phone the first seconds may be over sooner than here
                     if (!(b.to === 1 && this.tick % 5)) this.launch(b, a, r);
                     continue;
                 }
                 const u = Math.min(1, b.t / b.secs), ground = groundY(c, r.route, r.x);
-                if (b.to === 1 && !b.off && this.riders.every(q => q === r || q.x > r.x + 2)) { b.off = true; r.coming = 0; if (b.kind === 'lights') r.wireX = 0; }        // he has fallen back to last while it was on its way: then it does nothing to him any more
+                if (b.to === 1 && !b.off && this.riders.every(q => q === r || q.gone || q.x > r.x + 2)) { b.off = true; r.coming = 0; if (b.kind === 'lights') r.wireX = 0; }        // he has fallen back to last while it was on its way: then it does nothing to him any more
                 if (b.kind === 'lights') {                  // stepRider does the rest, for a look ahead has to know it too
                     b.x = lerp(b.x0, b.at, u); b.y = lerp(b.y0, groundY(c, 'low', b.at), u) + 5 * u * (1 - u); b.laid = u >= 1;
-                    if (b.off ? u >= 1 : !r.wireX || r.done) { b.past = true; b.t = 0; b.laid = true; b.x = b.at; b.y = groundY(c, 'low', b.at); r.wireX = 0; this.after(b); b.hit = r.tangle > 0; if (b.hit) say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind }); }
+                    if (!mine) { if (b.t > 4 + WAIT) this.settle(b, ''); continue; }          // he may be slow to get there
+                    if (b.off ? u >= 1 : !r.wireX || r.done) { b.past = true; b.t = 0; b.laid = true; b.x = b.at; b.y = groundY(c, 'low', b.at); r.wireX = 0; this.after(b); b.hit = r.tangle > 0; if (b.hit && his) say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind }); this.tell({ k: 'end', id: b.id, how: b.hit ? 'hit' : b.off ? 'last' : r.done ? 'home' : (r.events.find(e => e.type === 'dodge' && e.id === b.id) || { how: 'air' }).how }); }
                     continue;
                 }
                 if (b.kind === 'bauble') { b.x = r.x - (u < T.bauSoon ? lerp(b.far, T.bauNear, smooth(u / T.bauSoon)) : lerp(T.bauNear, 1.1, ((u - T.bauSoon) / (1 - T.bauSoon)) ** 1.4)); b.y = groundY(c, 'low', b.x); }
                 else if (b.kind === 'cloud') { b.x = lerp(b.x0, r.x + 0.3, smooth(u)); b.y = lerp(b.y0, ground + 3.3, smooth(u)); }
                 else { b.x = lerp(b.x0, r.x + 0.6, u); b.y = lerp(b.y0, ground + 0.7, u) + 9 * u * (1 - u); }
+                if (!mine) { if (b.t > b.secs + WAIT) this.settle(b, ''); continue; }
                 if (u < 1) continue;
                 r.coming = 0; this.after(b);
-                if (b.kind === 'cloud') { b.over = true; if (r.done || r.wind > 0 || b.off) say(r, { type: 'dodge', from: b.from, id: b.id, how: r.done ? 'home' : b.off ? 'last' : 'wind', what: b.kind }); else { r.cloud = T.cloudT; r.comingId = b.id; r.hits++; r.muffs++; say(r, { type: 'snowedon', from: b.from, id: b.id }); say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind }); } continue; }
+                if (b.kind === 'cloud') { b.over = true; const how = r.done ? 'home' : b.off ? 'last' : r.wind > 0 ? 'wind' : ''; this.tell({ k: 'end', id: b.id, how: how || 'hit' }); if (how) say(r, { type: 'dodge', from: b.from, id: b.id, how, what: b.kind }); else { r.cloud = T.cloudT; r.comingId = b.id; r.hits++; r.muffs++; say(r, { type: 'snowedon', from: b.from, id: b.id }); if (his) say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind }); } continue; }
                 const how = r.done ? 'home' : b.off ? 'last' : r.wind > 0 ? 'wind' : r.pack > 0 || r.roll > 0 || r.swim ? 'busy' : r.air && r.y - ground > (b.kind === 'bauble' ? T.bauHigh : T.duck) ? 'air' : '';
+                this.tell({ k: 'end', id: b.id, how: how || 'hit' });
                 if (b.kind === 'bauble' && how) { b.past = true; b.t = 0; b.v = Math.min(15, (r.air ? r.vx : r.v) + 4); } else b.over = true;
                 if (how) say(r, { type: 'dodge', from: b.from, id: b.id, how, what: b.kind });
-                else { if (b.kind === 'bauble') { bumped(r, T); say(r, { type: 'bumped', from: b.from, id: b.id }); } else { splat(r, T); say(r, { type: 'splat', from: b.from, id: b.id }); } spill(r, T); say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind }); }
+                else { if (b.kind === 'bauble') { bumped(r, T); say(r, { type: 'bumped', from: b.from, id: b.id }); } else { splat(r, T); say(r, { type: 'splat', from: b.from, id: b.id }); } spill(r, T); if (his) say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind }); }
             }
             this.balls = this.balls.filter(b => !b.over);
         }
-        after(b) { if (b.to === 1) this.quiet = this.tick + this.rule.peace / DT; }       // the peace is counted from when it is over
+        after(b) { const till = this.tick + this.ruleOf(b.to).peace / DT; if (b.to === 1) this.quiet = till; else this.calm[b.to] = till; }       // the peace is counted from when it is over
         // Off it goes, if this is a fair moment for whoever it is meant for
         launch(b, a, r) {
             const T = this.T, c = this.c, v = Math.max(5, r.air ? r.vx : r.v), far = Math.abs(r.x - a.x), me = b.to === 1;
@@ -1381,9 +1499,15 @@
                 else if (!this.fairTo(r, v * (b.kind === 'bauble' ? secs : 1.4)) || me && !this.dodges(r, secs)) return;
                 r.coming = secs;
             }
-            b.secs = b.kind === 'lights' ? T.wireAir : secs; b.t = 0; b.x0 = b.kind === 'bauble' || b.kind === 'cloud' ? Math.min(a.x + 0.5, r.x - 5) : b.x; b.y0 = b.y; b.far = r.x - b.x0; if (b.kind === 'cloud') b.y0 = groundY(c, 'low', b.x0) + 3.3;
+            this.off(b, b.kind === 'lights' ? T.wireAir : secs);
+            this.tell(b.kind === 'lights' ? { k: 'fly', id: b.id, secs: short(b.secs), at: short(b.at) } : { k: 'fly', id: b.id, secs: short(b.secs) });
             r.comingId = b.id; if (me) this.quiet = this.tick + this.rule.peace / DT;
             say(r, { type: 'incoming', from: b.from, id: b.id, secs, what: b.kind });
+        }
+        // out of his hand, and on its way for so many seconds
+        off(b, secs) {
+            const a = this.riders[b.from], r = this.riders[b.to];
+            b.secs = secs; b.t = 0; b.x0 = b.kind === 'bauble' || b.kind === 'cloud' ? Math.min(a.x + 0.5, r.x - 5) : b.x; b.y0 = b.y; b.far = r.x - b.x0; if (b.kind === 'cloud') b.y0 = groundY(this.c, 'low', b.x0) + 3.3;
         }
         // Nobody should have to hop a snowball and stay under a bough at once, or be hit as he jumps a creek, or hop it into a heap.
         fairTo(r, ahead) {
@@ -1432,10 +1556,153 @@
             return true;
         }
 
-        get over() { return this.riders.every(r => r.done); }
-        // Finish order; still-racing riders rank by distance. Within 1/50 s is a tie.
+        // ── riders from elsewhere ──
+        // Their side of it: { h: how the rules have him by the newest report, off: how far what one sees (the rider himself) is in front of that, up: and above it }
+        puppet(i) { const r = this.riders[i]; return { h: Object.assign({}, r, { events: [], took: r.took.slice(), rolls: Object.assign({}, r.rolls) }), off: 0, up: 0, held: false, last: -1, heard: this.tick, box: [], news: [], seen: new Set(), left: false }; }
+        // how rider i is, for the others. Everything that has happened to him goes out once
+        report(i) {
+            if (!this.net || !this.here[i]) return null;
+            const r = this.riders[i], news = this.log[i]; this.log[i] = [];
+            // behind the line the game puts everybody back by a whole loop now and then. That is nobody else's business, and nobody would believe that he is home if he were seen in front of it
+            const his = r.done && r.x < this.c.length ? Object.assign({}, r, { x: this.c.length }) : r;
+            return [this.tick, r.held ? 1 : 0, pack(his, i === 1 && this.skill === 'easy', this.turns[i]), news];
+        }
+        // such a report from elsewhere. It goes into his box, and counts from the next step on that has got as far as it. Gives false if it is thrown away
+        hear(i, message) {
+            if (!this.net || i !== 0 && i !== 2) return false;
+            const m = unpack(message, this.cs[i], this.tick), r = this.riders[i]; if (!m) return false;
+            if (this.here[i]) {                             // two phones have him, for this one was away: whoever took him over keeps him
+                if (m.turn <= this.turns[i]) return false;
+                if (r.done && m.r.done) { r.done = m.r.done; this.turns[i] = m.turn; return true; }
+                if (r.done) { r.done = 0; r.x = m.r.x; r.y = m.r.y; }           // here he came home while this phone was away, there he is still on his way: then he is, and no place counts before he is home there
+                this.here[i] = false; this.bots[i] = null; this.far[i] = this.puppet(i);
+            }
+            const q = this.far[i]; if (m.turn < this.turns[i] || q.left && !m.r.done) return false;
+            this.turns[i] = m.turn;
+            for (const e of m.news) if (!q.seen.has(e.key) && q.seen.size < 4000) { q.seen.add(e.key); q.news.push(e); }
+            if (r.done || m.tick <= q.last || q.box.some(b => b.tick === m.tick)) return true;          // late, or for the second time: only what had not been told yet
+            q.heard = this.tick; q.box.push(m); q.box.sort((a, b) => a.tick - b.tick); if (q.box.length > 700) q.box.shift();
+            return true;
+        }
+        // this place is empty from now on. Only a finish that is still on its way counts
+        leave(i) { if (!this.net || this.here[i]) return; this.far[i].left = true; if (!this.riders[i].done) this.riders[i].gone = true; }
+        // from now on he is worked out here: the computer's rider, when the phone that had him is gone. He goes on from where one sees him
+        adopt(i) {
+            if (!this.net || this.here[i]) return;
+            const r = this.riders[i]; this.here[i] = true; this.turns[i] = Math.min(9, this.turns[i] + 1); r.gone = r.wave = false; r.aid = 0; this.log[i] = [];
+            if (!r.done) r.x = Math.min(r.x, this.c.length - 0.01);
+            this.bots[i] = this.bot(i);
+        }
+        // One tick of somebody from elsewhere
+        pull(i) {
+            const q = this.far[i], r = this.riders[i], c = this.cs[i], h = q.h; let m = null;
+            while (q.box.length && q.box[0].tick <= this.tick) { const b = q.box.shift(); if (!m || !m.r.done || b.r.done) m = b; }
+            if (m && !r.done && m.tick > q.last) {
+                q.last = m.tick; q.held = m.held; q.heard = this.tick; r.gone = q.left;
+                this.Ts[i] = m.easy ? this.eased[i] || (this.eased[i] = bodied(this.own[i], HELP)) : this.own[i];
+                Object.assign(h, m.r); h.tick = m.tick; h.held = m.held;
+                for (let n = Math.min(AHEAD, this.tick - m.tick); n > 0; n--) this.ride(i);
+                h.tick = this.tick;
+                if (m.r.done) this.home(i, m.r.done);
+                else {
+                    q.off = r.x - h.x; q.up = h.air ? r.y - groundY(c, 'low', r.x) - h.y + groundY(c, 'low', h.x) : 0; q.air = h.air;
+                    if (Math.abs(q.off) > JUMP) { q.off = q.up = 0; r.x = h.x; r.y = h.y; }
+                }
+            }
+            if (r.done) { stepRider(r, false, c, this.Ts[i]); r.events.length = 0; r.armed = false; if (h.done) { h.done = 0; r.events.push({ type: 'finish' }); } }      // h.done: he has only just come home
+            else {
+                if (!q.box.length && this.tick - q.heard >= SILENT) r.gone = true;
+                this.ride(i); this.show(i);
+            }
+            if (!q.news.length) return;
+            const due = q.news.filter(e => e.t <= this.tick + 1).sort((a, b) => a.t - b.t); q.news = q.news.filter(e => e.t > this.tick + 1);
+            for (const { t, e } of due) { if (r.done && t * DT > r.done + 2 * DT) continue; const b = this.known.get(e.id); if (b) { if (e.type !== 'throw' && e.type !== 'hit') e.from = b.from; else e.to = b.to; } r.events.push(e); }
+        }
+        // The rules go on with him, the finger as it was last heard of. What happens to him in that is only a guess: it is not told to anybody, nothing is thrown, and he does not finish
+        ride(i) {
+            const q = this.far[i], h = q.h, c = this.cs[i], end = c.length + 30, done = h.done;
+            stepRider(h, !done && q.held && h.tick - q.last < FINGER, c, this.Ts[i]); h.events.length = 0; h.armed = false; h.done = done;
+            if (!done && h.x > end) { h.x = end; if (!h.air) h.y = groundY(c, 'low', end); }
+        }
+        // What one sees of him: how he is by the rules, only a little in front or behind, and that melts away. On the snow he always lies on it; if he is still seen in the air when he has landed, he comes down quickly
+        show(i) {
+            const q = this.far[i], r = this.riders[i], h = q.h, c = this.cs[i], was = r.x, high = r.y - groundY(c, h.route, was), puff = r.puffT, near = Math.abs(q.off) <= BACK; let x = h.x + q.off * EASE;
+            if (near && q.off > 0) x = Math.max(x, was + Math.min(h.x + q.off - was, 0.25 * (h.air ? h.vx : h.v) * DT));
+            q.off = x - h.x; q.up = h.air && !q.air ? Math.max(0, high) : q.up * EASE; q.air = h.air;
+            for (const k of SENT) r[k] = h[k];
+            r.x = x; r.tick = h.tick; r.held = h.held; r.wave = h.wave; r.puffT = Math.max(h.puffT, puff - DT);       // the game may have put some snow in his face
+            const low = groundY(c, 'low', x);
+            if (h.air) { r.y = Math.max(low, low + h.y - groundY(c, 'low', h.x) + q.up); return; }
+            const left = high - 7 * DT; r.y = groundY(c, h.route, x);
+            if (left > 0 && left < 2.5 && !(h.deep || h.swim || h.pack > 0 || h.roll > 0)) { r.y += left; r.air = true; r.vx = h.v; r.vy = -5; r.airT = 1; }
+        }
+        // He is over the line, by his own phone's clock. From here on nothing is put right any more: the game takes everybody along after the line, and has its own idea where
+        home(i, done) {
+            const q = this.far[i], r = this.riders[i], h = q.h, c = this.cs[i], x = r.x, y = r.y, at = c.length + Math.min(20, Math.max(0, this.tick * DT - done) * 7.5), jump = Math.abs(x - at) > JUMP, up = !jump && (r.air || h.air) ? y - groundY(c, 'low', x) : 0;
+            for (const k of SENT) r[k] = h[k];
+            r.x = jump ? at : x; r.y = groundY(c, 'low', r.x) + Math.max(0, up); r.route = 'low'; r.air = up > 0.05; if (r.air && !h.air) { r.vx = h.v; r.vy = -5; } if (!r.air && h.air) r.v = h.vx;
+            r.done = done; r.tick = this.tick; r.held = r.wave = r.gone = r.deep = r.swim = false; r.wireX = r.coming = 0; q.box = [];
+        }
+        tell(m) { if (!this.net) return; m.t = this.tick; this.post.push(m); if (this.post.length > 200) this.post.shift(); }
+        // a message about something thrown. It is read in the tick it was written in, if this phone is not that far yet
+        item(message) { const m = this.net && unwrap(message, this.tick); if (!m || this.mail.length >= 300) return false; this.mail.push(m); return true; }
+        read() {
+            const now = this.mail.filter(m => m.t <= this.tick).sort((a, b) => a.t - b.t); if (!now.length) return;
+            this.mail = this.mail.filter(m => m.t > this.tick);
+            for (const m of now) {
+                const b = this.balls.find(q => q.id === m.id), old = (this.tick - m.t) * DT;
+                if (m.k === 'arm') {
+                    if (this.known.has(m.id) || this.here[m.from] || this.balls.length >= 12) continue;      // there are never so many at once: that is somebody who wants to block this phone
+                    const a = this.riders[m.from]; this.known.set(m.id, m);
+                    this.balls.push({ id: m.id, kind: m.kind, found: m.found, from: m.from, to: m.to, t: (m.found ? -0.8 : -this.T.windup) + old, secs: 0, x: a.x + 0.9, y: a.y + 1.4, x0: 0, y0: 0 });
+                } else if (!b || b.past || this.here[b.to]) continue;           // over already, or never heard of; and what is meant for somebody here is settled here
+                else if (m.k === 'end') this.settle(b, m.how);
+                else if (!b.secs) { if (b.kind === 'lights') b.at = clamp(m.at, 0, this.c.length); this.off(b, m.secs); b.t = old - DT; }
+            }
+        }
+        // what has become of something that is meant for somebody on another phone: how it says so, or nothing if no word came
+        settle(b, how) {
+            const a = this.riders[b.from], r = this.riders[b.to], mine = this.here[b.from], T = this.T;
+            if (!b.secs) { b.over = true; if (how !== 'hit' && mine && !b.found) { gain(a, 'bells', T); say(a, { type: 'keep', id: b.id }); } }
+            else if (b.kind === 'lights') { b.past = b.laid = true; b.t = 0; b.x = b.at; b.y = groundY(this.c, 'low', b.at); b.hit = how === 'hit'; }
+            else if (b.kind === 'bauble' && how && how !== 'hit') { b.past = true; b.t = 0; b.v = Math.min(15, (r.air ? r.vx : r.v) + 4); }
+            else b.over = true;
+            if (b.secs) this.after(b);
+            if (how === 'hit' && mine) say(a, { type: 'hit', to: b.to, id: b.id, what: b.kind });
+        }
+        // Somebody is gone, and with him what he had in his hand, and whatever was on its way to him or from him
+        drop(b) {
+            const r = this.riders[b.to];
+            if (b.secs && this.here[b.to]) { r.coming = 0; if (b.kind === 'lights') r.wireX = 0; say(r, { type: 'dodge', from: b.from, id: b.id, how: 'gone', what: b.kind }); }
+            if (this.here[b.to]) this.tell({ k: 'end', id: b.id, how: b.secs ? 'gone' : 'keep' });
+            const flew = b.secs; this.settle(b, flew ? 'gone' : 'keep'); b.over = true;
+        }
+        // The only one of the computer's riders in a race with others. He goes for whoever leads, on whatever phone; and if that is himself, he has something for whoever is right behind him
+        seek() {
+            const i = [0, 2].find(k => this.here[k]); if (i === undefined) return;
+            const R = this.finds, wait = ([a, b]) => { this.nextAt = this.tick + (a + (b - a) * R()) / DT; };
+            if (this.balls.some(b => !b.past) || this.riders.some(r => r.cloud > 0 || r.tangle > 0)) return;
+            const by = [0, 1, 2].filter(k => !this.riders[k].done && !this.riders[k].gone).sort((a, b) => this.riders[b].x - this.riders[a].x), dice = [R(), R()], at = by.indexOf(i), r = this.riders[i];
+            const rule = this.ruleOf(by[at ? 0 : 1]); wait(rule.every);
+            if (by.length < 2 || at < 0 || this.riders[by[0]].x > rule.till * this.c.length || dice[0] >= rule.mine * (at ? 1 : 0.5)) return;
+            const what = at ? this.one(at === by.length - 1 ? rule.last : rule.second, dice[1]) : 'lights', to = this.target(i, what);
+            if (to < 0 || r.air || r.deep || r.swim || r.pack > 0 || r.roll > 0 || r.snowed > 0) { this.nextAt = this.tick + 20; return; }
+            this.arm(i, what, true);
+        }
+        one(list, u) { for (const k in list) if ((u -= list[k]) < 0) return k; return 'snowball'; }
+        note() { // what the others will want to know, until the next report
+            this.riders.forEach((r, i) => {
+                const list = this.log[i], t = this.tick + 1; if (!this.here[i]) return;
+                for (const e of r.events) if (has(NEWS, e.type) && !(r.done && this.tick * DT > r.done - 1e-6)) list.push(told(e, t));       // nothing any more after the tick he came home in
+                while (list.length && (list.length > 24 || list[0].t < t - 90)) list.shift();
+            });
+        }
+
+        // Somebody who is gone is not waited for
+        get over() { return this.riders.every(r => r.done || r.gone); }
+        // Finish order; still-racing riders rank by distance, and whoever is gone comes last. Within 1/50 s is a tie.
         order() {
-            const list = this.riders.slice().sort((a, b) => (a.done && b.done) ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.x - a.x);
+            const list = this.riders.slice().sort((a, b) => (a.done && b.done) ? a.done - b.done : a.done ? -1 : b.done ? 1 : !!a.gone - !!b.gone || b.x - a.x);
             let place = 1;
             return list.map((r, i) => {
                 const prev = list[i - 1];
@@ -1451,5 +1718,5 @@
     }
 
     return { SKILLS, HELP, ITEMS, grade, rollerX, waterAt, floeAt, BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, LEVELS, CAST, FAMILY, RIVALS, plug, tuned, bodied, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
-        ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
+        SENT, NEWS, ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
 });

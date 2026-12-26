@@ -803,6 +803,131 @@
         return [line(head), w.map(n => '-'.repeat(n)).join('   '), ...rows.map(line)].join('\n');
     };
 
+    // ── several phones, one race ─────────────────────────────────────────────────────────────
+    // Two or three races, each on a phone of its own, joined by an imagined relay: everything goes through it as text, late, unevenly late, or not at all. Times in ticks.
+    // who: by seat, null for the computer's rider. late, shake: so long each message takes, and up to so much more (in order all the same). start: when each phone's race begins
+    // slow: { seat, from, to } a tenth slower for a while. cut: { seat, from, to, out, off } nothing gets to him or from him; out: so much later the relay tells the others that he is gone; off: his phone is switched off
+    function phones({ lv, who, seed, skill = [], kind = [], late = 3.6, shake = 0, start = [0, 0, 0], slow, cut, early }) {
+        const R = S.rng(seed * 97 + 5), seats = [0, 1, 2].filter(s => who[s]), host = seats[0], ids = who.map(w => w || 'snowman'), truth = [[], [], []], said = ['', '', ''], w = { races: [], off: [], high: [], back: 0, float: 0, odd: 0, size: [], twice: 0, open: 0, arms: 0, hits: 0, hit: 0, news: 0, missed: 0, texts: [], adopted: false };
+        const crew = seats.map(s => {
+            const at = [0, 1, 2].filter(q => q !== s); at.splice(1, 0, s);      // which seat is where in his race
+            const race = new Race({ hill: LEVELS[lv], seed, me: ids[s], skill: skill[s], ids: at.map(q => ids[q]), here: at.map(q => q === s || !who[q] && s === host), mark: s });
+            return { s, at, race, ctl: THUMBS[kind[s] || 'practised'](race.c, seed * 13 + s * 7 + 1), acc: 0, box: [], last: 0, seen: ['', '', ''], shown: [[], [], []], things: new Map(), rang: new Set(), back: new Set(), sent: 0, dead: false };
+        });
+        const down = (s, t) => !!cut && cut.seat === s && t >= cut.from && t < cut.to;
+        const send = (me, m, t) => { if (down(me.s, t)) return; const text = JSON.stringify(m); for (const o of crew) if (o !== me) { const at = Math.max(o['l' + me.s] || 0, t + late + shake * R()); o['l' + me.s] = at; o.box.push({ at, from: me.s, text }); } };
+        const local = (o, m, f) => Object.assign({}, m, m.from === undefined ? {} : { from: f(m.from), to: f(m.to) });
+        for (let t = 0, calm = 0; t < MAX && calm < 330; t++) {
+            if (cut && cut.out && t === cut.from + cut.out) { // as net.js does it when the relay says that somebody is out
+                const left = crew.filter(o => o.s !== cut.seat); for (const o of left) o.race.leave(o.at.indexOf(cut.seat));
+                const free = who.indexOf(null); if (free >= 0 && cut.seat === host) { left[0].race.adopt(left[0].at.indexOf(free)); w.adopted = true; }
+            }
+            for (const o of crew) {
+                const race = o.race, p = race.player; if (o.dead = o.dead || !!(cut && cut.off && cut.seat === o.s && t >= cut.from)) continue;
+                const now = o.box.filter(m => m.at <= t); o.box = o.box.filter(m => m.at > t);
+                for (const m of now) if (!down(o.s, t)) { const d = JSON.parse(m.text); for (const [seat, rep] of d.r || []) race.hear(o.at.indexOf(seat), rep); for (const e of d.i || []) race.item(local(o, e, q => o.at.indexOf(q))); }
+                if (t < start[o.s]) continue;
+                o.acc += slow && slow.seat === o.s && t >= slow.from && t < slow.to ? 0.9 : 1; if (o.acc < 1) continue; o.acc -= 1;
+                const was = race.riders.map((r, i) => ({ x: r.x, done: r.done, off: race.far[i] ? Math.abs(race.far[i].off) : 0 }));
+                // what the game does with those who are over the line: they slide on, and all of them are put back by a whole loop, again and again. early: at once, so that somebody's very first report from behind the line comes from far before it
+                for (const r of race.riders) if (r.done) { if (r.air) r.vx = 7.5; else r.v = 7.5 + 5 * S.DT; }
+                if (p.done && p.x > race.c.length + 80) race.riders.forEach((r, i) => { if (r.done) { r.x -= 43; was[i].x -= 43; } }); else if (early) race.riders.forEach((r, i) => { if (r.done && !o.back.has(i)) { o.back.add(i); r.x -= 43; was[i].x -= 43; } });
+                race.step(!p.done && o.ctl(p, race.Ts[1], race.c));
+                race.riders.forEach((r, i) => {
+                    const seat = o.at[i], list = r.events.filter(e => e.type !== 'bell' && e.type !== 'finish').map(e => e.type).join(' ');
+                    if (S.SENT.some(k => typeof r[k] === 'number' && !Number.isFinite(r[k])) || !Number.isFinite(r.tick)) w.odd++;
+                    for (const e of r.events) if (e.type === 'finish') { if (o.rang.has(i)) w.twice++; o.rang.add(i); }
+                    if (race.here[i]) { if (!was[i].done) { truth[seat][race.tick] = [r.x, r.y]; if (list) said[seat] += list + ' '; } return; }
+                    if (list) o.seen[i] += list + ' ';
+                    if (r.done || r.gone) return;
+                    o.shown[i].push([race.tick, r.x, r.y]);
+                    // backwards he may go for more than 1.5 m only (1.3 is what is left of that after one tick), or at one go for more than 6
+                    if (r.x < was[i].x - 1e-9 && was[i].x - r.x < 5 && was[i].off <= 1.5 && Math.abs(race.far[i].off) <= 1.3) w.back++;
+                    if (!r.air && Math.abs(r.y - groundY(race.c, r.route, r.x)) > 1e-9) w.float++;
+                });
+                for (const b of race.balls) { const old = o.things.get(b.id); if (!old) o.things.set(b.id, b.past ? 'over' : 'on'); else if (old === 'over' && !b.past) w.twice++; else if (b.past) o.things.set(b.id, 'over'); }
+                for (const [id, how] of o.things) if (how === 'on' && !race.balls.some(b => b.id === id)) o.things.set(id, 'over');
+                for (const e of p.events) if (['splat', 'bumped', 'tangled', 'snowedon'].includes(e.type)) w.hits++;
+                const post = race.post.splice(0); if (post.length) send(o, { i: post.map(m => local(o, m, q => o.at[q])) }, t);
+                // ten times a second; after his own finish five times more, and then once a second
+                const all = race.riders.every((r, i) => !race.here[i] || r.done); if (race.tick % (all ? o.sent > 5 ? 60 : 12 : 6) === 0) { o.sent += all; const list = [0, 1, 2].filter(i => race.here[i]).map(i => [o.at[i], race.report(i)]); for (const [, rep] of list) { w.size.push(JSON.stringify(rep).length); w.texts.push(rep); } send(o, { r: list }, t); }
+            }
+            calm = crew.every(o => o.dead || o.race.over) ? calm + 1 : 0;
+        }
+        const alive = crew.filter(o => !o.dead && !(cut && cut.to === Infinity && cut.seat === o.s)); w.races = crew.map(o => o.race); w.alive = alive.length;
+        for (const o of alive) {
+            [0, 2].forEach(i => { for (const [k, x, y] of o.shown[i]) { const q = truth[o.at[i]][k]; if (q) { w.off.push(Math.abs(q[0] - x)); w.high.push(Math.abs(q[1] - y)); } } if (!o.race.here[i] && !(cut && !cut.off)) { w.news++; const all = o.race.riders[i].gone || o.seen[i] === said[o.at[i]]; w.missed += !all; } });
+            w.arms += o.things.size; w.open += [...o.things.values()].filter(v => v === 'on').length + o.race.balls.length;
+        }
+        const list = alive.map(o => JSON.stringify([[0, 1, 2].map(s => o.race.riders[o.at.indexOf(s)].done), o.race.order().map(e => [o.at[o.race.riders.indexOf(e.r)], e.place]).sort()]));
+        w.same = list.every(v => v === list[0]) && alive.every(o => o.race.over); w.list = list; w.bot = w.races.map(r => r.riders.map(q => +!!q.gone));
+        return w;
+    }
+    // Somebody writes nonsense: a report or a message with one thing in it broken
+    function spoiled(m, R) {
+        const bad = [null, 'x', '', [], {}, -1, 1e9, 1.5, true, 'NaN', [[]], 1e308, -1e308, undefined], any = () => bad[Math.floor(R() * bad.length)], copy = JSON.parse(JSON.stringify(m)), u = R();
+        if (u < 0.05) return any();
+        if (!Array.isArray(copy)) { const k = Object.keys(copy)[Math.floor(R() * Object.keys(copy).length)]; if (R() < 0.3) delete copy[k]; else copy[k] = any(); return copy; }
+        if (u < 0.2) copy[Math.floor(R() * 5)] = any();
+        else if (u < 0.3) copy[2].splice(Math.floor(R() * copy[2].length), 1);
+        else if (u < 0.35) copy[2].push(0);
+        else if (u < 0.45) copy[2][Math.floor(R() * copy[2].length)] = NaN;
+        else if (u < 0.75) copy[2][Math.floor(R() * copy[2].length)] = any();
+        else if (u < 0.9 && copy[3].length) { const e = copy[3][Math.floor(R() * copy[3].length)], k = Object.keys(e)[Math.floor(R() * Object.keys(e).length)]; e[k] = any(); }
+        else copy[3].push(R() < 0.5 ? any() : { t: copy[0], e: ['bang', 'constructor', 'toString', '__proto__', 'floe', 'gift'][Math.floor(R() * 6)], i: 99 });
+        return copy;
+    }
+    function netChecks(ok, few) {
+        const list = [], add = (name, o) => {               // all ten and all six hills, in turn, and every way to ride
+            const n = list.length, two = o.two, id = k => RIDERS[(n * 3 + k * 7 + (n / 10 | 0)) % RIDERS.length], ways = ['practised', 'learner', 'sharp', 'beginner', 'child', 'drum'];
+            const who = [0, 1, 2].map(k => two === k ? null : id(k)), skill = [0, 1, 2].map(k => S.SKILLS[(n + k + (n / 3 | 0)) % 3]), kind = [0, 1, 2].map(k => ways[(n + k * 2 + (n / 6 | 0)) % ways.length]);
+            list.push(Object.assign({ name, lv: n % LEVELS.length, seed: n * 11 + 3, who, skill, kind, start: [0, n * 5 % 10, n * 3 % 10], early: n % 2 === 0 }, o));
+        };
+        const near = { late: 3.6 }, far = { late: 12 }, bumpy = { late: 6, shake: 9 }, out = (seat, from, secs, more) => Object.assign({ seat, from, to: secs ? from + secs * 60 : Infinity }, more);
+        for (let k = 0; k < (few ? 1 : 3); k++) {
+            add('60 ms', Object.assign({ two: 2 - k }, near)); add('60 ms', near); add('200 ms', Object.assign({ two: (k + 1) % 3 }, far)); add('200 ms', far); add('bumpy', Object.assign({ two: k }, bumpy)); add('bumpy', bumpy);
+            add('slow', Object.assign({ slow: { seat: k, from: 600, to: 1500 } }, near)); add('a second lost', Object.assign({ cut: out(k, 900 + 300 * k, 1) }, bumpy));
+            add('switched off', Object.assign({ cut: out((k + 1) % 3, 1500, 0, { off: true, out: k % 2 ? 200 : 0 }) }, near)); add('back again', Object.assign({ cut: out((k + 2) % 3, 1000, 6) }, near));
+            add('adopted', Object.assign({ two: k, cut: out(k ? 0 : 1, 1400, 0, { off: true, out: 60 }) }, near)); add('adopted, and he is back', Object.assign({ two: k, cut: out(k ? 0 : 1, 1400, 4, { out: 60 }) }, near));
+        }
+        const runs = list.map(o => Object.assign(phones(o), { o }));
+        const total = k => runs.reduce((a, r) => a + r[k], 0), said = f => { const l = runs.filter(f).map(r => r.o.name + ' on hill ' + (r.o.lv + 1)); return l.length ? ', not: ' + l.join('; ') : ''; };
+        ok('PHONES: every phone ends with the same times and the same places, whatever happens on the way', runs.every(r => r.same), runs.length + ' races, ' + runs.reduce((a, r) => a + r.alive, 0) + ' phones' + said(r => !r.same));
+        for (const [name, most] of [['60 ms', [0.35, 1.6]], ['200 ms', [0.7, 3]]]) {
+            const all = runs.filter(r => r.o.name === name), off = all.flatMap(r => r.off), high = all.flatMap(r => r.high); ok('PHONES: ' + name + ' away, somebody else is seen close to where he really was at that moment', q(off, 0.5) < most[0] && q(off, 0.95) < most[1], 'half of the time within ' + f2(q(off, 0.5)) + ' m, 95% within ' + f2(q(off, 0.95)) + ' m; up and down ' + f2(q(high, 0.5)) + ' and ' + f2(q(high, 0.95)) + ' m');
+        }
+        ok('PHONES: nobody is seen sliding backwards, or beside the snow he lies on', !total('back') && !total('float'), total('back') + ', ' + total('float'));
+        ok('PHONES: whatever is thrown comes to one end on every phone, and nothing is left over', !total('open') && !total('twice') && total('arms') > runs.length, total('arms') + ' seen thrown, ' + total('open') + ' left over' + said(r => r.open || r.twice));
+        const marks = runs.map(r => r.races.reduce((a, race) => a + race.player.hits, 0)); ok('PHONES: a hit counts once, and only for the one it was meant for', runs.every((r, k) => marks[k] === r.hits) && total('hits') > 0, total('hits') + ' hits' + said(r => r.hits !== marks[runs.indexOf(r)]));
+        ok('PHONES: what happens to somebody is seen on the others, all of it and once', !total('missed'), total('news') + ' riders followed, ' + total('missed') + ' differ' + said(r => r.missed));
+        ok('PHONES: no number ever goes wrong', !total('odd')); const size = runs.flatMap(r => r.size); ok('PHONES: a report is short', q(size, 0.99) < 700 && Math.max(...size) < 1500, 'mostly ' + q(size, 0.5) + ' characters, 99% under ' + q(size, 0.99) + ', longest ' + Math.max(...size));
+        const gone = runs.filter(r => r.o.name === 'switched off'); ok('PHONES: a phone that is switched off holds nobody up, and its rider comes last', gone.every(r => r.races.filter(x => x.mark !== r.o.cut.seat).every(x => { const l = x.order(); return x.over && l[2].r.gone && l[2].place === 3 && !l[0].r.gone && !l[1].r.gone; })));
+        ok('PHONES: when the phone with the computer\'s rider is gone another one goes on with him, to the line', runs.filter(r => r.adopted).length >= 2 && runs.filter(r => r.adopted).every(r => r.races.some(x => x.turns.some(v => v) && [0, 2].every(i => !x.turns[i] || x.riders[i].done))));
+        { // nonsense: two of the same phone hear the same, and one of them a lot of nonsense as well
+            const from = list[1], src = runs[1].texts, seat = 0, make = () => new Race({ hill: LEVELS[from.lv], seed: from.seed, me: from.who[1], ids: from.who, here: [false, true, false], mark: 1 }), a = make(), b = make(), c = make(), R = S.rng(77); let threw = 0, sent = 0, took = 0, wrong = 0, wild = 0;
+            const mail = [{ k: 'arm', id: 2001, kind: 'snowball', from: 2, to: 1, found: true }, { k: 'fly', id: 2001, secs: 1.4 }, { k: 'end', id: 2001, how: 'air' }], text = race => JSON.stringify([race.riders, race.balls, race.mail.length, race.far.map(f => f && [f.h, f.box.length, f.news.length])]);
+            const own = src.filter(m => m[0] <= 1500 || m[0] % 60 === 0).slice(0, 700);
+            for (let k = 0; k < 1500; k++) {
+                for (const m of own.filter(m => m[0] === k)) { a.hear(seat, m); b.hear(seat, m); c.hear(seat, m); }
+                for (let j = 0; j < 4; j++) { const m = R() < 0.8 ? spoiled(own[Math.floor(R() * own.length)], R) : spoiled(mail[j % 3], R); sent++; try { const before = text(c), item = R() < 0.5 && !Array.isArray(m), fine = item ? c.item(m) : c.hear(seat * 2, m); if (fine) took++; else { wrong += text(c) !== before; if (item) b.item(m); else b.hear(seat * 2, m); } } catch (e) { threw++; } }
+                try { a.step(k % 40 < 5); b.step(k % 40 < 5); c.step(k % 40 < 5); } catch (e) { threw++; }
+                wild += c.riders.some(r => S.SENT.some(n => typeof r[n] === 'number' && !Number.isFinite(r[n])));
+            }
+            const rest = text(a) === text(b); ok('PHONES: broken messages change nothing and break nothing', !threw && !wrong && !wild && rest && took < sent, sent + ' of them, ' + took + ' still made sense, ' + threw + ' errors, ' + wrong + ' left a trace' + (rest ? '' : ', the race went another way'));
+        }
+        { // late, twice, the wrong way round
+            const o = list[1], src = runs[1].texts, make = () => new Race({ hill: LEVELS[o.lv], seed: o.seed, me: o.who[1], ids: o.who, here: [false, true, false], mark: 1 }), mine = src.filter(m => m[2] && m[2].length), a = make(), b = make(), R = S.rng(5), when = new Map(); let na = '', nb = '';
+            const seen = new Set(), own = mine.filter(m => m[0] % 6 === 0 && m[0] <= 1200 && !seen.has(m[0]) && seen.add(m[0]));       // the first phone's own reports: they come first in every tick
+            own.forEach((m, j) => { const at = m[0] + 4; for (const n of [at, at + Math.floor(R() * 12), at + 30]) when.set(n, (when.get(n) || []).concat([m])); });
+            for (let k = 0; k < 1260; k++) { for (const m of own) if (m[0] + 4 === k) a.hear(0, m); for (const m of (when.get(k) || []).reverse()) b.hear(0, m); a.step(false); b.step(false); na += a.riders[0].events.map(e => e.type + ' ').join(''); nb += b.riders[0].events.map(e => e.type + ' ').join(''); }
+            ok('PHONES: reports that come twice, late or in the wrong order do no harm', na === nb && na.length > 100 && a.riders[0].x === b.riders[0].x, na.split(' ').length + ' things happened to him, once each');
+        }
+        { // everybody here: the very same race as ever
+            let same = 0, n = 0; for (const [lv, hill] of LEVELS.entries()) if (!few || lv % 2 === 0) { const o = { hill, seed: lv + 21, me: RIDERS[lv], skill: S.SKILLS[lv % 3] }, a = new Race(o), b = new Race(Object.assign({}, o, { ids: a.ids, here: [true, true, true] })), ca = THUMBS.learner(a.c, 5), cb = THUMBS.learner(b.c, 5); let ok2 = true; while (!a.over && a.tick < MAX) { a.step(!a.player.done && ca(a.player, a.Ts[1])); b.step(!b.player.done && cb(b.player, b.Ts[1])); ok2 = ok2 && a.riders.every((r, i) => r.x === b.riders[i].x && r.y === b.riders[i].y && r.events.length === b.riders[i].events.length) && a.balls.length === b.balls.length; } n++; same += ok2 && a.riders.every((r, i) => r.done === b.riders[i].done); }
+            ok('PHONES: with everybody on one phone it is the very same race as without all this', same === n, same + ' of ' + n);
+        }
+    }
+
     const SECTIONS = {
         promises, levels: levelTables,
         score() {
@@ -892,6 +1017,7 @@
             return table(['Seconds lost at', 'never pressing', 'a tap', 'a hold', 'top speed', 'what a good run says'], rows) + '\n\n' + table(['The whole park, ' + Math.round(line.len) + ' m', 'time s', 'uppahs', 'heaps hit', 'swims', 'boughs', 'rolled up', 'big flights', 'strips', 'gifts', 'bells', 'whole trails'], home)
                 + '\n\nWhat comes when, for a good rider (s): ' + line.list.map(t => f1(t.t) + ' ' + t.what).join(', ') + '\nThe longest time with nothing: ' + f1(line.gap) + ' s';
         },
+        net() { const out = []; netChecks((name, v, note) => out.push((v ? 'PASS  ' : 'FAIL  ') + name + (note ? '  (' + note + ')' : ''))); return out.join('\n'); },
         checks() {
             const out = [], ok = (name, v, note) => out.push((v ? 'PASS  ' : 'FAIL  ') + name + (note ? '  (' + note + ')' : ''));
             for (const hill of HILLS) {
@@ -963,7 +1089,7 @@
                 let two = 0, none = 0, n = 0; for (let s = 1; s < 9; s++) { const r = solo(hill, {}, person('beginner', hill, {}, s)).r, hats = c.picks.filter(p => p.high && p.low).length, got = r.took.filter(w => w !== 'nog').length; n += hats; two += Math.max(0, got - hats); none += Math.max(0, hats - got); }
                 ok(name + ': at a pair of hats you get exactly one', !two && !none, n + ' pairs');
             }
-            toyChecks(ok); bagChecks(ok); skillChecks(ok);
+            toyChecks(ok); bagChecks(ok); skillChecks(ok); netChecks(ok, true);
             { // the two hats and the mug
                 const hill = { items: [{ type: 'flat', L: 60 }], tune: TRIALS.a.tune, play: 'heaps' }, T = T0({}, hill), c = makeCourse(hill, T);
                 const after = (o, press2) => { const r = Object.assign(makeRider('pw', c, T, 5), o); let n = 0; while (r.x < 40 && n++ < 900) { r.events.length = 0; stepRider(r, press2(n), c, T); } return n * DT; }, plain = after({}, coast), nog = after({ nog: T.nogT }, coast), wind = after({ wind: T.windT, hat: 'magic' }, coast), stuck = after({ pack: T.packT, hat: 'straw' }, coast), tapped = after({ pack: T.packT, hat: 'straw' }, n => n < 60 && n % 10 < 4);
@@ -996,8 +1122,8 @@
             return out.join('\n');
         },
     };
-    const TITLES = { checks: 'Must hold', promises: 'What the six levels promise', levels: 'The six levels, raced', toys: 'The new things, one by one', score: 'Scorecard', players: 'Who is quick?', timing: 'What does a press do, and when?', learn: 'Can it be learned without being told?', family: 'Who wins a family race?', versus: "Today's game, A or B? (takes a minute or two)" };
-    const api = { SECTIONS, TITLES, BANDS, PEOPLE, PARK, LONE, lone, past, lost, same, timeline, toyChecks, bagChecks, skillChecks, print, OLD, WANT, alone, KNOBS, PLACES, solo, card, raced, ride, ignore, traps, many, bench, RIDERS, THUMBS, search, planner, learner, person, pressAt, press, dead, style, mash, contrast, felt, wins, versus, hold, coast, taps, table };
+    const TITLES = { checks: 'Must hold', net: 'Several phones, one race', promises: 'What the six levels promise', levels: 'The six levels, raced', toys: 'The new things, one by one', score: 'Scorecard', players: 'Who is quick?', timing: 'What does a press do, and when?', learn: 'Can it be learned without being told?', family: 'Who wins a family race?', versus: "Today's game, A or B? (takes a minute or two)" };
+    const api = { SECTIONS, TITLES, BANDS, PEOPLE, PARK, LONE, lone, past, lost, same, timeline, toyChecks, bagChecks, skillChecks, netChecks, phones, print, OLD, WANT, alone, KNOBS, PLACES, solo, card, raced, ride, ignore, traps, many, bench, RIDERS, THUMBS, search, planner, learner, person, pressAt, press, dead, style, mash, contrast, felt, wins, versus, hold, coast, taps, table };
     if (isNode) {
         module.exports = api;
         // everything, or only the sections named: node sim.js promises levels

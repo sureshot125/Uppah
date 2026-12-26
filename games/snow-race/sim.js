@@ -201,7 +201,7 @@
     // What must hold for all of that.
     // ── the bells you carry ──────────────────────────────────────────────────────────────────
     // What a rider has in his bag, kept by somebody who only hears what he says. led: { bag, rung, full, wrong } and how often each mishap cost him the lot he can lose
-    const DROPS = ['heap', 'splash', 'rolled', 'straw', 'splat'], ledger = () => ({ bag: 0, rung: 0, full: 0, wrong: 0, dump: 0, some: 0, none: 0, heap: 0, splash: 0, rolled: 0, straw: 0, splat: 0 });
+    const DROPS = ['heap', 'splash', 'rolled', 'straw', 'splat', 'bumped', 'tangled'], ledger = () => Object.assign({ bag: 0, rung: 0, full: 0, wrong: 0, dump: 0, some: 0, none: 0 }, ...DROPS.map(k => ({ [k]: 0 })));
     function tally(r, T, led) {
         r.events.forEach((e, i) => {
             const next = r.events[i + 1] || {}, last = r.events[i - 1] || {}, was = led.bag;
@@ -228,7 +228,7 @@
                 for (const k in you) you[k] += led[1][k]; them.push(led[0], led[2]); short += race.riders.some((r, k) => r.bells !== led[k].rung); }));
             const theirs = ledger(); for (const l of them) for (const k in theirs) theirs[k] += l[k]; const note = l => DROPS.map(k => k + ' ' + l[k]).join(', ');
             ok('BAG: every bell rung is one more, up to twenty and no further, and he says so each time, and when it is full', most === 20 && !you.wrong && !short && over === most && you.rung > 2000 && you.full > 30, you.rung + ' bells in ' + races + ' races, full ' + you.full + ' times');
-            ok('BAG: a heap, the water, a roller, the straw hat or a snowball costs five, or what there is; a branch and everything else nothing', T.spill === 5 && !you.wrong && DROPS.every(k => you[k] > 4) && you.some > 0 && you.none > 0 && you.dump > 10, 'five lost: ' + note(you) + '; fewer ' + you.some + ', nothing to lose ' + you.none + '; under a branch with bells ' + you.dump + ' times');
+            ok('BAG: a heap, the water, a roller, the straw hat, a snowball, the glass ball or the lights cost five, or what there is; a branch and everything else nothing', T.spill === 5 && !you.wrong && DROPS.every(k => you[k] > 4) && you.some > 0 && you.none > 0 && you.dump > 10, 'five lost: ' + note(you) + '; fewer ' + you.some + ', nothing to lose ' + you.none + '; under a branch with bells ' + you.dump + ' times');
             ok('BAG: the other two live by the same rule, each with his own', !theirs.wrong && DROPS.every(k => theirs[k] > 4) && theirs.full > them.length / 2 && new Race({ hill: LEVELS[0], seed: 1 }).Ts.every(v => ['bag', 'spill', 'bagA', 'bagFly', 'bagRamp'].every(k => v[k] === T[k])), theirs.rung + ' bells, full ' + theirs.full + ' times in ' + them.length + ' rides; five lost: ' + note(theirs));
         }
         { // what they do: on even snow, sliding and hopping, with none to twenty of them
@@ -290,16 +290,17 @@
                 const bot = person(['beginner', 'learner', 'practised'][seed % 3], PARK, {}, seed), a = run(race => !race.player.done && bot(race.player, race.Ts[1])), play = S.replayer(a.edges), b = run(race => play(race.tick));
                 same2 = same2 && a.over && a.riders.every((r, i) => r.done === b.riders[i].done && r.gifts === b.riders[i].gifts && r.splats === b.riders[i].splats && r.bells === b.riders[i].bells);
             }
-            ok('SNOWBALLS: at most one in 12 s for the player, never while last, never in the water', n > 0 && close >= T0({}, PARK).peace && !last && !rough, thrown / 2 + ' thrown in 24 races, ' + n / 2 + ' at the player, closest ' + f1(close) + ' s');
+            ok('SNOWBALLS and the rest: the player gets his peace after each, never while last, never in the water', n > 0 && close >= S.ITEMS.normal.peace && !last && !rough, thrown / 2 + ' thrown in 24 races, ' + n / 2 + ' at the player, closest ' + f1(close) + ' s');
             let m = 0, near2 = 99, bad = 0;
-            for (let seed = 1; seed <= 16; seed++) {
-                const race = new Race({ hill: PARK, seed }), bot = person(['beginner', 'learner', 'practised', 'sharp'][seed % 4], PARK, {}, seed); let at = -99;
+            for (let seed = 1; seed <= 24; seed++) {
+                const hill = LEVELS[seed % 6], race = new Race({ hill, seed }), bot = person(['beginner', 'learner', 'practised', 'sharp'][seed % 4], hill, {}, seed); let at = -99;
                 while (!race.player.done && race.tick < MAX) { if (race.tick % 30 === 0) race.riders[0].armed = race.riders[2].armed = true; race.step(bot(race.player, race.Ts[1])); const p = race.player; for (const e of p.events) if (e.type === 'incoming') { m++; near2 = Math.min(near2, race.tick * DT - at); at = race.tick * DT; bad += p.swim || p.roll > 0 || p.pack > 0 || !race.riders.some(q => q !== p && q.x < p.x) ? 1 : 0; } }
             }
-            ok('SNOWBALLS: even if everybody else always has one ready, the player gets 12 s of peace', m > 12 && near2 >= T0({}, PARK).peace && !bad, m + ' at the player in 16 races, closest ' + f1(near2) + ' s');
+            ok('SNOWBALLS: even if everybody else always has one ready, the player gets his peace', m > 12 && near2 >= S.ITEMS.normal.peace && !bad, m + ' things at the player in 24 races on the levels, closest ' + f1(near2) + ' s');
             ok('PARK: whole races with gifts and snowballs replay exactly', same2);
             ok('PARK: nobody in a whole race goes faster than 16.5 m/s or stands still for long', top < 16.5 && stop * DT < 1.6, 'top ' + f1(top) + ' m/s, longest stop ' + f1(stop * DT) + ' s');
         }
+        thrownChecks(ok);
         { // a press works everywhere, and a look ahead changes nothing
             const d = dead(PARK); ok('PARK: a press lifts you from every spot, in the water too', !d.bad.length, d.n + ' presses, ' + d.bad.length + ' that do nothing' + (d.bad.length ? ', first at ' + d.bad[0].join(' ') : ''));
             let odd = 0, n = 0; const T = T0({}, PARK), c = makeCourse(PARK, T); solo(PARK, {}, taps(20, 14), { trace: r => { if (r.tick % 40) return; const was = JSON.stringify(r), g = S.ghost(r); for (let i = 0; i < 90; i++) stepRider(g, i % 20 < 8, c, T); n++; odd += JSON.stringify(r) !== was; } });
@@ -321,6 +322,63 @@
             ok('DROP: a longer way down works in the middle of a hill, and what comes after lies that much lower', Math.abs(one.low[Math.round(x * 10)] - two.low[Math.round(x * 10)] - 3 * T.relief) < 0.01 && Math.abs(S.grade(two, x) - S.grade(one, x) + 3 * T.relief) < 0.01 && step < 0.2 && one.things.every((t, i) => t.a === two.things[i].a) && Math.abs(one.creeks[0].y - two.creeks[0].y - 3 * T.relief) < 0.01);
         }
         const line = timeline(PARK); ok('PARK: a good rider is never without something for more than 3 s', line.gap <= 3, 'longest ' + f1(line.gap) + ' s; ' + line.list.length + ' things in ' + f1(line.t) + ' s, ' + Math.round(line.len) + ' m');
+    }
+
+    // ── what they throw at each other ────────────────────────────────────────────────────────
+    function thrownChecks(ok) {
+        const KINDS = ['snowball', 'bauble', 'lights', 'cloud'], hill = { id: 'things', items: [flat(260)], tail: 14, play: 'heaps', tune: LEVELS[0].tune };
+        { // each by itself, on even snow: what it costs whoever does nothing, and whoever answers it
+            const go = (kind, what) => { // what: '' nobody throws; 'slide' he does nothing; 'hop' he hops as it gets to him; 'tap' and taps away under the cloud
+                const race = new Race({ hill: Object.assign({}, hill, { start: [kind === 'lights' ? 14 : 3, 10, 0] }), seed: 3 }), p = race.player, seen = []; let from = 0, still = 0, stop = 0, warned = 0;
+                while (p.x < 150 && race.tick < 2400) {
+                    if (what && race.tick === 60) race.riders[0].armed = kind;
+                    const near = p.coming > 0 && p.coming < 0.2, tap = what === 'tap' && p.cloud > 0 && race.tick % 24 < 5;
+                    race.step(what === 'hop' && (near || p.air && p.held && p.coming > 0) || tap); for (const e of p.events) { seen.push(e.type); if (e.type === 'incoming') from = race.tick; if (['splat', 'bumped', 'tangled', 'snowedon', 'dodge'].includes(e.type)) warned = (race.tick - from) * DT; }
+                    still = (p.air ? p.vx : p.v) < 1.5 ? still + 1 : 0; stop = Math.max(stop, still);
+                }
+                return { t: race.tick * DT, seen, warned, stop: stop * DT };
+            };
+            for (const kind of KINDS) {
+                const none = go(kind, ''), hit = go(kind, 'slide'), out = go(kind, kind === 'cloud' ? 'tap' : 'hop'), cost = hit.t - none.t, left = out.t - none.t, answered = kind === 'cloud' ? out.seen.includes('shoo') : out.seen.includes('dodge');
+                ok('THROWN, ' + kind + ': the player sees it for 1.2 s or more, it costs a little, never stops him, and one button is all it takes', hit.warned >= 1.2 && out.warned >= 1.2 && hit.seen.some(e => ['splat', 'bumped', 'tangled', 'snowedon'].includes(e)) && answered && cost > 0.2 && cost < 2 && left < cost - 0.15 && hit.stop < 1, 'on its way ' + f2(hit.warned) + ' s, costs ' + f2(cost) + ' s, answered ' + f2(left) + ' s');
+            }
+        }
+        // whole races on the six levels, on all three, by everybody who looks and a small child
+        const who = ['beginner', 'learner', 'practised', 'sharp', 'child'], sum = {}; let same = 0, n = 0;
+        for (const skill of S.SKILLS) {
+            const w = sum[skill] = { races: 0, me: 0, last: 0, peace: 99, early: 99, late: 0, two: 0, warned: 99, odd: 0, rough: 0, first: 0, at: 0, still: 0, hit: 0, fell: 0, kinds: {}, strong: [0, 0], back: [0, 0] }, rule = S.ITEMS[skill];
+            LEVELS.forEach((hill, lv) => who.forEach((kind, k) => {
+                const o = { hill, seed: lv * 5 + k + 1, me: RIDERS[(lv + k) % RIDERS.length], near: S.FAMILY[(lv + k + 3) % S.FAMILY.length], skill }, race = new Race(o), p = race.player, ctl = THUMBS[kind](race.c, k * 13 + 7), L = race.c.length; let over = -99, still = 0; w.races++;
+                while (!race.over && race.tick < MAX) {
+                    const place = race.riders.map(r => race.riders.filter(q => q.x > r.x).length); race.step(!p.done && ctl(p, race.Ts[1], race.c));
+                    w.two += race.balls.filter(b => b.secs && !b.past).length + race.riders.filter(r => r.cloud > 0).length > 1; still = !p.done && (p.air ? p.vx : p.v) < 1.5 ? still + 1 : 0; w.still = Math.max(w.still, still * DT);
+                    race.riders.forEach((r, i) => { for (const e of r.events) {
+                        if (e.type === 'throw' && e.found) { w.first += place[e.to] === 0; w.at++; const strong = e.what === 'cloud' || e.what === 'bauble'; w.back[place[i] === 2 ? 1 : 0]++; w.strong[place[i] === 2 ? 1 : 0] += strong; w.kinds[e.what] = (w.kinds[e.what] || 0) + 1; w.odd += i === 1; }
+                        if (e.type === 'throw' && e.what === 'cloud') w.odd += place[i] === 0;
+                        if (i !== 1) continue;
+                        if (['splat', 'bumped', 'tangled', 'snowedon', 'dodge'].includes(e.type)) over = race.tick * DT;
+                        if (['splat', 'bumped', 'tangled', 'snowedon'].includes(e.type)) { w.hit++; w.fell += race.riders.every(q => q === p || q.x > p.x + 2.5); }
+                        if (e.type !== 'incoming') continue;
+                        w.me++; w.last += !race.riders.some(q => q !== p && q.x < p.x); w.peace = Math.min(w.peace, race.tick * DT - over); w.early = Math.min(w.early, race.tick * DT); w.late = Math.max(w.late, p.x / L); w.warned = Math.min(w.warned, e.secs);
+                        // somebody who hops it a little sooner or later than the bots do: on clear snow for a moment after that?
+                        if (e.what !== 'cloud') for (const soon of [0.3, 0.2]) { const g = Object.assign(S.ghost(p), { coming: 0, wireX: 0 }), at = p.wireX || 0, end = Math.round(e.secs / DT); let up = 0, h = p.held; for (let q = 1; q < 400 && !g.done; q++) { const left = at ? (at - g.x) / Math.max(3, g.air ? g.vx : g.v) : (end - q) * DT; if (!up && left <= soon) up = q; h = up && q < up + 16 ? q < up + 6 : q % 2 ? S.wants(g, race.c, race.Ts[1], {}) : h; stepRider(g, h, race.c, race.Ts[1]); if (g.muffs > p.muffs) { w.rough++; break; } if (up && q > up + 45) break; } }
+                    } });
+                }
+                const play = S.replayer(race.edges), b = new Race(o); while (!b.over && b.tick < MAX) b.step(play(b.tick)); n++; same += b.thrown === race.thrown && b.riders.every((r, i) => r.done === race.riders[i].done && r.hits === race.riders[i].hits);
+            }));
+        }
+        const all = f => S.SKILLS.every(s => f(sum[s], S.ITEMS[s])), say = f => S.SKILLS.map(s => s + ' ' + f(sum[s])).join(', '), easy = sum.easy, plain = sum.normal, hard = sum.hard, per = w => w.me / w.races;
+        ok('THROWN: the player has his peace after each thing, the more the easier it is', all((w, r) => w.peace >= r.peace - 0.02) && S.ITEMS.easy.peace > S.ITEMS.normal.peace && S.ITEMS.normal.peace >= S.ITEMS.hard.peace && S.ITEMS.hard.peace >= TUNE.peace, 'closest ' + say(w => f1(w.peace)) + ' s after the last was over');
+        ok('THROWN: never at the player while he is last, never two things at once on the hill', all(w => !w.last && !w.two), say(w => w.me) + ' at the player in ' + easy.races + ' races each');
+        ok('THROWN: whoever has dropped to last in the meantime is not hit any more', all(w => w.hit > 0 && !w.fell), say(w => w.hit) + ' hits');
+        ok('THROWN: not in the first seconds, and not over the last stretch', all((w, r) => w.early >= r.first && w.late <= r.till + 0.005), 'first after ' + say(w => f1(w.early)) + ' s, last at ' + say(w => pct(w.late)) + ' of the hill');
+        ok('THROWN: always 1.2 s of warning or more', all(w => w.warned >= 1.2), say(w => f2(w.warned)) + ' s');
+        ok('THROWN: a hop in time, a little sooner or later, always comes down on clear snow', all(w => !w.rough), say(w => w.rough) + ' did not');
+        ok('THROWN: what the rivals find they use on whoever leads, or on you if you are right behind; and whoever is last finds the stronger things', all(w => w.first / w.at > 0.6 && !w.odd && (!w.back[1] || w.strong[1] / w.back[1] > w.strong[0] / Math.max(1, w.back[0]))), 'at the first one ' + say(w => pct(w.first / w.at)) + '; strong ones from the last ' + say(w => pct(w.strong[1] / w.back[1])) + ', from the others ' + say(w => pct(w.strong[0] / w.back[0])));
+        ok('THROWN: all four of them turn up, fewer at the player on Easy', KINDS.every(k => plain.kinds[k] > 3) && per(easy) < per(plain) * 0.75 && per(hard) > per(easy), KINDS.map(k => k + ' ' + plain.kinds[k]).join(', ') + '; at the player ' + say(w => f1(per(w))) + ' a race');
+        ok('THROWN: the player never stands still for more than 1.5 s', all(w => w.still <= 1.5), say(w => f2(w.still)) + ' s');
+        ok('THROWN: a recorded race replays exactly, everything thrown and all, on all three', same === n, same + ' of ' + n);
+        let old = 0; for (const h of OLD()) { const race = new Race({ hill: h, seed: 4 }), ctl = person('learner', h, {}, 3); while (!race.over && race.tick < MAX) { race.step(ctl(race.player, race.Ts[1])); old += race.balls.length + race.riders.filter(r => r.hits || r.cloud || r.tangle || r.wireX).length; } } ok('THROWN: nobody throws anything in the older games', !old);
     }
 
     // ── the six levels, raced ────────────────────────────────────────────────────────────────
@@ -478,8 +536,8 @@
     }
     // Who should win how often, over the six levels: the share of races he comes first in. And on any one of them no further out than this
     const WANT = {
-        easy: { toddler: [0.12, 0.4], child: [0.3, 0.45], beginner: [0.5, 0.68], learner: [0.68, 0.88], practised: [0.85, 0.97], never: [0, 0.03], hold: [0, 0.08] },
-        hard: { beginner: [0.04, 0.13], learner: [0.2, 0.36], practised: [0.45, 0.63], sharp: [0.6, 0.75] },
+        easy: { toddler: [0.12, 0.4], child: [0.3, 0.54], beginner: [0.5, 0.68], learner: [0.68, 0.88], practised: [0.85, 0.97], never: [0, 0.03], hold: [0, 0.08] },
+        hard: { beginner: [0.07, 0.2], learner: [0.24, 0.42], practised: [0.42, 0.63], sharp: [0.52, 0.72] },
     }, STRAY = 0.18;
     const threeBenches = async (n, from) => { const by = {}; for (const skill of S.SKILLS) by[skill] = await bench(skill === 'normal' ? n : EACH, from, skill === 'normal' ? undefined : skill); return by; };
     async function skillPromises(ok, n, from) {
@@ -535,15 +593,15 @@
             const small = each(o => o.toddler.seen); ok('   and at least 80% for a toddler, whom anybody leaves behind on Normal', small.every(v => v >= 0.8), small.map(pct).join(', '));
             const theirs = each(o => Math.min(...LOOK.map(k => o[k].seen))); ok('   and at least 87% for everybody who looks', theirs.every(v => v >= 0.87), theirs.map(pct).join(', '));
             const by = RIDERS.map(m => mean(R.filter(e => e.me === m).map(e => e.seen))); ok('   and as each of the ten', by.every(v => v >= 0.87), RIDERS.map((m, i) => m + ' ' + pct(by[i])).join(', '));
-            const swaps = each(o => o.learner.swaps); ok('PASSING: 5 to 8 changes of place for a learner, on every level', swaps.every(v => v >= 5 && v <= 8), swaps.map(f1).join(', '));
+            const swaps = each(o => o.learner.swaps); ok('PASSING: 6 to 10 changes of place for a learner, on every level', swaps.every(v => v >= 6 && v <= 10), swaps.map(f1).join(', '));
             const kid = each(o => o.beginner.first), half = [mean(kid.slice(0, 3)), mean(kid.slice(3))], within = (list, a, b) => list.every(v => v >= a && v <= b);
-            ok('BEGINNER: first in 30 to 40% of the races on level 1, and 15 to 28% on level 6, and less over the last three than over the first three', within([kid[0]], 0.3, 0.4) && within([kid[5]], 0.15, 0.28) && half[1] < half[0] && within(kid, 0.15, 0.4), kid.map(pct).join(', '));
-            const mid = each(o => o.learner.first); ok('LEARNER: first in 42 to 62% of the races, on every level', within(mid, 0.42, 0.62), mid.map(pct).join(', '));
-            const pro = each(o => o.practised.first); ok('PRACTISED: first in 74 to 88%, on every level', within(pro, 0.74, 0.88), pro.map(pct).join(', '));
-            const ace = each(o => o.sharp.first); ok('SHARP: first in 93% at most, so nobody wins them all', within(ace, 0.74, 0.93), ace.map(pct).join(', '));
+            ok('BEGINNER: first in 20 to 40% of the races, on every level, and no more over the last three than over the first three, but for chance', half[1] < half[0] + 0.04 && within(kid, 0.2, 0.4), kid.map(pct).join(', '));
+            const mid = each(o => o.learner.first); ok('LEARNER: first in 38 to 60% of the races, on every level', within(mid, 0.38, 0.6), mid.map(pct).join(', '));
+            const pro = each(o => o.practised.first); ok('PRACTISED: first in 58 to 80%, on every level', within(pro, 0.58, 0.8), pro.map(pct).join(', '));
+            const ace = each(o => o.sharp.first); ok('SHARP: first in 91% at most, so nobody wins them all', within(ace, 0.7, 0.91), ace.map(pct).join(', '));
             const shares = k => 'last ' + each(o => pct(o[k].last)).join(' ') + '; second ' + each(o => pct(o[k].second)).join(' ') + '; first ' + each(o => pct(o[k].first)).join(' ') + '; behind the winner ' + each(o => f1(o[k].behind)).join(' ') + ' s';
-            for (const k of BLIND.slice(0, 3)) ok(`NOT LOOKING, ${k}: last in 80% or more, first in 1% at most, and not far behind`, each(o => o[k]).every(v => v.last >= 0.8 && v.first <= 0.01 && v.behind <= 5), shares(k));
-            ok('A SMALL CHILD who presses without looking: last in 65 to 88%, second now and then, first in 4% at most, and not far behind', each(o => o.child).every(v => v.last >= 0.65 && v.last <= 0.88 && v.first <= 0.04 && v.behind <= 5), shares('child'));
+            for (const k of BLIND.slice(0, 3)) ok(`NOT LOOKING, ${k}: last in 80% or more, first in 3% at most, and not far behind`, each(o => o[k]).every(v => v.last >= 0.8 && v.first <= 0.03 && v.behind <= 5), shares(k));
+            ok('A SMALL CHILD who presses without looking: last in 58 to 88%, second now and then, first in 6% at most, and not far behind', each(o => o.child).every(v => v.last >= 0.58 && v.last <= 0.88 && v.first <= 0.06 && v.behind <= 5), shares('child'));
             const up = (f, name) => ok('RIDING BETTER PAYS: ' + name, at.every(o => LOOK.every((k, i) => !i || f(o[k]) < f(o[LOOK[i - 1]])) && (name.startsWith('a better') || BLIND.every(k => f(o.beginner) < f(o[k])))), LOOK.map(k => k + ' ' + each(o => f1(f(o[k]))).join(' ')).join('; '));
             up(v => v.t, 'a better player is quicker, on every level'); up(v => v.place, 'and comes in higher up');
             const slow = each(o => BLIND.map(k => o[k].t - o.beginner.t)); ok('RIDING BETTER PAYS: a beginner who tries is quicker than anybody who does not look, on every level', slow.every(v => v.every(d => d > 0)), BLIND.map((k, i) => k + ' ' + slow.map(v => f1(v[i])).join(' ')).join('; ') + ' s slower');

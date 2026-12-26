@@ -164,6 +164,7 @@
             else if (r.landT < 0.17 && r.hit > 1.2) w.pose = 'land';
             else if (r.wave || r.wavT > 0) { w.pose = 'wave'; w.tilt *= 0.35; }         // propped up to look back, even on a steep bit
             else if (r.done) w.pose = (r.cheer === 1 ? G.finishT < 10 || G.finishT % 7 < 3 : r.cheer && G.finishT < 2) ? 'cheer' : 'light';   // the winner can't stop; second gets one cheer
+            else if (r.tangle > 0 && !r.deep && !r.swim) { w.pose = 'peek'; w.wag = 1; }         // he looks round at what he has got himself into
             else if (r.slow || r.deep || r.swim || r.climb > 0 || r.snowed > 0) w.paddle = w.wag = 1;
             else if (G.race.balls.some(b => !b.secs && G.race.riders[b.from] === r)) { w.pose = 'wave'; w.tilt *= 0.35; }       // up on one arm, winding up to throw
             else if (!r.fast) { w.wag = 0.35; if (chased(r)) w.pose = 'peek'; }
@@ -1636,19 +1637,46 @@
     const pennant = (m, z) => pic('rampflag' + (1 + (Math.floor(G.t * 6 + (z > 0 ? 0.5 : 0)) & 1)), scrX(m.x, z), scrY(S.groundY(G.race.c, 'low', m.x), z), true);
     // Rolled up in it: round he goes, head and boots sticking out. If it is the snowman's head that has caught him, it goes on laughing; on yours it is you one sees
     function tumbler(r, i, s) {
+        if (r.bowl) { const a = rig.show(r.id, ['uppah', 'stuck1'], -Math.round((1 - r.roll / G.race.T.bumpT) * 8) * 45), up = 24 + Math.round(18 * Math.sin(Math.PI * clamp(1 - r.roll / G.race.T.bumpT, 0, 1))); if (a) ctx.drawImage(a.c, s.x - (a.c.width >> 1), s.y - up - (a.c.height >> 1)); return; }      // the glass ball has bowled him over: head over heels, once
         const big = r.rollBig ? 1.6 : 1.3, up = r.rollBig ? 33 : 27, turn = -(Math.floor(r.x / 0.55) % 8 + 8) % 8 * 45, f = rig.show(r.id, ['uppah', 'stuck1'], turn); if (f) ctx.drawImage(f.c, s.x - (f.c.width >> 1), s.y - up - (f.c.height >> 1));
         const head = i !== 1 && G.race.heads && G.race.heads[r.rollOf] === i;
         pic((head ? 'rollhead' : 'roller') + (1 + ((Math.floor(r.x / 0.4) % 8) + 8) % 8), s.x, s.y + 3, big);
         const g = rig.face(r.id, 24); if (g && !head && Math.floor(r.x / 0.55) % 2 === 0) ctx.drawImage(g[0], g[1] + 2, g[2] + 3, 20, 19, s.x - 10, s.y - up - 9, 20, 19);
     }
+    // The other things they throw. All of them are drawn after the riders of the lanes behind, like the snowballs
+    const inHand = { bauble: 'baublehand', lights: 'lightsfly1', cloud: 'cloudlow1' }, spin = x => 1 + ((Math.floor(x / 0.42) % 8) + 8) % 8;       // spin: which of the eight pictures of the glass ball. It rolls as far as it goes
+    function thing(b) {
+        const c = G.race.c, a = laneZ(b.from, b.x, false), z1 = laneZ(b.to, b.x, false), u = b.past || !b.secs ? +!!b.secs : clamp(b.t / b.secs, 0, 1);
+        if (!b.secs) { pic(inHand[b.kind], riderX(b.x + 0.2, a), riderY(b.y, a) - (b.kind === 'cloud' ? 8 : 0) + Math.round(Math.sin(G.t * 9) * 1.5), false); return; }
+        if (b.kind === 'cloud') { const z = lerp(a, z1, smooth(u)), X = riderX(b.x, z), Y = riderY(b.y, z) + Math.round(Math.sin(G.t * 5) * 2); pic('cloud1', X, Y, false); if (b.to === 1) G.cloudAt = [X, Y, G.t]; return; }
+        const z = lerp(a, z1, b.kind === 'bauble' ? smooth(clamp(u * 4, 0, 1)) : u), x = riderX(b.x, z), y = riderY(b.y, z), g = riderY(S.groundY(c, 'low', b.x), z); if (x < -60 || x > W + 60) return;
+        const w = b.kind === 'bauble' ? 15 : b.laid ? 0 : 9;
+        if (w) { ctx.globalAlpha = 0.5; ctx.fillStyle = G.L.css.shadow; for (let q = -2; q <= 2; q++) { const h = Math.round(w * Math.sqrt(1 - q * q / 6.5)); ctx.fillRect(x - h - 2, g + q, h * 2, 1); } ctx.globalAlpha = 1; }
+        if (b.kind === 'bauble') { if (b.past && b.t > 0.75) pic('sparkle' + (1 + ((b.t - 0.75) * 20 | 0)), x, y - 14, true); else pic('bauble' + spin(b.x), x, y + 1, false); }
+        else if (!b.laid) pic('lightsfly' + (1 + (Math.floor(G.t * 12) & 1)), x, y, false);
+        else if (!b.hit) {
+            const X = riderX(b.at, z1), Y = riderY(S.groundY(c, 'low', b.at), z1) + 2, lie = Math.atan(S.slopeAt(c, 'low', b.at));
+            ctx.globalAlpha = 0.34; ctx.fillStyle = G.L.css.shadow; for (let q = -5; q <= 5; q++) { const h = Math.round(43 * Math.sqrt(1 - q * q / 30)); ctx.fillRect(X - h, Y + q + 1, h * 2, 1); } ctx.globalAlpha = 1;       // the dent they have made
+            pic('lights' + (1 + (Math.floor(G.t * 3) & 1)), X, Y, false);
+        }
+    }
+    // The cloud over somebody: it goes with him, blows, and grows smaller as it snows itself out or is shooed off
+    function overcast(r, i, s) {
+        const k = r.cloud / G.race.Ts[i].cloudT, x = s.x + 4 + Math.round(Math.sin(G.t * 3) * 3), y = Math.max(34, riderY(S.groundY(G.race.c, r.route, r.x) + 3.3, s.z) + Math.round(Math.sin(G.t * 5) * 2)) - Math.round((r.shooT || 0) * 40);
+        pic((k > 0.66 ? 'cloud' : k > 0.33 ? 'cloudmid' : 'cloudlow') + (1 + (Math.floor(G.t * 3) & 1)), x, y, false); if (i === 1) G.cloudAt = [x, y, G.t];
+        const w = 12 + 14 * k; for (let q = 0; q < 14; q++) { const u = (G.t * 1.7 + q * 0.377) % 1, fx = x + Math.round(Math.sin(q * 12.9 + Math.floor(G.t * 1.7 + q * 0.377)) * w - u * 10), fy = y + 2 + Math.round(u * 62), n = q % 3 ? 2 : 3; if (fy < s.y + 4) { rect(fx - 1, fy - 1, n + 2, n + 2, '#5c72b0'); rect(fx, fy, n, n, '#fff'); } }
+    }
     function snowball(b) { // the one meant for you is big, and grows as it comes
-        const from = laneZ(b.from, G.race.riders[b.from].x, false), to = laneZ(b.to, G.race.riders[b.to].x, false), u = b.secs ? clamp(b.t / b.secs, 0, 1) : 0, z = lerp(from, to, u), x = riderX(b.x, z), y = riderY(b.y, z), size = b.to === 1 && b.secs ? [1.5, 2, 2.5, 3][Math.min(3, u * 4 | 0)] : b.from === 1 ? 2 : 1.5;
-        const g = riderY(S.groundY(G.race.c, 'low', b.x), z); ctx.globalAlpha = 0.45; ctx.fillStyle = G.L.css.shadow; ctx.fillRect(x - 6, g, 12, 2); ctx.fillRect(x - 4, g - 1, 8, 4); ctx.globalAlpha = 1;
+        if (b.kind !== 'snowball') { thing(b); return; }
+        const from = laneZ(b.from, G.race.riders[b.from].x, false), to = laneZ(b.to, G.race.riders[b.to].x, false), u = b.secs ? clamp(b.t / b.secs, 0, 1) : 0, z = lerp(from, to, u), far = riderX(b.x, z), sx = G.at && b.to === 1 && b.secs ? G.at.x + 17 : far, x = Math.round(far < sx ? Math.max(far, lerp(8, sx, u)) : Math.min(far, lerp(W - 8, sx, u))), y = riderY(b.y, z), size = b.to === 1 && b.secs ? [1.5, 2, 2.5, 3][Math.min(3, u * 4 | 0)] : b.from === 1 ? 2 : 1.5;
+        const g = riderY(S.groundY(G.race.c, 'low', b.x + (x - far) / PX), z); ctx.globalAlpha = 0.45; ctx.fillStyle = G.L.css.shadow; ctx.fillRect(x - 6, g, 12, 2); ctx.fillRect(x - 4, g - 1, 8, 4); ctx.globalAlpha = 1;
         if (b.secs && !calm) for (let k = 1; k < 4; k++) { ctx.globalAlpha = 0.5 - k * 0.12; rect(x - Math.sign(b.x - b.x0) * k * 9 - 2, y + k * 2, 5 - k, 2, '#fff'); } ctx.globalAlpha = 1;
         pic('ball' + (1 + (Math.floor(G.t * 12) & 1)), x, y, size);
     }
     function wear(r, i, s) { // what he has caught: a snowball on the cheek, or a cold bath
         if (r.roll > 0) return;
+        if (r.tangle > 0) pic('lightson' + (1 + (Math.floor(G.t * 6) & 1)), s.x - 13, s.y + 1, false);
+        if (r.cloud > 0) overcast(r, i, s);
         if (r.splatT > 0) pic('splat' + (r.splatT > 0.55 ? 1 : r.splatT > 0.3 ? 2 : 3), s.x + s.fr.fx, s.y + s.fr.fy, false);
         if (r.wet > 0 && !r.swim && !r.air) { const n = 1 + (Math.floor(G.t * 7 + i) & 1); pic('drip' + n, s.x + s.fr.fx - 2, s.y + s.fr.fy + 11, false); pic('drip' + (3 - n), s.x - 14, s.y - 4, false); }
     }
@@ -1660,6 +1688,8 @@
         if (r.zip > 0 && r.zipV > 11 && !r.air && t % 2 === 0) puff(r.x - 1, r.y + 0.2, z + 0.2, 1, { w: 0.5, sp: 2, vx: v * 0.5, vy: 1.6, r: 2.4, life: 0.45, col: ICY });
         if (r.swim && t % 4 === i) puff(r.x + 1.3, r.y + 0.1, z + 0.2, 2, { w: 0.5, sp: 2.5, vx: v * 0.6, vy: 2.2, r: 2, life: 0.4, col: DROPS });      // splashing along with both arms
         if (r.snowed > 0 && t % 3 === i) puff(r.x + 0.6, r.y + 0.8, z + 0.2, 2, { w: 1, sp: 2.5, vx: v * 0.6, vy: 2.4, r: 2.8, life: 0.5 });
+        r.shooT = Math.max(0, (r.shooT || 0) - DT); if (!(r.roll > 0)) r.bowl = false;
+        if (r.cloud > 0 && t % 6 === i) puff(r.x + 0.5, r.y + 0.9, z + 0.2, 1, { w: 1.2, sp: 1.5, vx: v * 0.6, vy: 1.2, r: 1.8, life: 0.4 });
         if (r.roll > 0 && t % 2 === 0) puff(r.x - 0.6, r.y + 0.1, z + 0.2, 2, { w: 0.6, sp: 2.5, vx: v * 0.2, vy: 2, r: 2.6, life: 0.45 });
         for (const e of r.events) switch (e.type) {
         case 'bell': if (me) { G.gone['bell' + e.i] = t; bell(e.k); } break;
@@ -1688,10 +1718,22 @@
         case 'rolled': r.rollBig = c.rollers[e.i].big; r.rollOf = e.i; puff(r.x + 0.4, r.y + 0.6, z, 22, { w: 1.6, sp: 5, vx: 3, vy: 3, r: 3.4, life: 0.6 }); if (me) { whoosh(700, 120, 0.5, 0.65); [392, 349, 311, 262].forEach((n, k) => note(n, k * 0.09, 0.1, 0.09, 'triangle')); G.shake = 0.22; } break;
         case 'wriggle': puff(r.x, r.y + 1, z + 0.3, 4, { w: 1.6, sp: 4, vy: 2.4, r: 2.4, life: 0.4 }); if (me) whoosh(1500, 700, 0.09, 0.35); break;
         case 'spat': puff(r.x, r.y + 0.8, z, 28, { w: 1.6, sp: 7, vx: 3, vy: 4, r: 3.6, life: 0.7 }); RIG.kick(G.moods[i]); if (me) { whoosh(400, 1800, 0.25, 0.5); note(523, 0, 0.09, 0.1); note(784, 0.07, 0.16, 0.1); } break;
-        case 'incoming': if (me) note(1760, 0, e.secs, 0.07, 'sine', 520, 0.03); break;      // as long as it is on its way
+        case 'incoming': // as long as it is on its way, and each in a voice of its own: a whistle that falls, a low hum that swells with glass in it, tinkling lights, a breath of wind
+            if (!me) break;
+            if (e.what === 'bauble') { note(131, 0, e.secs, 0.1, 'triangle', [147, 220], e.secs * 0.6); for (let k = 0; k < 7; k++) note(1319 + 110 * k, e.secs * (1 - Math.pow(1 - k / 7, 1.5)), 0.12, 0.025 + 0.006 * k, 'sine'); }
+            else if (e.what === 'lights') [1047, 1319, 1568, 2093, 1568, 1319].forEach((f, k) => note(f, 0.08 + k * 0.11, 0.16, 0.05, 'triangle'));
+            else if (e.what === 'cloud') { whoosh(320, 760, e.secs, 0.3, 0, e.secs * 0.7); note(523, 0.1, 0.9, 0.035, 'sine', [587, 494], 0.3); }
+            else note(1760, 0, e.secs, 0.07, 'sine', 520, 0.03); break;
+        case 'snowedon': if (me) { whoosh(900, 500, 1.1, 0.28, 0, 0.3); note(392, 0, 0.5, 0.06, 'sine', 330, 0.08); } puff(r.x + 0.4, r.y + 1.6, z, 8, { w: 1.8, sp: 2, vx: v * 0.8, vy: 1, r: 2.4, life: 0.5 }); break;
+        case 'shoo': r.shooT = 0.2; puff(r.x + 0.4, r.y + 2.2, z, me ? 9 : 4, { w: 1.6, sp: 4, vx: v, vy: 2.4, r: 2.6, life: 0.5 }); if (me) { whoosh(700, 1500, 0.12, 0.3); note(587, 0, 0.09, 0.05, 'sine', 784, 0.01); } break;
+        case 'clears': puff(r.x + 0.4, r.y + 2.6, z, 6, { w: 1.4, sp: 4, vx: v, vy: 1.6, life: 0.7, star: true }); if (me) { note(784, 0, 0.1, 0.06, 'triangle'); note(1047, 0.08, 0.2, 0.06, 'triangle'); } break;
+        case 'tangled': puff(r.x + 0.6, r.y + 0.4, z, 8, { w: 1, sp: 4, vx: v * 0.5, vy: 2.4, r: 2.4, life: 0.5 }); if (me) { [1568, 1319, 1047, 784].forEach((f, k) => note(f, k * 0.06, 0.12, 0.07, 'triangle')); whoosh(1300, 400, 0.2, 0.35); G.shake = 0.12; } break;
+        case 'jingle': if (me) [1319, 1760].forEach((f, k) => note(f, k * 0.04, 0.09, 0.05, 'triangle')); G.moods[i].jolt = 0.1; break;
+        case 'loose': puff(r.x - 0.6, r.y + 0.6, z, 5, { w: 1.6, sp: 4, vx: v * 0.4, vy: 2.6, life: 0.6, star: true }); if (me) { note(784, 0, 0.09, 0.07); note(1047, 0.07, 0.16, 0.07); } break;
+        case 'bumped': r.bowl = true; puff(r.x + 0.3, r.y + 0.6, z, me ? 9 : 5, { w: 1.4, sp: 6, vx: v * 0.5, vy: 3, life: 0.8, star: true }); puff(r.x, r.y + 0.2, z, 12, { w: 1.4, sp: 5, vx: 2, vy: 2.6, r: 3, life: 0.5 }); if (me) { note(196, 0, 0.18, 0.14, 'sine', 98); [2093, 2637, 1976, 2349].forEach((f, k) => note(f, 0.02 + k * 0.045, 0.22, 0.045, 'sine')); G.shake = 0.18; } break;
         case 'dodge': if (me && (e.how === 'air' || e.how === 'wind')) { puff(r.x + 0.4, r.y + 0.6, z, 5, { w: 1.6, sp: 4, vx: v, vy: 2.6, life: 0.7, star: true }); note(784, 0, 0.09, 0.09); note(1175, 0.08, 0.18, 0.09); G.bounce = 1; } if (e.how !== 'home') puff(r.x + 0.5, S.groundY(c, r.route, r.x) + 0.2, z, 8, { w: 0.8, sp: 4, vx: 1, vy: 2.4, r: 2.6, life: 0.5 }); break;
         case 'splat': puff(r.x + 1, r.y + 0.9, z, me ? 18 : 12, { w: 0.8, sp: 6, vx: v * 0.5, vy: 2.6, r: 3, life: 0.6 }); if (me) { whoosh(1900, 240, 0.2, 0.8); note(220, 0, 0.14, 0.14, 'sine', 80); G.shake = 0.2; } break;
-        case 'throw': if (me) { whoosh(500, 1500, 0.2, 0.3); note(440, 0, 0.12, 0.08, 'triangle', 660); } break;
+        case 'throw': if (e.found) puff(r.x + 0.9, r.y + 0.3, z + 0.2, 7, { w: 0.8, sp: 3, vx: v, vy: 2.6, r: 2.4, life: 0.45 }); if (me) { whoosh(500, 1500, 0.2, 0.3); note(440, 0, 0.12, 0.08, 'triangle', 660); } break;
         case 'hit': if (me) { note(659, 0, 0.08, 0.1); note(880, 0.07, 0.08, 0.1); note(1319, 0.14, 0.2, 0.1); G.bounce = 1; } break;
         case 'keep': if (me) shake(0); break;
         case 'uppah': if (e.from === 'water') { show('splash', 4, 13, r.x + 0.2, S.groundY(c, 'low', r.x), i, z + 0.1); puff(r.x, r.y + 0.2, z, 14, { w: 1.4, sp: 5, vx: v * 0.4, vy: 4, r: 2.4, life: 0.5, col: DROPS }); }
@@ -2039,14 +2081,16 @@
     // it, and the yellow arrow over his hat.
     function ring(r, s, under) {
         const c = G.race.c, on = r.air ? (S.onDeck(c, r.x) && !under ? 'high' : 'low') : r.route;
-        const y = riderY(S.groundY(c, on, s.px), s.z) + 1, w = 41, h = 8, by = c.heaps.reduce((v, o) => Math.min(v, Math.max(o.a - 1.9 - s.px, s.px - o.b - 0.3)), 1); if (by <= 0) return;
+        const y = riderY(S.groundY(c, on, s.px), s.z) + 1, w = 41, h = 8, by = c.heaps.reduce((v, o) => Math.min(v, Math.max(o.a - 1.9 - s.px, s.px - o.b - 0.3)), 1);
+        if (by > 0) {
         const pale = v => by < 1 ? css(hex(v).map(q => Math.round(lerp(255, q, by)))) : v, gold = pale('#ffe100'), dark = pale('#c98a00'); ctx.globalAlpha = by;      // gone before a heap's shadow falls on it and turns it green, and back once he is past. It pales as it goes, or it would turn grey
         for (let q = -h; q <= h; q++) {
             const out = Math.round(w * Math.sqrt(1 - q * q / (h + 0.5) / (h + 0.5))), k = h - 2, inn = Math.abs(q) > k ? 0 : Math.round((w - 5) * Math.sqrt(1 - q * q / (k + 0.5) / (k + 0.5))), col = q > h - 1 ? dark : gold;
             rect(s.x - out, y + q, out - inn, 1, col); rect(s.x + inn, y + q, out - inn, 1, col);
         }
         ctx.globalAlpha = 1;
-        if (r.coming > 0) { // a snowball is on its way: a red ring closes in on him. Up you go!
+        }
+        if (r.coming > 0) { // something is on its way: a red ring closes in on him, over a heap as well. Up you go!
             const k = 1 + r.coming * 1.1, a = Math.round(w * k), b = Math.round(h * k); ctx.globalAlpha = clamp(1.6 - r.coming, 0.35, 1);
             for (let q = -b; q <= b; q++) { const f = v => Math.round(v * Math.sqrt(Math.max(0, 1 - q * q / (b + 0.5) / (b + 0.5)))), out = f(a), inn = Math.abs(q) > b - 2 ? 0 : Math.round((a - 6) * Math.sqrt(Math.max(0, 1 - q * q / (b - 1.5) / (b - 1.5)))); rect(s.x - out, y + q, out - inn, 1, '#ff3b30'); rect(s.x + inn, y + q, out - inn, 1, '#ff3b30'); }
             ctx.globalAlpha = 1;
@@ -2067,7 +2111,8 @@
         const y = Math.max(20, s.y + Math.round(G.arrowTop) - 6 + Math.round(Math.sin(G.t * 5) * 1.5) - Math.round(Math.sin((G.bounce || 0) * Math.PI) * 7)), x = s.x + 4;
         // over somebody else's face it thins out, so it can't look like his
         const over = spots.some((o, i) => i !== 1 && x > o.x - 8 && x < o.x + 42 && y > o.y - 44 && y - 18 < o.y - 4);
-        G.arrowA = lerp(G.arrowA === undefined ? 1 : G.arrowA, over ? 0.35 : 1, 0.15);
+        const q = G.cloudAt, hides = q && q[2] === G.t && Math.abs(q[0] - x) < 44 && y > q[1] - 38 && y - 18 < q[1] + 4;       // nor in front of the little cloud's
+        G.arrowA = hides ? Math.max(0, (G.arrowA || 0) - 0.2) : lerp(G.arrowA === undefined ? 1 : G.arrowA, over ? 0.35 : 1, 0.15);
         ctx.globalAlpha = G.arrowA; ctx.drawImage(arrowPic, x - 11, y - 18); ctx.globalAlpha = 1;
     }
     // Somebody has left the picture: his face waits at the top on that side, with how far off he is. Big is

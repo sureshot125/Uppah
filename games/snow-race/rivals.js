@@ -112,7 +112,7 @@
         ace: [-7, 5], chaser: [-6, -5],  // where the two line up for it: for somebody who has ridden very well all the way, and for somebody who hasn't, which is
         lag: [0.04, 0.21],              // going between these two shares slower than a very good run. This is what the first part of the race is worth. A level can have its own lines
         great: [0.06, 8],               // how often the one to beat has the day of his life, and how many metres further ahead he means to be then: nobody wins them all
-        away: 5,                        // somebody who has been dozing finds both of them this much further ahead: sleeping until the end and riding only that is not the way to win
+        away: 5, woke: 9,               // somebody who has been dozing finds both of them this much further ahead, and once he wakes up and rides, this much more: sleeping until the end and riding only that is not the way to win
         dozing: [0.1, 0.2],             // that is whoever hardly hops, and whoever taps now and then and gets over nothing by it: his share of slowness is this much bigger than his share of a very good run's clean hops
         loose: 2.2, worst: 0.78,        // he muffs this many times as often as his form today says, and never more than this. A level can have its own loose
         ease: [0.15, 1.3],              // and of that this share: for somebody who rides very well, who has him well behind already and need not see him fall apart, and for somebody who doesn't.
@@ -126,6 +126,9 @@
         keep: 0.3,                      // of the metres egg nog wins you, this share is yours to keep: they don't ride to make up for it
         each: 0.0018, hold: 0.1,        // the same for the bells: each one you carry makes you about this share quicker (every level has its own, for it is not the same on all), and of the
         bags: 14,                       // metres that wins you this share is yours, counted from the bag somebody who looks usually has: more bells than that and they let you have a little more
+        toll: 5, tollT: 20, hurt: 0.8,  // whatever they throw at you and hit you with wins them so many metres, and they mean to keep them: that wears off, over about so many seconds. And you are not taken for a worse rider for it, by so many seconds
+        spare: 2.2,                     // but only against somebody who rides well: the worse he is, the less they keep, and from a beginner they give some back
+        closer: [4, 0],                 // both line up this much further ahead, by the same shares as the lines: whoever rides very well has them at his heels, or in front of him, until the end
         home: 12,                       // over the last stretch he waves only when he is this far ahead, and about to leave the picture
         awake: null,                    // Easy: a finger that presses less often than this (times a second, from and to) is asleep, and that is all he goes by, not by how much it gets over. Whoever
                                         // taps now and then, a very small child, is then playing; and gentle and soft count for both of them, not only for the one behind
@@ -138,13 +141,13 @@
         // They line up well behind you whoever you are, and in good time; they muff more, even a long heap when they are only just ahead; they stop to wave sooner; and the day of his life comes
         // half as often. But never touching, or a finger left down, still finds them well ahead
         easy: p => ({
-            awake: [0.04, 0.12], away: 8, hammer: [3, 5], soft: 1,
+            awake: [0.04, 0.12], away: 8, woke: 0, hammer: [3, 5], soft: 1,
             ace: [-6, -6], chaser: [-9, -9], ready: 0.25, great: [p.great[0] / 2, p.great[1]],
-            loose: p.loose * 1.6, worst: 0.8, bigShare: 0.3, waits: 0.5, home: 7,
+            loose: p.loose * 1.6, worst: 0.8, bigShare: 0.3, waits: 0.5, home: 7, closer: [0, 0],
         }),
         normal: () => null,             // the game as it is
         // They line up further ahead, muff half as much over the last stretch, and have the day of their lives more often
-        hard: p => ({ ace: p.ace.map(v => v + 6), chaser: p.chaser.map(v => v + 5), great: [Math.min(0.6, p.great[0] + 0.2), p.great[1]], loose: p.loose * 0.5 }),
+        hard: p => ({ ace: p.ace.map(v => v + 6), chaser: p.chaser.map(v => v + 5), great: [Math.min(0.6, p.great[0] + 0.2), p.great[1]], loose: p.loose * 0.5, closer: [0.5, 0] }),
     };
 
     function attach(S) {
@@ -191,11 +194,14 @@
             }
             let saved = 0, won = 0;                 // the seconds egg nog and the bells you carry have given you, and the metres of that which are yours to keep. The seconds are not taken for skill, or a mug would only make the other two ride better
             const clock = () => race.tick * DT + saved;
+            let owed = 0, hits = 0;                 // the metres they have won by hitting you
+            let good8 = 0, due8 = 0, clean = 0, hops = 0, up = 0;      // his clean hops over the last eight seconds or so, how many a good rider would have made, and what share that is: 1 for somebody who is riding now
             let fell = -999, fellAt = -999, falls = 0;             // when you last muffed something, and how often so far
             const marks = [0], paces = [], free = [];         // when you got to each twentieth of the hill, how much slower than a very good run each took you, and the same for those where nothing had gone wrong
             const self = { two, par, lag: 0.08, usual: 0.05, knack: 0.05, dozed: 0, get ace() { return ace; }, step() {
                 if (!p.done) { const v = p.air ? p.vx : p.v, mug = p.nog > 0 ? p.nogOff : 0; saved += DT * (mug + P.each * p.bag); won += DT * v * (P.keep * mug + P.hold * P.each * (p.bag - P.bags)); }
-                if (p.muffs > falls) { falls = p.muffs; fell = race.tick; fellAt = clock(); }
+                if (p.muffs - p.hits > falls) { falls = p.muffs - p.hits; fell = race.tick; fellAt = clock(); }        // but not what somebody has thrown at you: that is meant to bring them nearer
+                owed -= owed * DT / P.tollT; if (p.hits > hits) { hits = p.hits; owed += P.toll * (1 - P.spare * part(self.lag, P.lag)); saved -= P.hurt; }
                 const u = p.x / L, t = par.to(p.x);
                 if (!p.done) self.lag = Math.max(0, (clock() - t + 0.8) / (t + 10));      // you start as an ordinary rider, and it learns
                 if (u * 20 >= marks.length) {
@@ -203,6 +209,7 @@
                     paces.push(slow); paces.sort((a, b) => a - b); self.usual = Math.max(0, paces[n >> 1]);      // the middle one: one mistake makes nobody a worse rider
                     if (fellAt < (marks[n - 2] || 0)) { free.push(slow); self.knack = free.reduce((s, v) => s + v, 0) / free.length; }
                 }
+                { const f = 1 - DT / 8, n = par.hops(p.x); good8 = good8 * f + p.swooshes - clean; due8 = due8 * f + n - hops; clean = p.swooshes; hops = n; up = part(good8 / Math.max(1, due8), [0.2, 0.6]); }
                 if (u > 0.5) self.dozed = Math.max(self.dozed, few());       // and whoever wakes up late has still been asleep
                 wrong = two[1 - ace].r.x - two[ace].r.x > P.swap ? wrong + DT : 0;
                 if (u < P.let && (wrong > P.swapT || u > swapAt)) { ace = 1 - ace; wrong = 0; swapAt = 9; }
@@ -224,8 +231,8 @@
                 if (Math.abs(d) > 1 && Math.sign(d) !== h.side) { h.side = Math.sign(d); h.since = race.tick; }
                 let to = glide(h.story, u);
                 if ((race.tick - h.since) * DT < P.stay) to = h.side > 0 ? Math.max(to, 2.5) : Math.min(to, -2.5);       // a pass is something that happened, not a flicker
-                const line = k === ace ? P.ace : P.chaser, ready = lerp(line[0], line[1], part(self.lag, P.lag)) + (k === ace ? great : 0) - (k === ace && !P.awake ? 0 : P.gentle * (idle() - hard())) + (P.awake ? 0 : P.beat * drums());
-                h.want = lerp(to, ready, smooth((u - P.let + P.ready) / P.ready)) + (p.uppahs || P.awake ? P.away * self.dozed * smooth((u - 0.5) / 0.2) : 0);
+                const line = k === ace ? P.ace : P.chaser, ready = lerp(line[0] + P.closer[0], line[1] + P.closer[1], part(self.lag, P.lag)) + (k === ace ? great : 0) - (k === ace && !P.awake ? 0 : P.gentle * (idle() - hard())) + (P.awake ? 0 : P.beat * drums());
+                h.want = owed + lerp(to, ready, smooth((u - P.let + P.ready) / P.ready)) + (p.uppahs || P.awake ? (P.away + P.woke * up) * self.dozed * smooth((u - 0.5) / 0.2) : 0);
                 const his = two[1 - k].want;
                 if (k !== ace && Math.abs(h.want - his) < P.own) h.want = his + (h.want < his ? -P.own : P.own);
             }

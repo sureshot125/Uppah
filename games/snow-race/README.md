@@ -54,7 +54,12 @@ What helps, and what doesn't:
 
 - **Bells** are like the coins in a kart game: they help all the way down, not in one push. There are 80 to 140 on a hill, and somebody who rides well has twenty about a third of the way down. Then the wind rushes by, and you leave golden tracks in the snow. Branches cost none, and what has fallen out stays in the snow. The rivals carry bells by the same rule.
 - **Egg nog** pushes you along for 2 seconds, on top of the speed you have. The further behind you are, the harder it pushes. Orange arrows show which mug is yours, and stream out behind whoever is being pushed for as long as it lasts. Whoever drinks yells EGG NOG! It lies in the snow or comes in a present.
-- **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or a snowball to throw, and are kindest to whoever is behind.
+- **Presents** hang from balloons. Hop to open one. They hold egg nog, a hat, bells or something to throw, and are kindest to whoever is behind.
+- **Things to throw** go to whoever leads, as in a kart game, and that is often you. They throw by themselves: yours too. The rivals also scoop them out of the snow, and you see them wind up. A red ring closes around you, each thing has its own sound, and there is always more than a second to answer. Nothing is aimed at you while you are last, and whatever is on its way when you drop to last passes you by:
+  - **The snowball** flies in from behind or in front. Hop as it arrives.
+  - **The glass ball** off the tree rolls down after the first one. Hop, and it rolls through under you.
+  - **The string of lights** is what the leader leaves on the snow for whoever is right behind. Hop over it. If you are in it, tap to get out sooner.
+  - **The little snow cloud** comes from whoever is last, sits over the first one for two and a half seconds and slows him down. Tap to shoo it away.
 - **The top hat** is the magic one: 3 seconds of Jack Frost at your back, straight through any heap.
 - **The straw hat** packs you into a snowman for a second and a half. Tap to shake it off sooner.
 - **Every push sounds.** A swoosh up when it starts, a whirr for as long as you are being pushed, and a slide down when it is over: egg nog, polished ice, a whole trail of bells and the wind of the magic hat, each with a colour of its own.
@@ -77,18 +82,18 @@ What helps, and what doesn't:
 
 Over all six hills they come out within about 1% of each other. You race Ansel and Frosty, or, if you are Ansel, Frosty and somebody else. Papa's and Gigi's traits come from the draft; the others are proposals.
 
-**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places. A snowball comes your way at most once in 12 seconds, never while you are last, and only when there is a fair way out.
+**How the rivals keep pace** (`rivals.js`). It is Mario Kart's idea. One stays a little in front and one a little behind, and they change jobs now and then, so there is somebody to catch and somebody to look out for. They do it by riding better or worse, like you would. One who is well ahead sits up and waves. They also get a push or a drag, too small to see while they are in the picture and none over the last stretch. The director never touches you, either way. What egg nog and bells win you is not taken for skill, and you keep about a third of a mug's metres: otherwise the other two only rode harder to win them back, and a mug could cost you the race. Dozing until the end and then riding well costs you places: both of them are further ahead by then, and further still once you wake up. Whatever is thrown at you comes one thing at a time, with 6 or 7 seconds of peace after it (13 on Easy, 5 or 6 on Hard), never while you are last, not in the first seconds or over the last stretch, and only when there is a fair way out. What hits you brings the others a few metres nearer, less so if you are still learning.
 
-How often each kind of player comes first, 420 races on each hill (counted before Stella and the dogs joined; a shorter count of the first three kinds with all ten came out the same):
+How often each kind of player comes first, 450 races on each hill, on Normal:
 
 | | Best and worst hill |
 | --- | --- |
-| Beginner | 22 to 31% |
-| Learner | 44 to 56% |
-| Practised | 76 to 82% |
-| Sharp | 84 to 91% |
-| A small child pressing at random | 0 to 2% |
-| Never touching, holding all day or drumming | 0 to 1% |
+| Beginner | 24 to 32% |
+| Learner | 43 to 53% |
+| Practised | 66 to 72% |
+| Sharp | 74 to 84% |
+| A small child pressing at random | 1 to 3% |
+| Never touching, holding all day or drumming | 0 to 2% |
 
 These are bots, not people.
 

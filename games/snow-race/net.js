@@ -18,7 +18,7 @@
     const S = isNode ? require('./rules.js') : root.SnowRules;
 
     const VERSION = 1;                          // one more whenever the messages or the rules change: phones that don't agree can't race each other
-    const RELAY = '';                           // wss://..., as soon as there is one. Without it there is no PLAY TOGETHER
+    const RELAY = 'wss://snow-race-relay.uppah.workers.dev';       // relay/README.md. '' if there is none, and then there is no PLAY TOGETHER
     const SITE = 'sureshot125.github.io', HOME = ['localhost', '127.0.0.1', '[::1]'];
 
     const PEOPLE = ['ansel'].concat(S.FAMILY), ROBOT = 'snowman', SKILLS = S.SKILLS, HILLS = S.LEVELS.length, ATS = ['lobby', 'race', 'done'], KINDS = ['snowball', 'bauble', 'lights', 'cloud'];
@@ -46,7 +46,7 @@
         const now = () => { const t = wall(); if (real && t > real) ran += t - real; real = t; return ran; };
 
         const local = !!place && HOME.includes(place.hostname), asked = local && /[?&]relay=(\d{2,5})\b/.exec(place.search || '');
-        const relay = env.relay || (asked ? 'ws://localhost:' + asked[1] : RELAY);
+        const relay = env.relay || (asked ? 'ws://localhost:' + asked[1] : local ? '' : RELAY);       // the real one lets only the game's own page in
         const alone = () => { try { return !root.top || root.top === root.self; } catch (e) { return false; } };       // not inside somebody else's page
 
         // ── what there is to know ────────────────────────────────────────────────────────────

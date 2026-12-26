@@ -41,7 +41,7 @@ The course, the treats and the speed limits are the same on all three. Best time
 
 ## Play together
 
-Two or three people, each on their own phone, race the same hill at the same moment. **The button PLAY TOGETHER only shows once a relay is up** (see [relay/](relay/README.md)) and its address stands in `RELAY` at the top of `net.js`; without it the game is as it always was, for one.
+Two or three people, each on their own phone, race the same hill at the same moment. They hear each other through a small relay at Cloudflare (see [relay/](relay/README.md)); its address stands in `RELAY` at the top of `net.js`. The button PLAY TOGETHER only shows on the game's own page, https://sureshot125.github.io/Uppah/games/snow-race/, for the relay lets no other one in. With `RELAY = ''` there is no button, and the game is as it always was, for one.
 
 One presses PLAY TOGETHER and holds up the square code; the others scan it with the camera and tap TAP TO JOIN. SHARE LINK does the same for somebody further away. In the waiting room everybody picks a character and their own difficulty, somebody picks the hill, and anybody presses GO! With two people Frosty rides as the third; with three he has the day off.
 
@@ -51,7 +51,7 @@ One presses PLAY TOGETHER and holds up the square code; the others scan it with 
 - The place at the finish shows as dots until it is certain. Times count for the board as always.
 - No names, no accounts, no chat, and nobody to meet by chance: who hasn't got the code can't come in. What the relay gets to see stands in [its own page](relay/README.md#what-it-can-see).
 
-To try it without a relay: `node relay/local.mjs`, and open `http://localhost:8787/?relay=8787` in two windows.
+To try it on your own computer, without Cloudflare: `node relay/local.mjs`, and open `http://localhost:8787/?relay=8787` in two windows.
 
 ## Six hills
 

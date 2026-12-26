@@ -22,12 +22,14 @@ With `--all` Windows asks once whether its firewall should let them in. Without 
 
 ## Putting it up
 
+It is up, since 26 December 2026: `https://snow-race-relay.uppah.workers.dev`, put there with `wrangler` (below). **What is changed in this folder only counts up there after another `wrangler deploy`.** What follows is for putting it up anew, or somewhere else.
+
 It needs a free Cloudflare account, and nothing on your own computer. This folder has to be on GitHub first, in a repository that everybody can see.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sureshot125/Uppah/tree/main/games/snow-race/relay)
 
 1. Make the account at Cloudflare: e-mail, password, and confirm the e-mail. The free plan is enough. If it asks for a card, stop there.
-2. In the account, under *Workers & Pages*, look at *Your subdomain*. It is the `<account>` in the address below, and everybody who opens the game can read it. If it is a name that should not be there, change it now.
+2. In the account, under *Workers & Pages*, look at *Your subdomain*. It is the `<account>` in the address below, and everybody who opens the game can read it. Cloudflare makes one up the first time that page is opened. If it is a name that should not be there, change it now.
 3. Press the button above, and connect GitHub when it asks. It shows which rights it wants. *Only select repositories* is enough to choose if it lets you go on with that.
 4. Leave the names as they are, `snow-race-relay` above all, and press *Deploy*.
 5. Open the address it gives you, `https://snow-race-relay.<account>.workers.dev`. It must answer `ok`.
@@ -37,14 +39,16 @@ The button makes a copy of this folder as a repository of its own in your GitHub
 
 The other way is Cloudflare's own tool, `wrangler`, which needs Node. In this folder:
 
-    npx wrangler login
+    npx wrangler login --scopes account:read user:read workers_scripts:write
     npx wrangler deploy
+    npx wrangler logout
 
+Those three rights are all it needs; without `--scopes` it asks for many more. A new address answers only after a minute or two, when it has its certificate.
 Only pages on the list `ORIGINS` in `wrangler.jsonc` may use it. If the game moves, change it there (after the button: in the copy) and deploy again. That keeps other web pages out. It does not keep out a program that says it is one of those pages; such a program could use up the day's free share, but it would have to guess a code of 10 to 16 letters to get into a room.
 
 To take it down: *Workers & Pages*, `snow-race-relay`, *Settings*, and *Delete* at the very bottom, or `npx wrangler delete`. Then set `RELAY` in `net.js` back to `''` and publish: the game goes on as it was, for one. The copy at GitHub can be deleted too.
 
-**`worker.js` has not run at Cloudflare yet.** It has run in Cloudflare's own engine on one computer (`wrangler dev`): the rules of a room, a sleep in between, and two whole races. `test.mjs` runs every line of it, against small stand-ins for Cloudflare's classes. After the first deploy try it with two real phones.
+Tried at Cloudflare on that day: the rules of a room, a sleep in between, a phone that falls silent, and whole races with two and with three pages in a browser. A message took about 50 ms from one to the other. Not yet tried: real phones, on Wi-Fi and on mobile data. `test.mjs` runs every line of `worker.js` on your own computer, against small stand-ins for Cloudflare's classes.
 
 ## What it costs
 
@@ -88,4 +92,4 @@ Whoever comes back gets his own seat again, if it is free. A new one gets the lo
 
 Cloudflare may start a room anew at any time, and then all lines are cut and it has forgotten who sat where. For that there is `was`: whoever says which seat he had gets it, unless somebody sits there or is remembered in it.
 
-Who has gone silent is looked at whenever somebody comes or says something. At Cloudflare the pings are answered without waking the room, and `getWebSocketAutoResponseTimestamp` says when the last one was. That too has only been tried against a stand-in.
+Who has gone silent is looked at whenever somebody comes or says something. At Cloudflare the pings are answered without waking the room, and `getWebSocketAutoResponseTimestamp` says when the last one was. The others hear at once that he is gone; his own line gets its 4003 some ten seconds later, and no more answers to a `ping` until then, so a phone that wakes up on it soon opens a new one.

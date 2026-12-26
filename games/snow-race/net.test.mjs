@@ -107,7 +107,9 @@ const tests = {
         check('no code out of nonsense', ['', '#', '#together=', '#together=ABCDEFGHIJKL', '#together=abc', '#together=abcdefghij<b>', '#together=' + 'a'.repeat(17), null, undefined, 5, {}].every(x => N.code(x) === ''));
         check('on this computer the address bar may name a port', N2.can);
         check('elsewhere it may not', !SnowNet.make({ location: { hostname: 'example.com', search: '?relay=8787', origin: 'https://example.com', pathname: '/' } }).can && !SnowNet.make({ location: { hostname: 'localhost', search: '?relay=evil.example' } }).can);
-        check('without a relay there is none of this', !SnowNet.make({ location: { hostname: 'sureshot125.github.io', search: '?relay=8787' } }).can && SnowNet.make({}).open() === '');
+        check('without a relay there is none of this', !SnowNet.make({ location: { hostname: 'localhost', search: '' } }).can && !SnowNet.make({ location: { hostname: 'example.com', search: '' } }).can && SnowNet.make({}).open() === '');
+        const urls = [], site = SnowNet.make({ location: { hostname: 'sureshot125.github.io', origin: 'https://sureshot125.github.io', pathname: '/', search: '?relay=8787' }, WebSocket: class { constructor(u) { urls.push(u); this.readyState = 0; } close() { } } });
+        check('on the game\'s own page there is one, and only the real one', site.can && !!site.open() && urls.length === 1 && /^wss:\/\/[a-z0-9.-]+\.workers\.dev\/room\/[a-z0-9]{10,16}\?who=/.test(urls[0]), urls); site.close();
         check('a wrong code opens nothing', N.open('ABC') === '' && N.open('../../etc') === '' && N.room.state === 'off');
         const relay = await serve({ port: 0 }), a = phone(relay, { location: { hostname: 'sureshot125.github.io', origin: 'https://sureshot125.github.io', pathname: '/games/snow-race/', search: '?skill=easy' } });
         const code = a.net.open(); check('a new code is 12 of the letters nobody mixes up', /^[a-km-np-z2-9]{12}$/.test(code), code);

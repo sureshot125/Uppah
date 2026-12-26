@@ -192,24 +192,26 @@
         cane: { wide: 1.8, draw(s, o) { stand(s, 'cane', s.X(o.x, o.z), s.Y(o.x, o.z)); } },
         bauble: { wide: 2.2, draw(s, o) { stand(s, 'bauble', s.X(o.x, o.z), s.Y(o.x, o.z)); } },
         parcels: { wide: 2.4, draw(s, o) { const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); s.put('h_boxes', x, y); s.put('h_lid', x - 2, y - 31); } },
-        // Two Christmas trees: a frosted one with plum ribbon and a fairy, and a tall green one with an angel, on a star of a cloth with bells to its points. Their lights are turned low while he sleeps.
-        // When the tree is well in the picture they climb, from the cloth up to whoever stands on the tip, and stay on. It waits for no turn, so nobody misses it, but keeps the others quiet as long. Each has its own line of the old song
+        // Four Christmas trees: a frosted one with plum ribbon and a fairy; a tall green one with an angel, on a star of a cloth with bells to its points; one full of gingerbread, with a house on its tip; and one with lights of all colours, a red star, and something from everywhere. Their lights are turned low while he sleeps.
+        // When the tree is well in the picture they climb, from the cloth up to whoever stands on the tip, and stay on. It waits for no turn, so nobody misses it, but keeps the others quiet as long. Each has the next line of the old song
         tree: { wide: 3.4, z: -5.4, draw(s, o) {
-            const n = XMAS[o.k & 1], x = Math.round(s.X(o.x, o.z)), y = Math.round(s.Y(o.x, o.z)), c = s.ctx;
+            const n = XMAS[o.k % XMAS.length], x = Math.round(s.X(o.x, o.z)), y = Math.round(s.Y(o.x, o.z)), c = s.ctx;
             if (o.at === undefined && x < s.W * (s.W < s.H ? 0.94 : 0.88)) { o.at = s.t; if (s.mine) s.mine(2); const late = first(s) ? 0.2 : 0.5; rang = s.t; n.song.forEach(([f, at]) => s.note(f, late + at * (s.W < s.H ? 0.22 : 0.3), 0.3, 0.032, 'triangle')); }
             const on = o.at !== undefined, up = !on ? 0 : s.calm ? 1 : clamp(ago(s, o) / 0.65, 0, 1);
             s.put(n.name, x, y); if (up < 1) s.put(n.on, x, y, opt(true, 0.3 + (s.calm ? 0 : 0.08 * Math.sin(s.t * 1.3 + o.k)))); if (!on) return;
-            const h = Math.round(120 * up); if (up < 1) { c.save(); c.beginPath(); c.rect(x - 44, y - h, 88, h + 4); c.clip(); } s.put(n.on, x, y, LIT); if (up < 1) c.restore();
+            const h = Math.round(124 * up); if (up < 1) { c.save(); c.beginPath(); c.rect(x - 44, y - h, 88, h + 4); c.clip(); } s.put(n.on, x, y, LIT); if (up < 1) c.restore();
             n.lamps.forEach(([a, b], k) => { const near = up < 1 && Math.abs(h + b) < 7, u = (s.t * 0.7 + k * 0.29) % 3; if (near || !s.calm && up === 1 && u < 0.5) spark(s, x + a, y + b, near ? 4 : Math.round(Math.sin(u * 2 * Math.PI) * 3)); });
         } },
     };
     const XMAS = [
         { name: 'xtree1', on: 'xtree1on', song: [[523, 0], [698, 0.5], [698, 1.25], [698, 1.5], [784, 2.5], [880, 3], [880, 3.75], [880, 4]], lamps: [[3, -12], [24, -13], [-15, -14], [-28, -22], [18, -25], [-9, -25], [9, -29], [-4, -35], [24, -34], [-20, -46], [15, -47], [0, -59], [8, -68], [-8, -67], [1, -75]] },
-        { name: 'xtree2', on: 'xtree2on', song: [[880, 0], [784, 0.5], [880, 1], [932, 1.5], [659, 2.5], [784, 3.5], [698, 4.5]], lamps: [[21, -14], [-7, -15], [-21, -21], [6, -25], [22, -29], [-17, -32], [3, -33], [10, -43], [-16, -43], [-5, -49], [11, -51], [-9, -55], [3, -58], [13, -65], [-13, -68], [11, -76], [-9, -80], [6, -89]] }];
-    // for the three parts: what stands there, and how far through it. Towards the end only low things: his face is behind them
+        { name: 'xtree2', on: 'xtree2on', song: [[880, 0], [784, 0.5], [880, 1], [932, 1.5], [659, 2.5], [784, 3.5], [698, 4.5]], lamps: [[21, -14], [-7, -15], [-21, -21], [6, -25], [22, -29], [-17, -32], [3, -33], [10, -43], [-16, -43], [-5, -49], [11, -51], [-9, -55], [3, -58], [13, -65], [-13, -68], [11, -76], [-9, -80], [6, -89]] },
+        { name: 'xtree3', on: 'xtree3on', song: [[1047, 0], [1047, 0.5], [880, 1], [1175, 1.5], [1047, 2.5], [1047, 3], [932, 3.5], [932, 4]], lamps: [[17, -10], [0, -20], [30, -20], [-22, -21], [-32, -22], [17, -27], [5, -31], [-26, -38], [-8, -38], [19, -46], [3, -51], [-20, -53], [22, -57], [-5, -58], [-6, -76], [9, -79]] },
+        { name: 'xtree4', on: 'xtree4on', song: [[932, 0], [932, 0.5], [784, 1], [1047, 1.5], [932, 2.5], [932, 3], [880, 3.5], [880, 4]], lamps: [[7, -13], [-21, -14], [31, -17], [-28, -19], [20, -20], [-8, -22], [0, -27], [24, -28], [-18, -33], [5, -37], [22, -43], [-9, -40], [-22, -45], [7, -48], [18, -51], [-11, -56], [9, -60], [-15, -62], [-1, -68], [12, -74], [-4, -82]] }];
+    // for the three parts: what stands there, and how far through it. Towards the end mostly low things, for his face is behind them: only the two trees pass in front of it, and quickly
     const BESIDE = [[['slippers', 0.1], ['cane', 0.25], ['candle', 0.36], ['tree', 0.45], ['parcels', 0.47], ['flock', 0.6], ['mug', 0.76], ['bauble', 0.84], ['book', 0.94]],
         [['bauble', 0.07], ['owl', 0.2], ['candle', 0.3], ['parcels', 0.365], ['tree', 0.39], ['teddy', 0.57], ['mug', 0.69], ['owl', 0.82], ['cane', 0.95]],
-        [['parcels', 0.17], ['mug', 0.22], ['cane', 0.265], ['teddy', 0.32], ['candle', 0.39], ['zeds', 0.46], ['book', 0.55], ['bauble', 0.62], ['parcels', 0.68], ['mug', 0.79], ['cane', 0.85], ['candle', 0.91]]];
+        [['parcels', 0.17], ['tree', 0.22], ['cane', 0.265], ['teddy', 0.32], ['candle', 0.39], ['zeds', 0.46], ['book', 0.55], ['bauble', 0.62], ['parcels', 0.68], ['tree', 0.79], ['cane', 0.85], ['mug', 0.91]]];
     // On the near side lies a stocking he has lost, and far down the hill the other one: low, only where the track runs level, and never before a bell
     const NEAR = 5.9;
     const level = (c, x) => !c.heaps.some(q => x > q.a - 3 && x < q.b + 3) && !c.creeks.some(q => x > q.a - 3 && x < q.b + 3) && !c.forks.some(q => x > q.x0 - 3 && x < q.end + 3) && !c.ramps.some(q => x > q.a - 2 && x < q.x + 3) && !(c.bells || []).some(q => Math.abs(q.x - x) < 3.5);
@@ -230,7 +232,7 @@
             const put = (what, x) => { const w = BEDSIDE[what], o = Object.assign({ x, z: x > b ? Z + 1.3 : Z, k: many[what] = (many[what] === undefined ? -1 : many[what]) + 1 }, w); out.push(o); if (what === 'owl') { giant.owls.push(o); out.push(flight(o)); } if (what === 'zeds') out.push({ x: x - 0.6, z: -8, wide: w.wide, draw: none }); };
             taken.push([(b + open) / 2 - 1, open - b - 2]);
             BESIDE.forEach((list, k) => list.forEach(([what, f]) => { const x = spot(c, along(5, k, f, c), BEDSIDE[what].wide, taken); if (x !== null) put(what, x); }));
-            for (const [d, what, k] of [[21.6, 'tree', 0], [25.4, 'teddy', 0], [29.3, 'tree', 1]]) again(out, Object.assign({ x: L + d, z: Z, k }, BEDSIDE[what], what === 'tree' && { at: -99, z: k ? -3.1 : -3.5 }));       // here the lights are on already, and it stands close to the track, so that the one on the tip is in the picture
+            [[21.6, -3.5], [24.6, -3.1], [27.6, -3.7], [30.6, -3.1]].forEach(([d, z], k) => again(out, Object.assign({ x: L + d, k }, BEDSIDE.tree, { at: -99, z })));       // here all four of them stand side by side with their lights on, close to the track, so that what they have on the tip is in the picture
             for (let x of [L * 0.085, L * 0.65]) { while (x < L && !level(c, x)) x++; out.push({ x, z: NEAR, near: true, draw: stocking }); }
             // he has his turns like everybody else, and says with a picture of no height that he is there
             out.push({ x: 0, z: 9, from: -99, to: FAR, again: 6, lasts: 1.2, draw(s) { if (stirs(s)) s.put('gicap', s.W / 2, 0, NOHEIGHT); }, hop(s) {

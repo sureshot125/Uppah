@@ -183,6 +183,7 @@ const cloud = { rooms: new Map() };
     // One end. Like the real one it refuses to send before it was accepted and after it was closed.
     class End {
         constructor() { this.heard = []; this.shut = 0; this.saved = null; this.accepted = false; this.over = false; }
+        accept() { this.accepted = true; }
         send(text) { if (!this.accepted) throw new TypeError('not accepted'); if (this.over) throw new TypeError('send after close'); this.other.heard.push(text); }
         close(code) { if (!this.accepted) throw new TypeError('not accepted'); if (!(code >= 1000 && code < 5000) || [1004, 1005, 1006, 1015].includes(code)) throw new RangeError('no such code'); if (this.over) return; this.over = true; this.other.shut = code; }
         serializeAttachment(x) { const s = JSON.stringify(x); if (s.length > 16384) throw new Error('too big'); this.saved = s; }
@@ -254,6 +255,7 @@ const cloud = { rooms: new Map() };
     // one who is closed already but not yet reported does not keep the others from hearing
     const y = await open(A, 'wwwwwwwwww'), z = await open(D, 'wwwwwwwwww');
     check('worker: full', [z.heard, z.shut], [['{"full":3}'], 4001]);
+    check('worker: whoever is turned away is never one of the room', nap.list.includes(z.server), false);        // closed at once, a socket that may sleep stays open in Cloudflare's engine
     nap.object.webSocketMessage(z.server, '"hello?"');
     y.server.over = true;
     y.server.close = () => { throw new Error('closed'); };

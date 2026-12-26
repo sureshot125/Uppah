@@ -79,7 +79,7 @@
         @keyframes ready { from { opacity: 0; transform: translateY(12px); } }
         .big { pointer-events: auto; min-width: 150px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 8px; font-size: 11px; }
         .big svg { width: 34px; height: 30px; display: block; }
-        .big span { line-height: 1.35; white-space: nowrap; }
+        .big span { line-height: 1.35; white-space: nowrap; } .big #nexthill { max-width: 11em; white-space: normal; }
         .big div { display: flex; gap: 8px; align-items: center; }
         .big canvas { width: 36px; height: 36px; image-rendering: pixelated; background: #9ec4f7; border: 3px solid var(--ink); }
         #change { min-width: 0; background: #ffc9b0; }
@@ -100,9 +100,11 @@
         .corner.left { right: auto; left: calc(8px + var(--sal)); }
         .corner button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; opacity: 0.82; }
         .corner svg { width: 26px; height: 22px; display: block; }
+        .corner #tag { position: absolute; top: 50px; left: 0; width: auto; height: 34px; padding: 0 8px; border-width: 3px; font-size: 8px; line-height: 1; white-space: nowrap; } .corner #tag.ask { background: var(--gold); opacity: 1; }      /* who is playing */
+        @media (orientation: portrait) and (max-width: 660px) { .corner #tag { position: static; height: 44px; padding: 0 5px; } }      /* the name of the game is where it would be */
         #pause.on .stop, #pause:not(.on) .go { display: none; } #cup.new { background: var(--gold); opacity: 1; }
         #mute[aria-pressed="false"] .off, #mute[aria-pressed="true"] .on { display: none; }
-        body[data-mode="done"]:not(.ready) #gear, body[data-mode="done"]:not(.ready) #home, body[data-mode="done"]:not(.ready) #cup { display: none; }
+        body[data-mode="done"]:not(.ready) #gear, body[data-mode="done"]:not(.ready) #home, body[data-mode="done"]:not(.ready) #cup, body[data-mode="done"]:not(.ready) #tag { display: none; }
         .turn { display: none; }
         @media (orientation: portrait) and (max-width: 660px) { .turn { display: block; margin: 14px 0 0; padding: 8px 12px; background: var(--ink); color: var(--gold); font-size: 11px; } }
         .corner button:hover, .corner button:focus-visible { opacity: 1; }
@@ -114,13 +116,19 @@
         #boardskill { display: flex; margin: 0 4px; } #boardskill button { padding: 0 9px; line-height: 1.5; background: #2a3478; color: var(--cream); border-color: #3a4690; } #boardskill button + button { margin-left: -4px; } #boardskill button[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
         #rows { list-style: none; margin: 9px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-template: repeat(5, 34px) / repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
         #rows:empty { display: none; }
-        #rows li { display: grid; grid-template-columns: 2.2em 30px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 0 7px 0 3px; background: #1f2760; font-size: 10px; line-height: 1; } #rows li.me { background: #3a4690; box-shadow: inset 0 0 0 2px var(--gold); }
+        #rows li { display: grid; } #rows button, #rows button:hover:not(:disabled) { min-width: 0; display: grid; grid-template-columns: 2.2em 30px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 0 7px 0 3px; border: 0; background: #1f2760; color: var(--cream); font-size: 10px; line-height: 1; text-align: left; } #rows button:hover:not(:disabled) { background: #2a3478; } #rows .me button, #rows .me button:hover:not(:disabled) { background: #3a4690; box-shadow: inset 0 0 0 2px var(--gold); } #rows .whose { color: var(--gold); }
         #rows i { font-style: normal; text-align: right; color: #b9c4f2; } #rows li:nth-child(1) i { color: var(--gold); } #rows li:nth-child(2) i { color: #e4ecff; } #rows li:nth-child(3) i { color: #ffb26b; }
-        #rows canvas { width: 30px; height: 30px; image-rendering: pixelated; background: #9ec4f7; border: 2px solid var(--cream); } #rows b { font-weight: 400; white-space: nowrap; } #rows em { font-style: normal; color: var(--gold); font-size: 8px; } .time { color: #fff; font-size: 12px; }
+        #rows canvas { width: 30px; height: 30px; image-rendering: pixelated; background: #9ec4f7; border: 2px solid var(--cream); } #rows b { font-weight: 400; white-space: nowrap; overflow: hidden; } #rows em { font-style: normal; color: var(--gold); font-size: 8px; } .time { color: #fff; font-size: 12px; }
         .rang { color: #ffd98a; font-size: 9px; } .rang:not(:empty)::before { content: ''; display: inline-block; width: 7px; height: 8px; margin-right: 4px; background: var(--gold); clip-path: polygon(30% 0, 70% 0, 85% 25%, 85% 65%, 100% 80%, 100% 90%, 60% 90%, 60% 100%, 40% 100%, 40% 90%, 0 90%, 0 80%, 15% 65%, 15% 25%); }
         #norows { margin: 0; padding: 46px 0; text-align: center; color: #fff; } #norows:not([hidden]) + .small { visibility: hidden; } .sheet .small { margin: 8px 0 0; text-align: center; color: #b9c4f2; font-size: 8px; line-height: 1.5; }
         @media (max-width: 560px) and (orientation: portrait) { .sheet { padding: 10px 8px; } .sheet header { grid-template-columns: 44px minmax(0, 1fr) 44px 44px; } #boardskill { grid-column: 1 / -1; grid-row: 2; justify-content: center; } #rows { grid-auto-flow: row; grid-template: none / minmax(0, 1fr); grid-auto-rows: 34px; } }
-        @media (max-width: 660px) and (orientation: landscape) { .sheet { padding: 7px 8px 6px; } #rows { grid-template-rows: repeat(5, 31px); gap: 3px 6px; margin-top: 7px; } #rows li { gap: 5px; font-size: 8px; padding-right: 5px; } #rows canvas { width: 28px; height: 28px; } .time { font-size: 10px; } .rang { font-size: 8px; } #rows em { font-size: 6px; } .sheet .small { margin-top: 6px; font-size: 7px; } #boardskill button { padding: 0 6px; font-size: 8px; } }
+        @media (max-width: 660px) and (orientation: landscape) { .sheet { padding: 7px 8px 6px; } #rows { grid-template-rows: repeat(5, 31px); gap: 3px 6px; margin-top: 7px; } #rows button, #rows button:hover:not(:disabled) { gap: 5px; font-size: 8px; padding-right: 5px; } #rows canvas { width: 28px; height: 28px; } .time { font-size: 10px; } .rang { font-size: 8px; } #rows em { font-size: 6px; } .sheet .small { margin-top: 6px; font-size: 7px; } #boardskill button { padding: 0 6px; font-size: 8px; } }
+
+        #naming { position: fixed; inset: 0; display: grid; justify-items: center; align-items: start; overflow-y: auto; background: rgba(20, 26, 68, 0.6); padding: calc(8px + var(--sat)) calc(10px + var(--sar)) calc(8px + var(--sab)) calc(10px + var(--sal)); }      /* at the top: the keys of a phone come up from below */
+        #naming .sheet { width: min(520px, 100%); } #naming header { grid-template-columns: auto minmax(0, 1fr) 44px; } #naming header canvas { width: 40px; height: 40px; image-rendering: pixelated; background: #9ec4f7; border: 3px solid var(--cream); } #naming h2 { font-size: clamp(10px, 1.9vw, 14px); }
+        #naming form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; } #naming form button { height: 46px; padding: 0 18px; background: var(--gold); }
+        #naming input { min-width: 0; height: 46px; padding: 0 10px; border: 4px solid var(--cream); border-radius: 0; background: #fff; color: var(--ink); font: 16px/1 'Press Start 2P', ui-monospace, monospace; text-transform: uppercase; } #naming input::placeholder { color: #6a74a8; opacity: 1; } #naming input:focus { outline: 4px solid var(--gold); outline-offset: 0; }
+        #names { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #names:empty { display: none; } #names button { min-height: 44px; padding: 0 12px; font-size: 10px; background: #cfe4ff; } #names button[aria-pressed="true"] { background: var(--gold); } #names .none { background: #2a3478; color: var(--cream); border-color: #3a4690; }
 
         #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); overflow-y: auto; background: var(--ink); border-left: 4px solid var(--cream);
             padding: calc(14px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) 16px; font-size: 10px; }
@@ -149,6 +157,7 @@
         @media (orientation: portrait) and (max-width: 660px) { #end { padding-top: calc(68px + var(--sat)); } }
         @media (max-height: 380px) { .big { min-height: 62px; } #end .head { gap: 6px; } }
         @media (orientation: landscape) { #hillname, #level, #times, #rung { position: absolute; left: calc(12px + var(--sal)); font-size: clamp(9px, 1.3vw, 11px) !important; } #rung { top: calc(100% - 158px - var(--sab)); } #rungsay { font-size: inherit; } #level { top: calc(100% - 120px - var(--sab)); } #hillname { top: calc(100% - 92px - var(--sab)); } #times { top: calc(100% - 64px - var(--sab)); max-width: max(min(118px, 16.5vw), calc(50vw - 240px)); text-align: left; white-space: normal !important; } }
+        @media (orientation: landscape) and (max-width: 940px) { #end.long #hillname { top: calc(100% - 104px - var(--sab)); max-width: max(118px, calc(50vw - 240px)); text-align: left; line-height: 1.35; white-space: normal; } #end.long #level { top: calc(100% - 132px - var(--sab)); } #end.long #rung { top: calc(100% - 170px - var(--sab)); } }      /* a name that takes two lines */
         @media (orientation: landscape) and (max-height: 480px) { .row { gap: 10px; } .big { min-width: 118px; padding: 7px 10px; gap: 5px; } }
         @media (orientation: landscape) and (max-height: 480px) and (max-width: 740px) { .row { margin-left: min(118px, 16.5vw); flex-wrap: nowrap; } }     /* beside the time, not over it */
         /* play together: the button on the first page, the waiting room, 3, 2, 1, and the three of you at the end */
@@ -185,7 +194,7 @@
         #three li.me { box-shadow: 0 0 0 3px var(--gold); } #three i { grid-row: 1 / 3; font-style: normal; font-size: 12px; color: #b9c4f2; } #three [data-place="1"] > i { color: var(--gold); } #three [data-place="2"] > i { color: #e4ecff; } #three [data-place="3"] > i { color: #ffb26b; } #three canvas { grid-row: 1 / 3; width: 30px; height: 30px; image-rendering: pixelated; background: #9ec4f7; border: 2px solid var(--cream); } #three b { font-weight: 400; } #three .dots { height: 10px; align-items: center; } #three .dots i { width: 5px; height: 5px; }
         @media (orientation: portrait) and (max-width: 660px) { #three { flex-direction: column; } #three li { min-width: 230px; grid-template-columns: 1.4em 30px 1fr auto; font-size: 10px; } #three b { grid-row: 1 / 3; } #three .time { grid-row: 1 / 3; } }
         #paused.net { justify-content: flex-start; align-items: flex-end; background: none; padding-top: calc(62px + var(--sat)); } #paused.net .menu { width: 226px; } #paused.net h2 { font-size: 13px; } #paused.net p { display: none; }
-        #sign { position: fixed; top: calc(62px + var(--sat)); left: calc(8px + var(--sal)); width: 44px; height: 38px; display: grid; place-items: center; pointer-events: none; background: rgba(20, 26, 68, 0.7); } #sign svg { width: 32px; height: 26px; } @media (orientation: portrait) { #paused.net { padding-top: calc(110px + var(--sat)); } }
+        #sign { position: fixed; top: calc(62px + var(--sat)); left: calc(8px + var(--sal)); width: 44px; height: 38px; display: grid; place-items: center; pointer-events: none; background: rgba(20, 26, 68, 0.7); } #sign svg { width: 32px; height: 26px; } body[data-mode="done"] #sign { top: calc(100px + var(--sat)); } @media (orientation: portrait) { #paused.net { padding-top: calc(110px + var(--sat)); } }
         @media (prefers-reduced-motion: reduce) { @keyframes ready { from { opacity: 0; } } #count b, #tapin span, .dots i { animation: none; } }
     </style>
 </head>
@@ -247,7 +256,7 @@
     </div>
     <div id="count" role="status" hidden></div>
     <div id="sign" role="img" aria-label="No connection" hidden><svg viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 1h8v1H4zM2 2h2v1H2zM12 2h2v1h-2zM1 3h1v1H1zM14 3h1v1h-1zM6 4h4v1H6zM4 5h2v1H4zM10 5h2v1h-2zM7 8h2v2H7z"/><path fill="#ff5a4e" d="M10 7h2v1h-2zM14 7h2v1h-2zM11 8h4v1h-4zM12 9h2v1h-2zM11 10h4v1h-4zM10 11h2v1h-2zM14 11h2v1h-2z"/></svg></div>
-    <div class="corner left"><button id="home" type="button" aria-label="Back to all the Uppah games" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M6 0h1v1H6zM5 1h3v1H5zM4 2h5v1H4zM3 3h7v1H3zM2 4h9v1H2zM1 5h11v1H1zM2 6h9v5H2z"/><path fill="#e8332f" d="M5 7h3v4H5z"/></svg></button><button id="cup" type="button" aria-label="Best times" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#141a44" d="M2 0h9v1h2v3h-1v1h-1v1h-1v1H8v2h2v2H3V9h2V7H3V6H2V5H1V4H0V1h2z"/><path fill="#ffc72c" d="M3 1h7v4H9v1H4V5H3zM1 2h1v2H1zM11 2h1v2h-1zM4 10h5v0z"/><path fill="#fff" d="M4 2h1v2H4z"/></svg></button></div>
+    <div class="corner left"><button id="home" type="button" aria-label="Back to all the Uppah games" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M6 0h1v1H6zM5 1h3v1H5zM4 2h5v1H4zM3 3h7v1H3zM2 4h9v1H2zM1 5h11v1H1zM2 6h9v5H2z"/><path fill="#e8332f" d="M5 7h3v4H5z"/></svg></button><button id="cup" type="button" aria-label="Best times" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#141a44" d="M2 0h9v1h2v3h-1v1h-1v1h-1v1H8v2h2v2H3V9h2V7H3V6H2V5H1V4H0V1h2z"/><path fill="#ffc72c" d="M3 1h7v4H9v1H4V5H3zM1 2h1v2H1zM11 2h1v2h-1zM4 10h5v0z"/><path fill="#fff" d="M4 2h1v2H4z"/></svg></button><button id="tag" type="button" hidden></button></div>
     <div class="corner">
         <button id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 4h2v3H0zM2 3h2v5H2zM4 1h2v9H4z"/><path class="on" d="M8 4h1v3H8zM10 2h1v7h-1zM12 0h1v11h-1z"/><path class="off" fill="#e8332f" d="M8 3h1v1H8zM9 4h1v1H9zM10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1zM12 3h1v1h-1zM11 4h1v1h-1zM9 6h1v1H9zM8 7h1v1H8z"/></svg></button>
         <button id="gear" type="button" aria-label="Try different rules, cameras and light"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 1h13v1H0zM0 5h13v1H0zM0 9h13v1H0z"/><path fill="#e8332f" d="M8 0h3v3H8zM2 4h3v3H2zM6 8h3v3H6z"/></svg></button>
@@ -264,7 +273,19 @@
             </header>
             <ol id="rows"></ol>
             <p id="norows">NO TIMES YET.<br>BE THE FIRST!</p>
-            <p class="small">EACH CHARACTER'S BEST TIME AND BELLS, ON THIS DEVICE</p>
+            <p class="small">EACH PLAYER'S BEST TIME AND BELLS, ON THIS DEVICE</p>
+        </div>
+    </div>
+    <div id="naming" role="dialog" aria-modal="true" aria-labelledby="namingsay" hidden>
+        <div class="sheet">
+            <header>
+                <canvas id="namingface" width="24" height="24" aria-hidden="true"></canvas>
+                <h2 id="namingsay"></h2>
+                <button id="namingshut" type="button" aria-label="Close"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 0h3v1h1v1h1v1h1V2h1V1h1V0h3v3h-1v1H9v1H8v1h1v1h1v1h1v3H8v-1H7V9H6V8H5v1H4v1H3v1H0V8h1V7h1V6h1V5H2V4H1V3H0z"/></svg></button>
+            </header>
+            <form id="nameform" autocomplete="off"><input id="newname" type="text" maxlength="10" placeholder="NEW NAME" aria-label="New name" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="submit">OK</button></form>
+            <div id="names" role="group" aria-label="Names on this device"></div>
+            <p class="small">NO ACCOUNT. NAMES STAY ON THIS DEVICE</p>
         </div>
     </div>
     <aside id="panel" aria-label="Try it" hidden>

@@ -44,7 +44,7 @@ Only pages on the list `ORIGINS` in `wrangler.jsonc` may use it. If the game mov
 
 To take it down: *Workers & Pages*, `snow-race-relay`, *Settings*, and *Delete* at the very bottom, or `npx wrangler delete`. Then set `RELAY` in `net.js` back to `''` and publish: the game goes on as it was, for one. The copy at GitHub can be deleted too.
 
-**`worker.js` has not run at Cloudflare yet.** `test.mjs` runs every line of it, against small stand-ins for Cloudflare's classes. After the first deploy try it with two real phones.
+**`worker.js` has not run at Cloudflare yet.** It has run in Cloudflare's own engine on one computer (`wrangler dev`): the rules of a room, a sleep in between, and two whole races. `test.mjs` runs every line of it, against small stand-ins for Cloudflare's classes. After the first deploy try it with two real phones.
 
 ## What it costs
 

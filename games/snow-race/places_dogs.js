@@ -1,7 +1,7 @@
 // The two dogs: a black and white one with big ears and a green collar, and a tan one with long ears, a red scarf and an underbite. Looks and sounds only.
 //
 //   1 BACK YARD    they sit by the track and say hello
-//   2 MOO HILL     they race you past the cows
+//   2 PEPPERMINT PIG FARM   they race you past the cows
 //   3 WRONG HAT    they have got hold of two hats, and each has the other's size
 //   4 MOOSE LAKE   felt antlers. Nobody is fooled
 //   5 SNORE HILL   the tan one is asleep in his bed, and the other one minds him

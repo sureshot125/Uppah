@@ -14,11 +14,13 @@
     };
     const book = k => { const b = store.get(k, {}); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; }, bests = () => book('best3');      // whatever is lying about in there, a race must be able to end
     const bestOf = id => { const v = bests()[id]; return typeof v === 'number' && v > 0 ? v : 0; };
+    // A player is a name, and a name is no more than ten letters somebody has typed in on this phone. It never leaves it
+    function called(s) { return typeof s === 'string' ? [...s.normalize('NFC').toUpperCase().normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, 10).join('').trim() : ''; }
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, music: true, me: 'ansel', skill: 'normal' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
+    const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, music: true, me: 'ansel', skill: 'normal', player: '' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
     // How hard: three steps, picked on the first page and kept. index.html?skill=easy is for this visit only: what was kept stays as it was until somebody touches one of the three
     const SKILLS = S.SKILLS || ['easy', 'normal', 'hard'], lent = /[?&]skill=(easy|normal|hard)\b/.exec(location.search);
-    if (!SKILLS.includes(opt.skill)) opt.skill = 'normal'; opt.music = opt.music !== false;
+    if (!SKILLS.includes(opt.skill)) opt.skill = 'normal'; opt.music = opt.music !== false; opt.player = called(opt.player);
     let kept = lent ? opt.skill : ''; if (lent) opt.skill = lent[1];
     const saveOpt = () => store.set('options3', kept ? Object.assign({}, opt, { skill: kept }) : opt);
     // Which game: the six levels ('six'), the first two hills ('now'), or one of the two on trial (rules.js, TRIALS).
@@ -1148,7 +1150,7 @@
     const AI = { sigma: 0.05 };                         // a good rider: 50 ms of timing error
     // again: the very same race. rematch: the same rivals, who ride it differently. Otherwise somebody else comes. net: a race with people on other phones (net.js, start), and everything about it is settled already
     function begin(mode, again, rematch, net) {
-        G.net = net || null; G.menu = false; G.count = net ? COUNT : 0; if (net) G.hill = net.hill; else if (G.setup && G.setup.net) G.setup = null;
+        G.net = net || null; G.menu = false; G.run = null; if (mode === 'race') unask(); G.count = net ? COUNT : 0; if (net) G.hill = net.hill; else if (G.setup && G.setup.net) G.setup = null;
         const was = G.setup, keep = again && was, seed = keep ? was.seed : (Math.random() * 1e9) >>> 0;
         const same = was && was.me === me(), skill = was && mode !== 'title' ? was.skill : opt.skill;      // whatever is ridden on from here is as hard as this one was; the first page goes by what was picked there
         if (!same) G.coming = null;                         // whoever was next was next for somebody else: nobody races himself
@@ -1836,13 +1838,13 @@
         }
         if (q.gold > 0) for (let k = 0; k < 4; k++) pic('sparkle' + (1 + Math.min(2, (0.5 - q.gold) * 6 | 0)), x + 12 + [-20, 14, -14, 26][k], y + 14 + [-6, -15, 15, 22][k], true);      // once, as the bag is full
     }
-    // At the finish: how many you have rung on this hill, of how many there are, and a star if you never had more. Each of the family has a best of his own: the bells
+    // At the finish: how many you have rung on this hill, of how many there are, and a star if you never had more. Each of the family has a best of his own, and each player with each of them: the bells
     // hang where a rider's own hops go, so there are a few more of them for one than for another
     // Where the road splits you can only take one: of the two rows of bells there the longer one counts
     const most = c => c.forks.reduce((n, f) => { const on = c.bells.filter(b => b.x > f.x0 && b.x < f.end), high = on.filter(b => b.route === 'high').length; return n - Math.min(high, on.length - high); }, c.bells.length);
-    function rungs(keep) {
-        const race = G.race, id = bestKey() + '-' + race.player.id, n = race.player.bells, all = Math.max(n, most(race.c)), best = book('rung'), old = Number.isInteger(best[id]) && best[id] > 0 && best[id] <= all ? best[id] : 0;
-        if (keep) { G.star = (G.net || opt.drive === 'you') && !G.test && !G.slowed && n > 0 && n >= old; if (G.star) store.set('rung', Object.assign(best, { [id]: n })); return; }
+    const rungKey = (key, id, name) => key + '-' + id + (name ? '-' + name : '');
+    function rungs() {
+        const race = G.race, id = rungKey(bestKey(), race.player.id, opt.player), n = race.player.bells, all = Math.max(n, most(race.c)), best = book('rung'), old = Number.isInteger(best[id]) && best[id] > 0 && best[id] <= all ? best[id] : 0;
         const box = $('rung'); box.hidden = !belled() || race.player.bag === undefined; if (box.hidden) return;
         const g = $('rungbell').getContext('2d'), a = rig.prop('bell2'); g.clearRect(0, 0, 12, 14); g.drawImage(a.c, 0, 0);
         $('rungsay').textContent = n + ' / ' + all; const star = G.star && !G.replaying; $('rungstar').style.display = star ? '' : 'none'; $('rungbest').textContent = !star && old ? 'BEST ' + old : '';
@@ -1908,12 +1910,39 @@
         G.lap += LOOP;
     }
     const bestKey = () => G.race.c.id + (easy() ? '-easy' : '');      // Easy helps you along, so its times are kept apart. On Hard only the rivals are better: the same list as Normal
-    // The board: for each hill the best run of each of the family, the quickest first. A best from before there was a board has nobody's name on it, until somebody beats it
+    // The board: for each hill the best run of each player, the quickest first, with the face of whom they rode as. Whoever has given no name is there as well, once for each of the family,
+    // and so is a best from before there was a board. All of these can be given a name later on: touch them (name_it)
     const sound = b => { const o = {}; if (b && typeof b === 'object') for (const id of PEOPLE) if (Number.isFinite(b[id]) && b[id] > 0) o[id] = b[id]; return o; };
+    const table = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
+    function signed(key) { // name -> { t, id }
+        const b = table(own(book('players'), key)), o = {}; for (const n of Object.keys(b)) { const e = table(b[n]); if (n && called(n) === n && Number.isFinite(e.t) && e.t > 0) o[n] = { t: e.t, id: PEOPLE.includes(e.id) ? e.id : '' }; } return o;
+    }
     function tops(key) {
-        const b = sound(book('tops')[key]), list = Object.keys(b).map(id => ({ id, t: b[id] })).sort((p, q) => p.t - q.t), old = bestOf(key);
-        if (old && !(list.length && list[0].t <= old)) list.unshift({ id: '', t: old });
+        const b = sound(book('tops')[key]), s = signed(key), list = Object.keys(b).map(id => ({ name: '', id, t: b[id] })).concat(Object.keys(s).map(name => ({ name, id: s[name].id, t: s[name].t }))).sort((p, q) => p.t - q.t), old = bestOf(key);
+        if (old && !(list.length && list[0].t <= old)) list.unshift({ name: '', id: '', t: old });
         return list;
+    }
+    const bellsOf = (key, { name, id }) => { const r = book('rung'); return (name ? PEOPLE : id ? [id] : []).reduce((m, who) => { const n = r[rungKey(key, who, name)]; return Number.isInteger(n) && n > m ? n : m; }, 0); };
+    // Everybody who has ever been on a board here, and whoever is playing
+    const names = () => [...new Set(Object.keys(book('players')).flatMap(key => Object.keys(signed(key))).concat(opt.player || []))].sort((p, q) => p.localeCompare(q));
+    // The run that has just ended goes on the board under this name, or under none. How it was before is kept: it may have been somebody else
+    function enlist(run, name) {
+        const { key, id, t, n, all: most_ } = run, book_ = name ? 'players' : 'tops', all = book(book_), page = name ? signed(key) : sound(all[key]), slot = name || id, at = e => name && e ? e.t : e, was = page[slot], had = at(was), rk = rungKey(key, id, name), rung = book('rung'), rang = Number.isInteger(rung[rk]) && rung[rk] > 0 && rung[rk] <= most_ ? rung[rk] : 0;
+        G.own = !had || t < had; G.star = n > 0 && n >= rang; run.name = name;
+        if (G.own) { page[slot] = name ? { t, id } : t; store.set(book_, Object.assign(all, { [key]: page })); }
+        if (G.star) store.set('rung', Object.assign(rung, { [rk]: n }));
+        run.back = () => { const all = book(book_), page = name ? signed(key) : sound(all[key]), r = book('rung'); if (at(page[slot]) === t) { if (was) page[slot] = was; else delete page[slot]; store.set(book_, Object.assign(all, { [key]: page })); } if (n > 0 && r[rk] === n) { if (rang) r[rk] = rang; else delete r[rk]; store.set('rung', r); } };      // only what is still there of it
+    }
+    // A line of the board gets another name. If that player was quicker already, the quicker time stays. Was it the wrong one? Touched once more, it is first all put back as it was, so nobody's time is lost by a slip
+    let slip = null; const BOOKS = ['players', 'tops', 'rung'], pages = () => BOOKS.map(k => JSON.stringify(book(k)));
+    function name_it(key, row, name) {
+        if (slip && slip.key === key && slip.name === row.name && slip.t === row.t && slip.after === pages().join()) { slip.before.forEach((b, i) => store.set(BOOKS[i], JSON.parse(b))); row = slip.row; if (row.name === name) { slip = null; return; } }
+        const before = pages();
+        const s = signed(key), t = book('tops'), un = sound(t[key]), rung = book('rung');
+        if (row.name) delete s[row.name]; else if (row.id) { delete un[row.id]; store.set('tops', Object.assign(t, { [key]: un })); }
+        if (!s[name] || row.t < s[name].t) s[name] = { t: row.t, id: row.id }; store.set('players', Object.assign(book('players'), { [key]: s }));
+        for (const id of row.name ? PEOPLE : row.id ? [row.id] : []) { const from = rungKey(key, id, row.name), to = rungKey(key, id, name), n = rung[from]; if (Number.isInteger(n)) { delete rung[from]; if (!(rung[to] >= n)) rung[to] = n; } }
+        store.set('rung', rung); slip = { key, row, name, t: s[name].t, before, after: pages().join() };
     }
     const applaud = () => G.race.order().forEach(o => { o.r.cheer = o.place === 1 ? 1 : o.r === G.race.player && o.place === 2 ? 2 : 0; });
     function finish() {
@@ -1922,10 +1951,9 @@
         if (!G.replaying) {
             tally('races');
             if (!G.net) G.last = { game: opt.game, hill: G.hill, setup: Object.assign({}, G.setup), edges: race.edges.slice(), tune: Object.assign({}, race.T) };
-            const id = bestKey(), t = Math.round(race.player.done * 100) / 100, old = bestOf(id), who = race.player.id, all = book('tops'), his = sound(all[id]), counts = (G.net || opt.drive === 'you') && !G.test && !G.slowed;      // your own, at full speed
-            G.record = counts && (!old || t < old); G.own = counts && (!his[who] || t < his[who]);      // the best of all, and the best of whoever you are
-            if (G.own) { his[who] = t; store.set('tops', Object.assign(all, { [id]: his })); }
-            rungs(true);
+            const id = bestKey(), t = Math.round(race.player.done * 100) / 100, old = bestOf(id), counts = (G.net || opt.drive === 'you') && !G.test && !G.slowed;      // your own, at full speed
+            G.record = counts && (!old || t < old); G.own = G.star = false; G.run = counts ? { key: id, id: race.player.id, t, n: race.player.bells || 0, all: Math.max(race.player.bells || 0, most(race.c)) } : null;      // record: the best of all. own and star: the best of whoever is playing
+            if (G.run) enlist(G.run, opt.player);
             if (G.record) store.set('best3', Object.assign(bests(), { [id]: t }));
         }
         G.menu = false; G.place = G.net ? settled() : mine.place; if (G.place) applaud();
@@ -2219,7 +2247,8 @@
     const KEYS_HOLD = ['Space', 'ArrowUp', 'KeyW', 'Enter'];      // the runner's jump keys
     addEventListener('keydown', e => {
         if (e.target.closest && e.target.closest('#panel') && e.code !== 'Escape') return;
-        if (e.repeat) { if (KEYS_HOLD.includes(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON')) e.preventDefault(); return; }       // held down on a button, Enter would press it over and over
+        if (e.repeat) { if (e.target.tagName === 'INPUT') return; if (KEYS_HOLD.includes(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON')) e.preventDefault(); return; }       // held down on a button, Enter would press it over and over
+        if (!naming.hidden) { if (e.code === 'Escape') ask(null, true); return; }
         if (G.lobby) { if (e.code === 'ArrowLeft') other_hill(-1); else if (e.code === 'ArrowRight') other_hill(1); return; }
         if (!wall.hidden) { if (e.code === 'Escape') board(false); else if (e.code === 'ArrowLeft') turn(-1); else if (e.code === 'ArrowRight') turn(1); return; }
         if (e.code === 'Escape' || e.code === 'KeyP') { if (panel.hidden) pause(!halted()); else togglePanel(false); return; }
@@ -2239,7 +2268,7 @@
     document.addEventListener('visibilitychange', () => { snow.x1 = snow.x0; if (document.hidden) { drop(); if (G.mode === 'race' && !G.net) pause(true); if (snd.ac) snd.ac.suspend().catch(() => {}); } else if (snd.ac) snd.ac.resume().catch(() => {}); });      // and back again: the first page and the finish go on by themselves, music and all, and the hill is carried over afresh, in case the browser has thrown its picture away. Always asked for, for it may still be on its way to sleep
 
     // ── buttons and the "Try it" panel ───────────────────────────────────────────────────────
-    const $ = id => document.getElementById(id), panel = $('panel'), wall = $('board');
+    const $ = id => document.getElementById(id), panel = $('panel'), wall = $('board'), naming = $('naming');
     // AGAIN, NEXT and the gear come up once the finish has been seen and the tapping has stopped, so
     // the last taps of a race can't skip it. Until then a press there is a hop, like anywhere else.
     const SEEN = 1.2, QUIET = 0.6, LATEST = 4;              // seconds
@@ -2288,7 +2317,7 @@
     const change = () => { if (G.net) { if (G.mode === 'done') wait_again(); else leave(); return; } panel.hidden = true; audio(); drop(); quiet = performance.now() + 450; begin('title'); };      // somebody else's turn
     for (const id of ['title', 'lobby']) $(id).addEventListener('click', e => { if (e.detail && performance.now() < quiet) e.stopPropagation(); }, true);
     // A pause: the button in the corner, P or Escape, or the page goes out of sight. Going on is gentle: the first moments are slow, until the finger is back
-    const WAKE = 0.8, waking = () => { if (G.mode !== 'race' || !G.paused) return; G.wake = WAKE; wall.hidden = true; const b = document.activeElement; if (b && b.tagName === 'BUTTON') b.blur(); };       // seconds; and Space is a hop again
+    const WAKE = 0.8, waking = () => { if (G.mode !== 'race' || !G.paused) return; G.wake = WAKE; wall.hidden = true; unask(); const b = document.activeElement; if (b && b.tagName === 'BUTTON') b.blur(); };       // seconds; and Space is a hop again
     // With others nothing stands still: then it is only a small menu, and the race goes on behind it
     const halted = () => G.net ? G.menu : G.paused;
     function pause(on) { if (G.mode !== 'race' && on) return; if (G.net) { G.menu = on; drop(); audio(); ui(); return; } if (on) drop(); else { waking(); audio(); } G.paused = on; ui(); }
@@ -2331,17 +2360,41 @@
     }
     const turn = d => { const n = hills().length; page.hill = (page.hill + d + n) % n; list(); };
     function list() {
-        const h = hills()[page.hill], key = h.id + (page.easy ? '-easy' : ''), rows = tops(key).slice(0, PEOPLE.length), rung = book('rung'), now = G.mode === 'done' && !G.replaying && G.own && bestKey() === key ? G.race.player.id : '', box = $('rows'); box.textContent = '';
+        const h = hills()[page.hill], key = h.id + (page.easy ? '-easy' : ''), all = tops(key).map((r, i) => Object.assign(r, { no: i + 1 })), mine = r => opt.player ? r.name === opt.player : !r.name && !!r.id && r.id === me(), rows = all.slice(0, LINES), box = $('rows'); box.textContent = '';
+        const last = all.find(mine); if (last && last.no > LINES) rows[LINES - 1] = last;        // whoever is further down stands in the last line, with the right number
         $('boardname').textContent = h.name; $('boardskill').hidden = !six(); $('boardback').disabled = $('boardon').disabled = hills().length < 2;
         for (const [id, easy] of [['boardeasy', true], ['boardplain', false]]) $(id).setAttribute('aria-pressed', String(page.easy === easy));
-        rows.forEach(({ id, t }, i) => {
-            const li = document.createElement('li'), c = document.createElement('canvas'), add = (tag, text, name) => { const e = document.createElement(tag); e.textContent = text; if (name) e.className = name; li.append(e); return e; };
-            if (id && id === me()) li.className = 'me'; add('i', i + 1); c.width = c.height = 24; li.append(c); if (id) head(c, id);
-            const b = add('b', id ? NAMES_OF[id] : 'BEFORE'); if (id === now && now) { const n = document.createElement('em'); n.textContent = 'NEW!'; b.append(' ', n); }
-            const bells = rung[key + '-' + id]; add('span', id && Number.isInteger(bells) && bells > 0 ? bells : '', 'rang'); add('span', t.toFixed(2), 'time'); box.append(li);
+        rows.forEach(row => {
+            const { name, id, t, no } = row, bells = bellsOf(key, row), fresh = ours(key, row) && G.own;
+            const li = document.createElement('li'), line = document.createElement('button'), c = document.createElement('canvas'), add = (tag, text, kind) => { const e = document.createElement(tag); e.textContent = text; if (kind) e.className = kind; line.append(e); return e; }; line.type = 'button'; li.append(line);
+            if (mine(row)) li.className = 'me'; add('i', no); c.width = c.height = 24; line.append(c); if (id) head(c, id);
+            const b = add('b', name || 'NAME?', name ? '' : 'whose'); if (fresh) { const n = document.createElement('em'); n.textContent = 'NEW!'; b.append(' ', n); }
+            add('span', bells || '', 'rang'); add('span', t.toFixed(2), 'time'); line.onclick = e => ask({ key, row }, !e.detail); box.append(li);
         });
         $('norows').hidden = rows.length > 0;
     }
+    // Who is playing? The tag under the cup asks it, or a line of the board: whose time was that? At the finish the tag is about the race that has just been ridden, and about the next ones
+    // No account: a name is picked, or typed in once, and stays on this phone
+    const LINES = 10, ours = (key, row) => !!G.run && G.mode === 'done' && !G.replaying && G.run.key === key && G.run.name === row.name && (!!row.name || row.id === G.run.id) && G.run.t === row.t;
+    let asked_ = null, from = null;       // the line of the board it is about, or {}: about whoever is playing
+    const unask = () => { naming.hidden = true; asked_ = null; $('newname').blur(); };
+    function ask(what, key) { // null: shut. key: without a finger or a mouse
+        drop(); audio(); if (!what) { unask(); quiet = performance.now() + 450; ui(); if (key && from && from.isConnected) from.focus(); return; }       // quiet: the second of two quick taps must not hit what lies behind
+        asked_ = what; naming.hidden = false; if (!panel.hidden) { panel.hidden = true; G.paused = G.mode === 'race'; }
+        const row = what.row, run = !row && G.mode === 'done' && !G.replaying && G.run, id = row ? row.id : run ? run.id : me(), t = row ? row.t : run ? run.t : 0, on = row ? row.name : opt.player, all = names(); from = key ? document.activeElement : null;
+        const face = $('namingface'); face.style.visibility = id ? '' : 'hidden'; if (id) head(face, id); $('namingsay').textContent = t ? 'WHOSE TIME IS THIS? ' + t.toFixed(2) : 'WHO IS PLAYING?'; $('newname').value = '';
+        $('names').replaceChildren(...all.concat(!row && opt.player ? '' : []).map(name => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name || 'NO NAME'; if (!name) b.className = 'none'; else b.setAttribute('aria-pressed', String(name === on)); b.onclick = e => answer(name, !e.detail); return b; }));
+        ui(); if (!all.length || key) $('newname').focus();
+    }
+    function answer(name, key) {
+        const what = asked_; if (!what) return; const row = what.row;
+        if (row && !ours(what.key, row)) { const run = G.mode === 'done' && !G.replaying && G.run; if (name && name !== row.name) { if (run) run.back(); name_it(what.key, row, name); if (run) enlist(run, run.name); } }        // the run that has just ended has nothing to do with it
+        else { if (G.run && G.mode === 'done' && !G.replaying && G.run.name !== name) { G.run.back(); enlist(G.run, name); } opt.player = name; saveOpt(); }
+        if (!wall.hidden) { list(); if (key) from = [...$('rows').querySelectorAll('button')].find(b => b.querySelector('b').firstChild.data === name) || $('boardshut'); }
+        ask(null, key);
+    }
+    $('nameform').onsubmit = e => { e.preventDefault(); const name = called($('newname').value); if (name) answer(name, !!from); else $('newname').focus(); };
+    $('namingshut').onclick = e => ask(null, !e.detail); let dark = false; naming.onpointerdown = e => { dark = e.target === naming; }; naming.onclick = e => { if (e.target === naming && dark) ask(null); }; $('tag').onclick = e => ask({}, !e.detail);
     const after = () => hills()[(G.hill + 1) % hills().length];
     const HOME = /\/games\/snow-race\//.test(location.pathname);      // the page with all the games is two folders up, but only on the games' own site
     function ui(fresh) {
@@ -2350,18 +2403,19 @@
         $('how').textContent = G.early ? 'HERE WE GO...' : HOW[opt.game]; $('other').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : six() ? 'NEXT LEVEL' : 'OTHER HILL';
         if (G.mode !== 'race') $('card').hidden = true;
         if (G.mode === 'title') { lineup.key = ''; $('skill').hidden = !six(); picked(); }
-        for (const e of document.querySelectorAll('#title, #end, #paused, .corner')) e.inert = !wall.hidden;     // behind the board nothing can be reached, with the Tab key either
+        for (const e of document.querySelectorAll('#title, #end, #paused, .corner')) e.inert = !wall.hidden || !naming.hidden; wall.inert = !naming.hidden;    // behind the board nothing can be reached, with the Tab key either
         $('title').hidden = G.mode !== 'title' || !!G.lobby; $('end').hidden = !done; $('paused').hidden = !(halted() && panel.hidden && G.mode === 'race');
         $('gear').hidden = G.mode === 'race' && !G.paused || !!G.net || !!G.lobby;  // a stray thumb must not stop the race and open a page of words
         $('cup').hidden = $('gear').hidden && !(G.net && done); $('home').hidden = !HOME || $('gear').hidden; $('cup').classList.toggle('new', done && !G.replaying && !!G.own);
+        $('tag').hidden = $('cup').hidden || G.mode === 'race'; $('tag').textContent = opt.player || 'YOUR NAME?'; $('tag').classList.toggle('ask', done && !!G.run && !G.replaying && !opt.player); $('tag').setAttribute('aria-label', opt.player ? 'Playing: ' + opt.player : 'Your name?');
         $('pause').hidden = G.mode !== 'race'; $('pause').setAttribute('aria-label', G.net ? 'Menu' : G.paused ? 'Resume' : 'Pause'); $('pause').classList.toggle('on', !!halted()); if (!$('paused').hidden) { head($('pausedface'), me()); $('pausedhill').textContent = G.race.c.name; }
         $('mute').setAttribute('aria-pressed', String(opt.mute)); together();
         if (done) {
             const p = G.race.player, best = bestOf(bestKey()), k = six() ? SKILLS.indexOf(G.race.skill) : -1;
             $('place').textContent = ['...', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
-            $('times').textContent = (Math.round(p.done * 100) / 100).toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : G.own && !G.replaying ? '   ' + NAMES_OF[p.id] + '\'S BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
-            $('hillname').textContent = G.race.c.name; $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
+            $('times').textContent = (Math.round(p.done * 100) / 100).toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : G.own && !G.replaying ? '   ' + (opt.player || NAMES_OF[p.id]) + '\'S BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
+            $('hillname').textContent = G.race.c.name; $('end').classList.toggle('long', G.race.c.name.length > 12); $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
             rungs(); head($('whoface'), me()); $('nextface').hidden = !six() || !!G.net; if (six() && !G.net) head($('nextface'), G.coming || G.setup.near);
             $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : after().name;
         }
@@ -2375,7 +2429,7 @@
     let put = false;        // it pauses at the touch: with a thumb held on the hill, no click comes from a second finger. The click that may follow must not undo it
     $('pause').onpointerdown = e => { put = !e.button && panel.hidden && G.mode === 'race' && !halted(); if (put) pause(true); };
     $('pause').onclick = e => { if (put && e.detail) { put = false; return; } put = false; if (panel.hidden) pause(!halted()); else togglePanel(false); };
-    $('paused').onclick = e => { if (e.target === $('paused')) pause(false); }; $('goon').onclick = () => pause(false); $('out').onclick = change;       // beside the menu is as good as RESUME
+    $('paused').onclick = e => { if (e.target === $('paused') && performance.now() >= quiet) pause(false); }; $('goon').onclick = () => pause(false); $('out').onclick = change;       // beside the menu is as good as RESUME
     $('over').onclick = () => { audio(); drop(); begin('race', true); G.tap = true; };        // the very same race from the top, off the line with an uppah
     $('cup').onclick = e => board(true, !e.detail); $('boardshut').onclick = e => board(false, !e.detail); $('boardback').onclick = () => turn(-1); $('boardon').onclick = () => turn(1);
     $('boardeasy').onclick = () => { page.easy = true; list(); }; $('boardplain').onclick = () => { page.easy = false; list(); }; wall.onclick = e => { if (e.target === wall) board(false); };
@@ -2415,7 +2469,7 @@
     function enter(code, touched) {
         const shy = !touched && !(navigator.userActivation && navigator.userActivation.hasBeenActive); if (shy) Net.close();
         if (!six()) opt.game = 'six';
-        G.early = false; panel.hidden = wall.hidden = true; drop();
+        G.early = false; panel.hidden = wall.hidden = true; unask(); drop();
         Net.mine({ id: PEOPLE.includes(opt.me) ? opt.me : 'ansel', skill: opt.skill, at: 'lobby' });
         if (!code) Net.pick(G.race ? G.hill : clamp(store.get('level', 0) | 0, 0, S.LEVELS.length - 1));
         const name = shy ? code : into(code); if (!name) return;
@@ -2444,7 +2498,7 @@
     // Somebody said GO, and everybody goes. A finger that is down already counts
     function set_off() {
         if (!Net.start) return; if (!G.race) { G.owed = true; return; }        // the hills aren't in yet
-        G.lobby = false; $('tapin').hidden = panel.hidden = wall.hidden = figure.hidden = true; G.tap = G.fresh = false; listed = '';
+        G.lobby = false; $('tapin').hidden = panel.hidden = wall.hidden = figure.hidden = true; unask(); G.tap = G.fresh = false; listed = '';
         begin('race', false, false, Net.start);
     }
     // 3, 2, 1. It gives back what is left of the time when it is over. What the others send in the meantime is kept by net.js until the race is handed to it
@@ -2502,7 +2556,7 @@
         $('again').disabled = $('next').disabled = home && !Net.ready() && !lonely(); if (home) result();
     }
     function together() { // ui() asks for it
-        const net = !!G.net; hall.hidden = !G.lobby; three.hidden = !(net && G.mode === 'done'); if (!net) figure.hidden = true; for (const e of [hall, figure]) e.inert = !wall.hidden;
+        const net = !!G.net; hall.hidden = !G.lobby; three.hidden = !(net && G.mode === 'done'); if (!net) figure.hidden = true; for (const e of [hall, figure]) e.inert = !wall.hidden || !naming.hidden;
         if ($('choose')) $('choose').hidden = $('skill').hidden;
         $('paused').classList.toggle('net', net); $('end').classList.toggle('net', net); $('over').hidden = net; $('pausedsay').textContent = net ? 'STILL RACING!' : 'PAUSED'; $('outsay').textContent = net ? 'LEAVE' : 'MAIN MENU'; changesay.innerHTML = net ? 'LOBBY' : plainsay;
         peek(); stay();

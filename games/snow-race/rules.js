@@ -250,7 +250,7 @@
         // 2. Everything comes in threes, like the cows: three bumps, three hops over the creek, and a snowball that says it too. Clap it: moo moo moo . | moo
         // moo MOOOO
         {
-            name: 'MOO HILL', rival: 'gigi', scene: { light: [0.25, 0.6], snow: 0.25, mist: 0.3, moon: true }, pace: { each: 0.002, loose: 2.95, ace: [-4.4, -3.2], chaser: [-6, -6], great: [0.15, 10], gentle: 1, soft: 0.65 }, easy: { gentle: 11, ace: [-5, -6] },
+            name: 'PEPPERMINT PIG FARM', rival: 'gigi', scene: { light: [0.25, 0.6], snow: 0.25, mist: 0.3, moon: true }, pace: { each: 0.002, loose: 2.95, ace: [-4.4, -3.2], chaser: [-6, -6], great: [0.15, 10], gentle: 1, soft: 0.65 }, easy: { gentle: 11, ace: [-5, -6] },
             parts: [
                 { from: 0, name: 'THE COW FIELD', landmark: 'Five cows along the fence, all looking at you. At every uppah near them they hop too, all four feet at once, and look surprised.' },
                 { from: 0.275, name: 'THE MILL CREEK', landmark: 'The old water mill. At every uppah its wheel gives a turn, tips out a bucketful and a duck comes down it.' },
@@ -458,7 +458,7 @@
                 { type: 'flat', L: 12, bells: 'low' },                                  // together again: look up, two hats are coming
                 { L: 20, A: 1.2, hats: ['magic', 'straw'] },                            // the last two hats, and this time the good one hangs high. Look before you creep
                 { type: 'flat', L: 14, bells: 'low' },                                  // room to enjoy it, or to get the straw one off
-                { L: 24, A: 1.5, roller: 'big' },                                       // something big is rolling: MOO HILL's big one again. Hold for it
+                { L: 24, A: 1.5, roller: 'big' },                                       // something big is rolling: PEPPERMINT PIG FARM's big one again. Hold for it
                 { L: 20, A: 1.4, bells: 'hop' },                                        // one plain hop, to find the beat for the floes
                 { type: 'creek', L: 32, floes: 3, bells: 'hop' },                       // the big moment of the woods: three floes, hop, hop, hop, hop, and you are in the village
                 // THE VILLAGE: tap, tap, HOLD, at a gallop

@@ -42,14 +42,15 @@ export class Room extends DurableObject {
         const [client, server] = Object.values(new WebSocketPair());
         this.sweep(who);
         const got = room.join(this.people(), who, this.left, was);
-        this.ctx.acceptWebSocket(server);
         if (got) {
+            this.ctx.acceptWebSocket(server);
             if (got.old) { got.old.ws.serializeAttachment(null); close(got.old.ws, room.AGAIN, 'again'); }
             server.serializeAttachment({ seat: got.seat, who, since: Date.now() });
             this.meters[got.seat] = {};
             send(server, room.hi(got.seat, got.seats));
             for (const p of got.others) send(p.ws, room.came(got.seat));
         } else {
+            server.accept();                                                                // never one of the room: closed like this at once, a socket that may sleep would stay open
             send(server, room.full());
             close(server, room.FULL, 'full');
         }

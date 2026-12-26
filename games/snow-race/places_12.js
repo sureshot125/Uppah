@@ -1,7 +1,7 @@
 // What stands along hills 1 and 2. places.js says how this works, and why only one of them does something at a time.
 //   1 BACK YARD: long johns on the line in the wind, and the dog who would like them; a house where one shutter after another opens, breakfast in the
 //     kitchen window, gnomes up to their hats in the snow, a shed full of sledges. At the line the dog is wearing them. And twice three wooden nutcrackers.
-//   2 MOO HILL: cows in woollen hats along the fence, a mill that has frozen up, the farmer with his lantern at the barn door, a gingerbread village, a peppermint pig, and
+//   2 PEPPERMINT PIG FARM: cows in woollen hats along the fence, a mill that has frozen up, the farmer with his lantern at the barn door, a gingerbread village, a peppermint pig, and
 //     late in the evening somebody drives past the moon.
 // Nothing here answers an uppah, and what stands on the ground stays there. By itself only a little moves: smoke, breath, a blink, a glow.
 (function (root) {
@@ -334,7 +334,7 @@
         },
         back: street,
     };
-    // ═══ 2. MOO HILL ═════════════════════════════════════════════════════════════════════════════════════════════════════════
+    // ═══ 2. PEPPERMINT PIG FARM ═════════════════════════════════════════════════════════════════════════════════════════════════════════
     // Mm-ooo-oh: more than a second of it, and one other may join in. Whoever hops again soon gets a short muh, or it would be one long drone
     let mooed = -9, two = false;
     const moo = (s, at, deep) => {

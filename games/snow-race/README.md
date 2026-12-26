@@ -25,7 +25,9 @@ After the line everyone slides on in the order they finished until you pick AGAI
 
 **Pause**: the button in the top right corner while you race (or P, or Escape). The menu has RESUME, RESTART LEVEL and MAIN MENU, which is the page with the characters. A tap beside the menu resumes too, and so do Space and Enter; the arrow keys go up and down it. The race comes back slowly for the first moment, until your finger is ready. It also pauses by itself when the page goes out of sight.
 
-**Best times**: the cup in the top left corner of the first page, the finish and the pause menu. There is one page for each hill, with the best time of each character and the most bells they rang there. Easy has pages of its own. A run counts if you rode it yourself at full speed. Everything on the board is kept on this device, in the browser's own storage, and sent nowhere. A best time from before there was a board stands there as BEFORE, until somebody beats it.
+**Best times**: the cup in the top left corner of the first page, the finish and the pause menu. There is one page for each hill, with the best time of each player, the character they rode as, and the most bells they rang there. Easy has pages of its own. A run counts if you rode it yourself at full speed.
+
+**Players** are names, not accounts: up to ten letters, typed in once or picked from those used before. The tag below the cup says who is playing. At the finish it is about the race just ridden, so a phone can go round. Whoever gives no name is on the board as NAME?, once for each character, and so are the times from before there were names. Touch any line to say whose it is; if that player was quicker already, the quicker time stays. Everything on the board, names and all, is kept on this device, in the browser's own storage, and sent nowhere, not even to the others in a race together.
 
 ## Easy, normal, hard
 
@@ -58,7 +60,7 @@ The first four bring something new; the last two put it together.
 | | Length | What is new | Practised | Beginner | Never touching |
 | --- | --- | --- | --- | --- | --- |
 | 1 Back Yard | 587 m | heaps, bells, a present, a jump off the shed roof | 49 s | 59 s | 69 s |
-| 2 Moo Hill | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 70 s | 79 s |
+| 2 Peppermint Pig Farm | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 70 s | 79 s |
 | 3 Wrong Hat | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
 | 4 Moose Lake | 591 m | a fork: the bridge or the ice | 51 s | 64 s | 74 s |
 | 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |

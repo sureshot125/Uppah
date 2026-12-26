@@ -2442,6 +2442,7 @@
     // Without a relay there is no button, and nothing of all this ever happens
     const Net = window.SnowNet || { can: false }, COUNT = 3, LONGEST = 30, FASTEST = 40, PATIENCE = 12, ALONE = 10;       // seconds counted down; seconds that are caught up after a sleep; metres a second nobody can ever reach; seconds I wait at the finish for somebody who has gone silent; and until he has gone home
     const hall = $('lobby'), three = $('three'), figure = $('count'), changesay = $('change').querySelector('span'), plainsay = changesay.innerHTML;
+    const SENDING = !navigator.share ? 'COPY LINK' : matchMedia('(pointer: coarse)').matches ? 'TEXT A LINK' : 'SHARE LINK';       // on the button under the square code: how the way in gets to somebody who isn't here
     let poll = 0, drawn = '', listed = '', linked = '', copied = 0, lock = null, asking = false, invited = '', back = '', backTill = 0, company = 0;       // invited: the room of a link that nobody has tapped on yet; back: the one that was left last, and until when it is still meant; company: when somebody else was last seen in the room
     const twin = Net.can && window.BroadcastChannel ? new BroadcastChannel('snow-race') : null;       // to the other pages of this game in the same browser
     if (Net.can) { // it stands beside the three steps, over the first cards, where the hill is empty
@@ -2544,7 +2545,7 @@
         }));
         for (const { id, b, c } of faces) { if (!b.dataset.drawn) { head(c, id); b.dataset.drawn = 1; } b.disabled = taken.includes(id); b.setAttribute('aria-pressed', String(id === mine)); }
         for (const { id, b } of stairs) b.setAttribute('aria-pressed', String(id === opt.skill));
-        $('lobbyhill').textContent = S.LEVELS[room.hill].name; $('lobbygo').disabled = !ready; $('sharesay').textContent = copied ? 'COPIED' : 'SHARE LINK'; $('scan').textContent = room.state === 'in' ? 'SCAN TO JOIN' : '...';
+        $('lobbyhill').textContent = S.LEVELS[room.hill].name; $('lobbygo').disabled = !ready; $('sharesay').textContent = copied ? 'COPIED' : SENDING; $('scan').textContent = room.state === 'in' ? 'SCAN TO JOIN' : '...';
         $('lobbysay').hidden = !say; $('lobbywhy').textContent = say; if (say) $('tapin').hidden = true;
     }
     function peek() { // three times a second while a room is open, and whenever something in it has changed
@@ -2569,9 +2570,11 @@
     }
     document.addEventListener('visibilitychange', () => { if (G.net || G.lobby) stay(); });
     for (const kind of ['click', 'pointerup']) addEventListener(kind, () => { if (G.net || G.lobby) stay(); }, true);       // some phones allow it only right after a touch, and whoever comes by a link hasn't touched anything yet
+    // The way in for somebody who isn't here: the phone's own list of what it can send with. With words, for a bare link looks like nothing one should tap on. What is copied is the link alone, so that it can also be put into an address bar
     async function share() {
-        audio(); const url = Net.room.link; if (!url) return;
-        if (navigator.share) { try { await navigator.share({ title: document.title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+        audio(); const url = Net.room.link, name = NAMES_OF[Net.mine({})] || ''; if (!url) return;
+        const text = `Race me! I'm ${name[0] + name.slice(1).toLowerCase()} in ${document.title}. Tap to join:`;
+        if (navigator.share) { try { await navigator.share({ title: document.title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
         try { await navigator.clipboard.writeText(url); } catch (e) { const t = document.createElement('textarea'); t.value = url; hall.append(t); t.select(); try { document.execCommand('copy'); } catch (x) {} t.remove(); }
         copied++; peek(); setTimeout(() => { copied--; peek(); }, 1800);
     }

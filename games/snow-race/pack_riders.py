@@ -29,7 +29,7 @@ OWN = {('gigi', 'fast'): 10, ('ansel', 'slide'): 19}
 MEN = ('dada', 'domdom', 'mario')      # when they look back they lie flatter on the snow: that sheet was drawn so
 OWN.update({('stella', p): d for p, d in {'slide': 4, 'slide2': 4, 'fast': 1, 'land': 5, 'push1': 5, 'push2': 6, 'glance': 4, 'tease': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})       # her sheets were drawn flat
 OWN.update({(m, p): d for m in MEN for p, d in {'glance': 4, 'worry': 4, 'wave1': 3, 'wave2': 3, 'point': 3}.items()})
-DOGS = {'charlie': (2, 8), 'coco': (3, 10)}     # drawn flat, all of it; and from the hat seat to the middle of the face, so that an ear is in the portrait too
+DOGS = {'charlie': (1, 10), 'coco': (3, 10)}     # drawn flat, all of it; and from the hat seat to the middle of the face, so that an ear is in the portrait too
 OWN.update({(m, p): 0 for m in DOGS for p in LEAN})
 NUDGE = {}       # (rider, pose): so many pixels, so that his head stays put when two frames are not equally long
 # One sheet holds 255 colours. These are so near to another one that nobody can tell them apart, and are packed as that one

@@ -1,7 +1,7 @@
 // What stands along hills 1 and 2. places.js says how this works, and why only one of them does something at a time.
 //   1 BACK YARD: long johns on the line in the wind, and the dog who would like them; a house where one shutter after another opens, breakfast in the
 //     kitchen window, gnomes up to their hats in the snow, a shed full of sledges. At the line the dog is wearing them. And twice three wooden nutcrackers.
-//   2 MOO HILL: cows in woollen hats along the fence, a mill that has frozen up, the farmer with his lantern at the barn door, a gingerbread village, and
+//   2 MOO HILL: cows in woollen hats along the fence, a mill that has frozen up, the farmer with his lantern at the barn door, a gingerbread village, a peppermint pig, and
 //     late in the evening somebody drives past the moon.
 // Nothing here answers an uppah, and what stands on the ground stays there. By itself only a little moves: smoke, breath, a blink, a glow.
 (function (root) {
@@ -361,6 +361,20 @@
     };
     const sign = x => still({ x, z: -4.6, wide: 1.6, draw(s, q) { show(s, 'cowsign0', s.X(q.x, q.z), Math.round(s.Y(q.x, q.z))); } });
 
+    // The peppermint pig: poured candy, pink and very shiny. OINK, and the shine runs along her back. The first time she is on her own; the second time a little one is with her, the third time two
+    const oink = (s, at, small) => { const f = small ? 1.7 : 1; s.note(196 * f, at, 0.1, 0.05, 'sawtooth', 262 * f, 0.02); s.note(233 * f, at + 0.13, 0.17, 0.055, 'sawtooth', [300 * f, 176 * f], 0.03); };
+    const pig = x => {
+        const z = -4.6, LITTLE = [[-3.1, -4.2, 0.45], [2.75, -4.1, 0.8]];        // where the little ones stand, and when it is their turn
+        return [bare(x, z, 7.4), place({ kind: 'pig', rank: 2, lasts: 1.8, x, z, wide: 7.4, half: 92, sound(s, at, q) { oink(s, at); LITTLE.slice(0, q.nth).forEach(l => oink(s, at + l[2], true)); },
+            draw(s, q) {
+                const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)), says = b => q.k && s.up > b && s.up < b + 0.75, big = says(0.05);
+                show(s, big ? 'pig1' : 'pig0', X, y); show(s, 'pighammer', s.X(q.x - 1.74, -4.15), Math.round(s.Y(q.x - 1.74, -4.15)));       // her little silver hammer stands in the snow beside her
+                const run = q.k ? (s.up - 0.15) / 0.7 : -1; if (run > 0 && run < 1 && !s.calm) { const gx = Math.round(X - 26 + run * 52), gy = y - 47 + Math.round(Math.abs(run - 0.5) * 8), l = run < 0.2 || run > 0.8 ? 1 : 3; s.rect(gx - l, gy, l * 2 + 1, 1, '#fff'); s.rect(gx, gy - l, 1, l * 2 + 1, '#fff'); }      // the shine
+                LITTLE.slice(0, q.nth).forEach(([dx, lz, b], i) => { const lx = q.x + dx, up = says(b); show(s, up ? 'piglet1' : 'piglet0', s.X(lx, lz), Math.round(s.Y(lx, lz)) - (up && !s.calm && s.up < b + 0.3 ? Math.round(Math.sin((s.up - b) / 0.3 * Math.PI) * 5) : 0), i === 1); });
+                if (big) s.say('OINK!', X + 40, y - 60); else { const l = LITTLE.slice(0, q.nth).find(l => says(l[2])); if (l) s.say('OINK!', s.X(q.x + l[0], l[1]) + (l[0] < 0 ? 12 : -8), Math.round(s.Y(q.x + l[0], l[1])) - 40); }
+            } })];
+    };
+
     // ── the mill ──
     const wetY = (s, c, q, z) => Math.round(s.on(q.a, z, q.y - 0.16 - low(c, q.a)).y);      // how high the water of this brook is, there
     // It stands at the edge, on the side where no ramp is. It has frozen up: the wheel hangs in the ice, and the snow is up to the latch
@@ -428,6 +442,7 @@
             town(88, ['cottage', 'lolly', 'hut'], 'man'); town(326, ['tower', 'tree', 'hall'], 'glow'); town(491, ['fence', 'tree', 'fence']); town(580, ['hut', 'tree', 'cottage'], 'man');
             // the cow field, the mill creek, the barn hill: something happens about every thirty metres
             set(2.6, sign, 2); set(24, herd, 14.8); set(54, tree, 3); set(128, herd, 14.8); set(161, barn, 6.4); set(226, robins, 2.6); set(280, tree, 3); set(372, herd, 14.8); set(419, barn, 6.4); set(462, robins, 2.6); out.push(sleigh(end * 0.8)); if (last && end - top > 16) out.push(...tree(end - 11));      // the last tree stands where you come down after the ramp
+            set(68, pig, 7.8); set(270, pig, 7.8); set(441, pig, 7.8);
             // and between them what stands still
             const rails = fence('rail', 4, -1, -5), far = fence('rail', 6, -2, -5);
             add(dress(c, 4, third(c, 2, 1), [[sledge, 2.8, 1], [rails, 4.4, 1], [balls, 2, 1], [far, 6.4, 1], [skis, 1.8, 1]], taken));

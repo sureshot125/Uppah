@@ -14,8 +14,8 @@
     };
     const book = k => { const b = store.get(k, {}); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; }, bests = () => book('best3');      // whatever is lying about in there, a race must be able to end
     const bestOf = id => { const v = bests()[id]; return typeof v === 'number' && v > 0 ? v : 0; };
-    // A player is a name, and a name is no more than ten letters somebody has typed in on this phone. It never leaves it
-    function called(s) { return typeof s === 'string' ? [...s.normalize('NFC').toUpperCase().normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, 10).join('').trim() : ''; }
+    // A player is a name, and a name is no more than ten letters somebody has typed in on this phone (rules.js, called). The others in a race together get to see it, and nobody else
+    const called = S.called || (s => typeof s === 'string' ? s.trim().toUpperCase().slice(0, 10) : '');
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, music: true, me: 'ansel', skill: 'normal', player: '' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
     // How hard: three steps, picked on the first page and kept. index.html?skill=easy is for this visit only: what was kept stays as it was until somebody touches one of the three
@@ -1170,7 +1170,11 @@
         G.along = PLACES && PLACES.ready() && six() && PLACES.LEVELS[hills()[G.hill].level] || null; G.lately = {};
         G.spots = plant(c); G.jump = true; aim(G.race.player.x, G.race.player.y);      // the very first tick can be a hop already, and whoever answers it must know what is in the picture
         const id = G.race.ids[2], who = S.CAST[id], card = $('card'); card.hidden = true;
-        if (six() && mode === 'race' && !calm && !net) { void card.offsetWidth; card.hidden = false; $('cardname').textContent = NAMES_OF[id]; $('cardsay').textContent = who ? who.caption : ''; }
+        // Which hill is it? Its title comes first, and below it who else is new today. With others it stands there while it counts three, and who they are is written over their heads
+        if (six() && mode === 'race') {
+            void card.offsetWidth; card.hidden = false; card.className = net ? 'net' : ''; $('cardno').textContent = net && net.races.of > 1 ? 'RACE ' + net.races.k + ' OF ' + net.races.of : 'LEVEL ' + hills()[G.hill].level; $('cardhill').textContent = c.name;
+            $('cardname').textContent = net ? '' : NAMES_OF[id]; $('cardsay').textContent = net || !who ? '' : who.caption;
+        }
         ui(mode === 'race');
     }
     const easy = () => G.race.skill === 'easy';
@@ -2070,7 +2074,7 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         if (G.scene.snow) snowfall(px);
         G.at = spots[1];                            // where he is in the picture, for film strips
-        arrow(spots);
+        arrow(spots); named(spots);
         carried();
         edgeFaces(spots);
         if (six() && G.mode === 'race' && !race.player.done) course(race);
@@ -2143,7 +2147,33 @@
         const over = spots.some((o, i) => i !== 1 && x > o.x - 8 && x < o.x + 42 && y > o.y - 44 && y - 18 < o.y - 4);
         const q = G.cloudAt, hides = q && q[2] === G.t && Math.abs(q[0] - x) < 44 && y > q[1] - 38 && y - 18 < q[1] + 4;       // nor in front of the little cloud's
         G.arrowA = hides ? Math.max(0, (G.arrowA || 0) - 0.2) : lerp(G.arrowA === undefined ? 1 : G.arrowA, over ? 0.35 : 1, 0.15);
-        ctx.globalAlpha = G.arrowA; ctx.drawImage(arrowPic, x - 11, y - 18); ctx.globalAlpha = 1;
+        ctx.globalAlpha = G.arrowA; ctx.drawImage(arrowPic, x - 11, y - 18); ctx.globalAlpha = 1; G.tip = y - 18;
+    }
+    // With others everybody has his name over his head, yours in gold over the arrow, and whoever was first has a crown beside it. Who hasn't said what he is called is there as whom he rides.
+    // The letters are those of the page, made as hard as the rest of the picture, so that whatever somebody has typed in can stand there. Each is drawn once and kept, and anew when the page gets its letters
+    const calls = i => G.net && G.net.names[i] || NAMES_OF[G.race.ids[i]], plates = new Map(), CROWN = ['#...#...#', '##.###.##', '#########', '#########', '.#######.'];
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => plates.clear());
+    function plate(text, col, crown) {
+        const key = col + (crown ? '+' : '-') + text; let c = plates.get(key); if (c) return c; if (plates.size > 40) plates.clear();
+        c = document.createElement('canvas'); const g = c.getContext('2d', { willReadFrequently: true }), font = "8px 'Press Start 2P', 'Room', ui-monospace, monospace", from = crown ? 17 : 4; g.font = font;
+        c.width = Math.ceil(g.measureText(text).width) + from + 3; c.height = 13; g.font = font; g.fillStyle = col; g.fillText(text, from, 10);
+        const d = g.getImageData(0, 0, c.width, 13); for (let k = 3; k < d.data.length; k += 4) d.data[k] = d.data[k] > 110 ? 255 : 0; g.putImageData(d, 0, 0);
+        if (crown) { g.fillStyle = GOLD; CROWN.forEach((row, y) => [...row].forEach((q, x) => { if (q === '#') g.fillRect(4 + x, 4 + y, 1, 1); })); }
+        g.globalCompositeOperation = 'destination-over'; g.fillStyle = INK; g.fillRect(1, 0, c.width - 2, 13); g.fillRect(0, 1, c.width, 11); plates.set(key, c); return c;
+    }
+    function named(spots) {
+        if (!G.net || G.mode === 'title') return; const tip = spots[1].x + 4, taken = [[tip - 12, G.tip, tip + 12, G.tip + 18]]; G.over = G.over || [];
+        for (const i of [1, 2, 0]) {
+            const s = spots[i]; if (i !== 1 && (s.x > W + 16 || s.x < -30)) { G.over[i] = undefined; continue; }        // his face waits at the edge, with his name
+            const c = plate(calls(i), i === 1 ? '#ffe100' : '#fff', G.mode === 'done' && !!G.won && G.won.includes(i)), w = c.width; let x = clamp(s.x + 4 - (w >> 1), 3, W - w - 3), y = i === 1 ? G.tip - 14 : s.y + s.fr.top - 16;
+            if (i === 1) { if (y < 2) { y = 2; x = clamp(tip + 14, 3, W - w - 3); } }
+            else { // never over somebody's face, nor over the arrow or another name: then it goes up a bit further
+                const full = taken.concat(spots.filter(o => o !== s).map(o => [o.x + o.fr.fx - 14, o.y + o.fr.fy - 16, o.x + o.fr.fx + 14, o.y + o.fr.fy + 12]));
+                for (let k = 0; k < 5; k++) { const hit = full.find(r => x < r[2] && x + w > r[0] && y < r[3] && y + 13 > r[1]); if (!hit) break; y = hit[1] - 14; }
+                y = Math.max(2, y); const was = G.over[i], up = y - s.y; G.over[i] = was === undefined || calm ? up : lerp(was, up, 0.2); y = Math.max(2, Math.round(s.y + G.over[i]));      // it glides there, or it would hop about whenever two of them pass each other
+            }
+            taken.push([x, y, x + w, y + 13]); ctx.drawImage(c, x, y);
+        }
     }
     // Somebody has left the picture: his face waits at the top on that side, with how far off he is. Big is
     // just outside, small is far, for whoever can't read yet; the metres are for whoever can. It hops when
@@ -2167,7 +2197,7 @@
             const mid = off > 0 ? W - 32 - G.pad.r - pair - slot : 32 + G.pad.l + door + slot, x = mid - (w >> 1), y = 7 + (36 - n >> 1) - (g.near ? Math.round(Math.abs(Math.sin(G.t * 7)) * 3) : 0);
             portrait(r.id, x, y, n, r.pack > 0, r.hat === 'magic' ? 'tophat' : '');
             for (let k = 0; k < 7; k++) { rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 7 + k, 1, 15 - k * 2, INK); if (k < 6) rect(off > 0 ? x + w + 2 + k : x - 3 - k, y + (w >> 1) - 5 + k, 1, 11 - k * 2, '#fff'); }       // which way he is
-            digits(m + 'M', mid, y + w + 5, off > 0 ? '#ffd0c4' : '#c9f5c4');
+            digits(m + 'M', mid, y + w + 5, off > 0 ? '#ffd0c4' : '#c9f5c4'); if (G.net) { const c = plate(calls(i), '#fff'); ctx.drawImage(c, clamp(mid - (c.width >> 1), 3, W - c.width - 3), 70 + (i ? 0 : 15)); }      // two names on one side: one below the other
         });
     }
     // The whole hill as a thin line along the bottom, a dot for each rider and a flag at the end: how far still, and who is close
@@ -2180,7 +2210,7 @@
     }
     // Who is it today? Two faces slide in at the top as the race sets off, and out again. Nothing waits for it.
     function versus(race) {
-        const t = race.tick * DT, k = smooth(Math.min(G.net ? (COUNT - G.count) / 0.25 : t / 0.25, (2.5 - t) / 0.3)), y = Math.round(lerp(-52, 8, k)), x = W >> 1;
+        const t = race.tick * DT, k = smooth(Math.min(t / 0.25, (2.5 - t) / 0.3)), y = Math.round(lerp(-52, 8, k)), x = W >> 1;
         portrait(race.ids[2], x - 46, y, 36); portrait(race.ids[0], x + 6, y, 36);
     }
     const FIGURES = { 0: '01110100011001110101110011000101110', 1: '00100011000010000100001000010001110', 2: '01110100010000100110010001000011111', 3: '11111000100010000010000011000101110', 4: '00010001100101010010111110001000010', 5: '11111100001111000001000011000101110', 6: '00110010001000011110100011000101110', 7: '11111000010001000100010000100001000', 8: '01110100011000101110100011000101110', 9: '01110100011000101111000010001001100', M: '10001110111010110101100011000110001' };
@@ -2376,25 +2406,28 @@
     // Who is playing? The tag under the cup asks it, or a line of the board: whose time was that? At the finish the tag is about the race that has just been ridden, and about the next ones
     // No account: a name is picked, or typed in once, and stays on this phone
     const LINES = 10, ours = (key, row) => !!G.run && G.mode === 'done' && !G.replaying && G.run.key === key && G.run.name === row.name && (!!row.name || row.id === G.run.id) && G.run.t === row.t;
-    let asked_ = null, from = null;       // the line of the board it is about, or {}: about whoever is playing
+    let askedAt = 0, asked_ = null, from = null;       // the line of the board it is about, or {}: about whoever is playing
+    // what.then: what comes after it, whether there is a name now or not
     const unask = () => { naming.hidden = true; asked_ = null; $('newname').blur(); };
     function ask(what, key) { // null: shut. key: without a finger or a mouse
-        drop(); audio(); if (!what) { unask(); quiet = performance.now() + 450; ui(); if (key && from && from.isConnected) from.focus(); return; }       // quiet: the second of two quick taps must not hit what lies behind
-        asked_ = what; naming.hidden = false; if (!panel.hidden) { panel.hidden = true; G.paused = G.mode === 'race'; }
-        const row = what.row, run = !row && G.mode === 'done' && !G.replaying && G.run, id = row ? row.id : run ? run.id : me(), t = row ? row.t : run ? run.t : 0, on = row ? row.name : opt.player, all = names(); from = key ? document.activeElement : null;
-        const face = $('namingface'); face.style.visibility = id ? '' : 'hidden'; if (id) head(face, id); $('namingsay').textContent = t ? 'WHOSE TIME IS THIS? ' + t.toFixed(2) : 'WHO IS PLAYING?'; $('newname').value = '';
+        drop(); audio(); if (!what) { const then = asked_ && asked_.then; unask(); quiet = performance.now() + 450; ui(); if (key && from && from.isConnected) from.focus(); if (then) then(); return; }       // quiet: the second of two quick taps must not hit what lies behind
+        asked_ = what; askedAt = performance.now(); naming.hidden = false;       // askedAt: the second of two quick taps must not shut what the first one has opened
+        if (!panel.hidden) { panel.hidden = true; G.paused = G.mode === 'race'; }
+        const row = what.row, run = !row && G.mode === 'done' && !G.replaying && G.run, id = row ? row.id : run ? run.id : G.lobby ? Net.mine({}) : me(), t = row ? row.t : run ? run.t : 0, on = row ? row.name : opt.player, all = names(); from = key ? document.activeElement : null;
+        const face = $('namingface'); face.style.visibility = id ? '' : 'hidden'; if (id) head(face, id); $('namingsay').textContent = t ? 'WHOSE TIME IS THIS? ' + t.toFixed(2) : G.lobby ? 'WHAT IS YOUR NAME?' : 'WHO IS PLAYING?'; $('newname').value = '';
+        $('namingnote').textContent = !Net.can ? 'NO ACCOUNT. NAMES STAY ON THIS DEVICE' : G.lobby ? 'NO ACCOUNT. THE OTHERS IN THIS RACE SEE YOUR NAME' : 'NO ACCOUNT. NAMES STAY HERE, AND ONLY THOSE YOU PLAY TOGETHER WITH SEE YOURS';
         $('names').replaceChildren(...all.concat(!row && opt.player ? '' : []).map(name => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name || 'NO NAME'; if (!name) b.className = 'none'; else b.setAttribute('aria-pressed', String(name === on)); b.onclick = e => answer(name, !e.detail); return b; }));
         ui(); if (!all.length || key) $('newname').focus();
     }
     function answer(name, key) {
         const what = asked_; if (!what) return; const row = what.row;
         if (row && !ours(what.key, row)) { const run = G.mode === 'done' && !G.replaying && G.run; if (name && name !== row.name) { if (run) run.back(); name_it(what.key, row, name); if (run) enlist(run, run.name); } }        // the run that has just ended has nothing to do with it
-        else { if (G.run && G.mode === 'done' && !G.replaying && G.run.name !== name) { G.run.back(); enlist(G.run, name); } opt.player = name; saveOpt(); }
+        else { if (G.run && G.mode === 'done' && !G.replaying && G.run.name !== name) { G.run.back(); enlist(G.run, name); } opt.player = name; saveOpt(); if (Net.can) Net.mine({ name }); listed = ''; }
         if (!wall.hidden) { list(); if (key) from = [...$('rows').querySelectorAll('button')].find(b => b.querySelector('b').firstChild.data === name) || $('boardshut'); }
         ask(null, key);
     }
     $('nameform').onsubmit = e => { e.preventDefault(); const name = called($('newname').value); if (name) answer(name, !!from); else $('newname').focus(); };
-    $('namingshut').onclick = e => ask(null, !e.detail); let dark = false; naming.onpointerdown = e => { dark = e.target === naming; }; naming.onclick = e => { if (e.target === naming && dark) ask(null); }; $('tag').onclick = e => ask({}, !e.detail);
+    $('namingshut').onclick = e => ask(null, !e.detail); let dark = false; naming.onpointerdown = e => { dark = e.target === naming && performance.now() > askedAt + 450; }; naming.onclick = e => { if (e.target === naming && dark) ask(null); }; $('tag').onclick = e => ask({}, !e.detail);
     const after = () => hills()[(G.hill + 1) % hills().length];
     const HOME = /\/games\/snow-race\//.test(location.pathname);      // the page with all the games is two folders up, but only on the games' own site
     function ui(fresh) {
@@ -2412,7 +2445,7 @@
         $('mute').setAttribute('aria-pressed', String(opt.mute)); together();
         if (done) {
             const p = G.race.player, best = bestOf(bestKey()), k = six() ? SKILLS.indexOf(G.race.skill) : -1;
-            $('place').textContent = ['...', '1ST!', '2ND!', '3RD!'][G.place];
+            $('place').textContent = G.net && G.place === 1 ? 'YOU WON!' : ['...', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
             $('times').textContent = (Math.round(p.done * 100) / 100).toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : G.own && !G.replaying ? '   ' + (opt.player || NAMES_OF[p.id]) + '\'S BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
             $('hillname').textContent = G.race.c.name; $('end').classList.toggle('long', G.race.c.name.length > 12); $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
@@ -2471,7 +2504,7 @@
         const shy = !touched && !(navigator.userActivation && navigator.userActivation.hasBeenActive); if (shy) Net.close();
         if (!six()) opt.game = 'six';
         G.early = false; panel.hidden = wall.hidden = true; unask(); drop();
-        Net.mine({ id: PEOPLE.includes(opt.me) ? opt.me : 'ansel', skill: opt.skill, at: 'lobby' });
+        Net.mine({ id: PEOPLE.includes(opt.me) ? opt.me : 'ansel', skill: opt.skill, name: opt.player, at: 'lobby' });
         if (!code) Net.pick(G.race ? G.hill : clamp(store.get('level', 0) | 0, 0, S.LEVELS.length - 1));
         const name = shy ? code : into(code); if (!name) return;
         invited = shy ? code : '';
@@ -2480,6 +2513,7 @@
         clearInterval(poll); poll = setInterval(peek, 300); drawn = ''; G.lobby = true;
         if (G.race) begin('title'); else ui();
         quiet = touched ? performance.now() + 450 : 0;       // from now, for all this may have taken a while
+        if (!shy && !opt.player) ask({});        // what are you called? Nobody has to say, and it is asked only once
     }
     function come_in() { const code = Net.can && Net.code(location.hash); if (code && code !== Net.room.code && code !== invited) enter(code); }
     // Out of the room. For ten minutes PLAY TOGETHER leads back into it: LEAVE may have been a mistake, and the others are still there
@@ -2499,6 +2533,8 @@
     // Somebody said GO, and everybody goes. A finger that is down already counts
     function set_off() {
         if (!Net.start) return; if (!G.race) { G.owed = true; return; }        // the hills aren't in yet
+        const typed = asked_ && !asked_.row && called($('newname').value); if (typed) { opt.player = typed; saveOpt(); Net.mine({ name: typed }); }       // whoever was still typing: that much of it counts
+        G.won = null; G.over = [];
         G.lobby = false; $('tapin').hidden = panel.hidden = wall.hidden = figure.hidden = true; unask(); G.tap = G.fresh = false; listed = '';
         begin('race', false, false, Net.start);
     }
@@ -2516,7 +2552,7 @@
         G.shake = 0; G.jump = true; ui();
     }
     // The place of whoever is home, or 0 as long as somebody who is still out there may have been quicker: until his own phone has told of a moment after that, or of a place too far back
-    const absent = (r, i) => { const race = G.race, q = race.far[i]; return !!r.gone && (!q || q.left || race.tick * DT > race.player.done + PATIENCE); };       // gone may only mean asleep for a moment, and then he can still have been first
+    const absent = (r, i) => { const race = G.race, q = race.far[i]; return !!r.gone && (!q || q.left || Net.ready() || race.tick * DT > race.player.done + PATIENCE); };       // gone may only mean asleep for a moment, and then he can still have been first. But once the next race can begin nobody waits for him, or this one would count for nobody
     function settled(me) {
         const race = G.race, r = me || race.player, till = r.done + 0.02, lent = i => race.unsure && i !== 1 && race.here[i];        // lent: the computer's rider, right after this phone was asleep
         if (lent(race.riders.indexOf(r))) return 0;
@@ -2527,26 +2563,43 @@
         const p = settled(); if (!p || p === G.place) return;
         const first = !G.place; G.place = p; applaud(); if (first && !band('fanfare', p)) jingle(p); ui();
     }
-    function result() { // all three, with their times as they come in
-        const rows = G.race.order().map(({ r }) => ({ r, id: r.id, done: r.done, gone: absent(r, G.race.riders.indexOf(r)), place: r.done ? settled(r) : 0 })), key = JSON.stringify(rows.map(o => [o.id, o.done, o.gone, o.place])); if (key === listed) return; listed = key;
+    const CUP = '<svg viewBox="0 0 13 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffe100" d="M3 0h7v6H9v1H8v1H7v2h2v1h1v1H3v-1h1v-1h2V8H5V7H4V6H3zM0 1h2v1H1v2h1v1h1v1H1V5H0zM11 1h2v4h-1v1h-2V5h1V4h1V2h-1z"/></svg>';
+    const wins = n => { const e = document.createElement('em'); e.className = 'wins'; e.innerHTML = CUP; e.append(String(n)); e.setAttribute('aria-label', n + (n === 1 ? ' win' : ' wins')); return e; };      // a small gold cup, and how many of these races somebody has won
+    function result() { // all three, with their times as they come in, who has won, and how many of these races each has
+        const set = G.net.races, rows = G.race.order().map(({ r }) => { const i = G.race.riders.indexOf(r), place = r.done ? settled(r) : 0; return { r, i, id: r.id, name: calls(i), done: r.done, gone: absent(r, i), place, wins: set.wins[i] + (place === 1 ? 1 : 0) }; }), key = JSON.stringify(rows.map(o => [o.id, o.name, o.done, o.gone, o.place])); if (key === listed) return; listed = key;
+        const firsts = rows.filter(o => o.place === 1); G.won = firsts.map(o => o.i); if (firsts.length) Net.won(G.won); headline(set, rows, firsts);
         three.replaceChildren(...rows.map(o => {
             const li = document.createElement('li'), n = document.createElement('i'), c = small(), b = document.createElement('b'); if (o.r === G.race.player) li.className = 'me'; if (o.place) li.dataset.place = o.place;
-            n.textContent = o.place || ''; head(c, o.id); b.textContent = NAMES_OF[o.id]; let t = dots(); if (o.done || o.gone) { t = document.createElement('span'); t.textContent = o.done ? o.done.toFixed(2) : '-'; } t.classList.add('time'); li.append(n, c, b, t); return li;
+            n.textContent = o.place || ''; head(c, o.id); b.textContent = o.name; let t = dots(); if (o.done || o.gone) { t = document.createElement('span'); t.textContent = o.done ? o.done.toFixed(2) : '-'; } t.classList.add('time'); li.append(n, c, b, t); if (set.of > 1) li.append(wins(o.wins)); return li;
         }));
     }
+    // One line under your own place: who has won, and which of how many races it was. After the last one: who has won the most of them
+    function headline(set, rows, firsts) {
+        const mine = o => o.r === G.race.player, others = firsts.filter(o => !mine(o)).map(o => o.name).join(' & '), last = set.of > 1 && set.k === set.of && firsts.length > 0, most_ = Math.max(...rows.map(o => o.wins)), best = rows.filter(o => o.wins === most_), nth = set.of > 1 ? 'RACE ' + set.k + ' OF ' + set.of : '';
+        const text = last ? (best.length > 1 ? 'IT IS A TIE! ' + most_ + ' OF ' + set.of + ' EACH' : (mine(best[0]) ? 'YOU WIN' : best[0].name + ' WINS') + ' THE CUP! ' + most_ + ' OF ' + set.of) : [others && others + (firsts.some(mine) ? ' WON TOO!' : ' WON!'), nth].filter(Boolean).join('  ');
+        $('won').textContent = text; $('won').hidden = !text; $('won').classList.toggle('cup', last);
+    }
+    const PENCIL = '<svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffe100" d="M6 0h1v1h1v1h1v1H8v1H7V3H6V2H5V1h1zM4 2h1v1h1v1h1v1H6v1H5v1H4v1H3V7H2V6H1V5h1V4h1V3h1z"/><path fill="#fff" d="M0 6h1v1h1v1h1v1H0z"/></svg>';
+    // How many races: a touch goes on to the next number, and all begin at nought. While some of them are ridden it says which one comes next, and the first touch begins them anew
+    // What was touched stands there at once, and the next touch goes on from it, even when the line is slow and it hasn't come back yet
+    let wish = 0, wishTill = 0; const wished = () => wish && performance.now() < wishTill && Net.room.state === 'in' ? { of: wish, k: 0, w: [0, 0, 0], b: 0 } : Net.room.cup;
+    const other_races = () => { const { of, k } = wished(), all = SnowNet.RACES, next = k ? of : all[(all.indexOf(of) + 1) % all.length]; if (Net.races(next)) { wish = next; wishTill = performance.now() + 1200; waiting_room(); } };
     function waiting_room() {
         const room = Net.room, ready = Net.ready(), taken = Net.taken(), mine = Net.mine({}), say = invited ? '' : { full: 'THIS RACE IS FULL', off: 'NO CONNECTION', old: 'PLEASE LOAD THE PAGE AGAIN' }[room.state] || '';
-        const key = JSON.stringify([room, ready, taken, mine, copied, !!rig]); if (key === drawn || !rig) return; drawn = key;
-        const people = room.people.length ? room.people : [{ id: mine, skill: opt.skill, at: 'lobby', me: true }];
+        const set = wished(), key = JSON.stringify([room, set, ready, taken, mine, copied, !!rig]); if (key === drawn || !rig) return; drawn = key;
+        const people = room.people.length ? room.people : [{ id: mine, name: opt.player, skill: opt.skill, at: 'lobby', me: true }];
         if (room.link && room.link !== linked && window.SnowQR) { linked = room.link; window.SnowQR.draw($('qr'), linked, { dark: '#141a44' }); }
         $('seats').replaceChildren(...[0, 1, 2].map(k => {
             const li = document.createElement('li'), p = people[k], c = small(), b = document.createElement('b'); if (!p) { li.className = 'free'; b.textContent = 'WAITING'; li.append(b, dots()); return li; }
-            if (p.me) li.className = 'me'; head(c, p.id); b.textContent = NAMES_OF[p.id]; li.append(c, b); if (p.at === 'race') li.append(dots()); else li.insertAdjacentHTML('beforeend', flakes(SKILLS.indexOf(p.skill) + 1)); return li;
+            head(c, p.id); b.textContent = p.name || (p.me ? 'YOUR NAME?' : NAMES_OF[p.id]); li.append(c, b); if (p.at === 'race') li.append(dots()); else li.insertAdjacentHTML('beforeend', flakes(SKILLS.indexOf(p.skill) + 1)); if (set.k && set.w[p.seat]) li.append(wins(set.w[p.seat]));
+            if (p.me) { li.className = p.name ? 'me' : 'me ask'; const e = document.createElement('button'); e.type = 'button'; e.innerHTML = PENCIL; e.setAttribute('aria-label', p.name ? 'Your name: ' + p.name : 'What is your name?'); e.onclick = q => ask({}, !q.detail); li.append(e); }      // the whole of it is a button: touch yourself to say what you are called
+            return li;
         }));
         for (const { id, b, c } of faces) { if (!b.dataset.drawn) { head(c, id); b.dataset.drawn = 1; } b.disabled = taken.includes(id); b.setAttribute('aria-pressed', String(id === mine)); }
         for (const { id, b } of stairs) b.setAttribute('aria-pressed', String(id === opt.skill));
-        $('lobbyhill').textContent = S.LEVELS[room.hill].name; $('lobbygo').disabled = !ready; $('sharesay').textContent = copied ? 'COPIED' : SENDING; $('scan').textContent = room.state === 'in' ? 'SCAN TO JOIN' : '...';
-        $('lobbysay').hidden = !say; $('lobbywhy').textContent = say; if (say) $('tapin').hidden = true;
+        $('lobbyhill').textContent = S.LEVELS[room.hill].name; $('lobbygo').disabled = !ready; const going = set.k > 0 && set.k < set.of; $('racesno').textContent = going ? set.k + 1 + ' OF ' + set.of : set.of; $('racessay').textContent = going || set.of === 1 ? 'RACE' : 'RACES'; $('lobbyraces').classList.toggle('going', going); $('lobbyraces').disabled = room.state !== 'in' || people.some(p => p.at === 'race'); $('lobbyraces').setAttribute('aria-label', going ? 'Race ' + (set.k + 1) + ' of ' + set.of + '. Begin anew' : 'How many races? ' + set.of);
+        $('sharesay').textContent = copied ? 'COPIED' : SENDING; $('scan').textContent = room.state === 'in' ? 'SCAN TO JOIN' : '...';
+        $('lobbysay').hidden = !say; $('lobbywhy').textContent = say; if (say) $('tapin').hidden = true; if (say && !naming.hidden && room.state !== 'off') { unask(); ui(); }
     }
     function peek() { // three times a second while a room is open, and whenever something in it has changed
         if (!Net.can) return; const { state, code } = Net.room, home = !!G.net && G.mode === 'done';
@@ -2557,7 +2610,7 @@
         $('again').disabled = $('next').disabled = home && !Net.ready() && !lonely(); if (home) result();
     }
     function together() { // ui() asks for it
-        const net = !!G.net; hall.hidden = !G.lobby; three.hidden = !(net && G.mode === 'done'); if (!net) figure.hidden = true; for (const e of [hall, figure]) e.inert = !wall.hidden || !naming.hidden;
+        const net = !!G.net; hall.hidden = !G.lobby; three.hidden = !(net && G.mode === 'done'); if (three.hidden) $('won').hidden = true; if (!net) figure.hidden = true; for (const e of [hall, figure]) e.inert = !wall.hidden || !naming.hidden;
         if ($('choose')) $('choose').hidden = $('skill').hidden;
         $('paused').classList.toggle('net', net); $('end').classList.toggle('net', net); $('over').hidden = net; $('pausedsay').textContent = net ? 'STILL RACING!' : 'PAUSED'; $('outsay').textContent = net ? 'LEAVE' : 'MAIN MENU'; changesay.innerHTML = net ? 'LOBBY' : plainsay;
         peek(); stay();
@@ -2581,7 +2634,9 @@
     $('together').onclick = () => { if (performance.now() < quiet) return; audio(); enter(Date.now() < backTill ? back : '', true); };
     $('share').onclick = share; $('hillback').onclick = () => { audio(); other_hill(-1); }; $('hillon').onclick = () => { audio(); other_hill(1); };
     $('lobbygo').onclick = () => { audio(); Net.go(Net.room.hill); }; $('lobbyout').onclick = leave; $('anyway').onclick = () => { leave(); quiet = 0; start(); };
-    $('tapin').onclick = () => { audio(); $('tapin').hidden = true; const code = invited; invited = ''; if (code) into(code); quiet = performance.now() + 450; };
+    $('lobbyraces').onclick = () => { audio(); other_races(); };
+    // Whoever comes by a link says first what he is called, and is only then in the room: so nobody starts while he is still typing
+    $('tapin').onclick = () => { const join = () => { $('tapin').hidden = true; const code = invited; invited = ''; if (code) { Net.mine({ name: opt.player }); into(code); } quiet = performance.now() + 450; }; if (opt.player) { audio(); join(); } else ask({ then: join }); };
 
     // ── the loop: fixed 60 Hz ticks, drawn between them at whatever rate the screen has ──────
     let then = 0, clock = 0;

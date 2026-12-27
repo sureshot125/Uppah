@@ -50,7 +50,7 @@
     const glow = (s, x, y, r, a) => { let k = 0; while (k < 5 && HALOS[k + 1] <= r + 1) k++; HALO.alpha = a; s.put(HALOES[k], x, y, HALO); };      // the light round a lamp: one picture, seen through
     const inSight = (s, x) => x > s.W * 0.31 && x < s.W - 20;        // right of the rider's own balloon
 
-    // ── 5. SNORE HILL ────────────────────────────────────────────────────────────────────────
+    // ── 5. NAP TIME ──────────────────────────────────────────────────────────────────────────
     // The giant. All of him is in one row, measured from his heels: feet 0, belly 330, chin 640. He is as far
     // off as the mountains, so he slides by as slowly as they do: first the belly, then the beard, then the face.
     const TILT = 14 * Math.PI / 180, HEAD = [642, -76], TC = Math.cos(TILT) * 0.86, TS = Math.sin(TILT) * 0.86, faceX = (a, b) => HEAD[0] + a * TC - b * TS, faceY = (a, b) => HEAD[1] + a * TS + b * TC;      // from his upright face to where it lies on the pillow

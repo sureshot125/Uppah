@@ -63,8 +63,8 @@ Reckoned, not measured: ten messages a second from each phone, and one `ping` ev
 
 ## What it can see
 
-- The code of the room and a token each tab makes up for itself. No names, no accounts.
-- What the phones tell each other: character, difficulty, hill, where each rider is and what is thrown. It does not look at it.
+- The code of the room and a token each tab makes up for itself. No accounts.
+- What the phones tell each other: the name somebody has typed in, if any, character, difficulty, how many races and who has won them, hill, where each rider is and what is thrown. It does not look at it.
 - Cloudflare sees the phones' internet addresses, as every web server does.
 
 Nothing is stored: seat and token hang on the open connection and are gone with it. Who sat where is remembered for a few seconds, so that whoever loses the Wi-Fi gets his seat back. Logging is switched off in `wrangler.jsonc`. Cloudflare counts all the same how much each Worker is used, for its own charts in the account, and the codes of rooms can stand there for some weeks.

@@ -27,7 +27,7 @@ After the line everyone slides on in the order they finished until you pick AGAI
 
 **Best times**: the cup in the top left corner of the first page, the finish and the pause menu. There is one page for each hill, with the best time of each player, the character they rode as, and the most bells they rang there. Easy has pages of its own. A run counts if you rode it yourself at full speed.
 
-**Players** are names, not accounts: up to ten letters, typed in once or picked from those used before. The tag below the cup says who is playing. At the finish it is about the race just ridden, so a phone can go round. Whoever gives no name is on the board as NAME?, once for each character, and so are the times from before there were names. Touch any line to say whose it is; if that player was quicker already, the quicker time stays. Everything on the board, names and all, is kept on this device, in the browser's own storage, and sent nowhere, not even to the others in a race together.
+**Players** are names, not accounts: up to ten letters, typed in once or picked from those used before. The tag below the cup says who is playing. At the finish it is about the race just ridden, so a phone can go round. Whoever gives no name is on the board as NAME?, once for each character, and so are the times from before there were names. Touch any line to say whose it is; if that player was quicker already, the quicker time stays. Everything on the board, names and all, is kept on this device, in the browser's own storage. Only in a race together is your name sent, to the others in it, and nobody keeps it.
 
 ## Easy, normal, hard
 
@@ -43,13 +43,17 @@ The course, the treats and the speed limits are the same on all three. Best time
 
 Two or three people, each on their own phone, race the same hill at the same moment. They hear each other through a small relay at Cloudflare (see [relay/](relay/README.md)); its address stands in `RELAY` at the top of `net.js`. The button PLAY TOGETHER only shows on the game's own page, https://sureshot125.github.io/Uppah/games/snow-race/, for the relay lets no other one in. With `RELAY = ''` there is no button, and the game is as it always was, for one.
 
-One presses PLAY TOGETHER and holds up the square code; the others scan it with the camera and tap TAP TO JOIN. TEXT A LINK does the same for somebody who isn't there: it opens the phone's own list of what it can send with, and the message says who wants to race. (On a computer the button says SHARE LINK or COPY LINK.) Whoever sends it may be away from the page while writing; both have to be there for GO! In the waiting room everybody picks a character and their own difficulty, somebody picks the hill, and anybody presses GO! With two people Frosty rides as the third; with three he has the day off.
+One presses PLAY TOGETHER and holds up the square code; the others scan it with the camera and tap TAP TO JOIN. TEXT A LINK does the same for somebody who isn't there: it opens the phone's own list of what it can send with, and the message says who wants to race. (On a computer the button says SHARE LINK or COPY LINK.) Whoever sends it may be away from the page while writing; both have to be there for GO! Whoever hasn't got a name yet is asked for one: the first one as the room opens, the others before they are in it, so that nobody presses GO! while they are still typing. It can be left out, and then you are called what your character is called; touch your own place in the waiting room to change it. In the waiting room everybody picks a character and their own difficulty, somebody picks the hill, and anybody presses GO! With two people Frosty rides as the third; with three he has the day off.
+
+The title of the hill stands over the 3, 2, 1. In the race everybody has their name over their head, yours in gold over the arrow, and whoever is out of the picture has it under the face at the edge. At the finish it says who has won.
+
+**How many races:** the button beside GO! goes through 1, 3, 5, 7 and 10; it begins with 3. Every win is a small gold cup beside the name, AGAIN and the next hill go on counting, and after the last race it says who wins the cup, or that it is a tie. Then as many begin again. Frosty can win too. Whoever sits a race out, or leaves and is somebody else when they come back, begins at nought. While the races are on, the button says which one comes next, and a touch begins them anew.
 
 - Your own rider is worked out on your own phone, so a press answers at once, however slow the line is.
 - What is thrown at you is decided on your phone, with your own difficulty: a child on Easy keeps the help and the longer peace of Easy while somebody else rides on Hard.
 - There is no pausing the others. The button in the corner has RESUME and LEAVE, and the race goes on behind it. A phone that loses its line or goes to sleep comes back into its own place.
 - The place at the finish shows as dots until it is certain. Times count for the board as always.
-- No names, no accounts, no chat, and nobody to meet by chance: who hasn't got the code can't come in. What the relay gets to see stands in [its own page](relay/README.md#what-it-can-see).
+- No accounts, no chat, and nobody to meet by chance: who hasn't got the code can't come in. What the relay gets to see stands in [its own page](relay/README.md#what-it-can-see).
 
 To try it on your own computer, without Cloudflare: `node relay/local.mjs`, and open `http://localhost:8787/?relay=8787` in two windows.
 
@@ -63,7 +67,7 @@ The first four bring something new; the last two put it together.
 | 2 Peppermint Pig Farm | 625 m | creeks, stepping stones, big rolling snowballs | 55 s | 70 s | 79 s |
 | 3 Wrong Hat | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
 | 4 Moose Lake | 591 m | a fork: the bridge or the ice | 51 s | 64 s | 74 s |
-| 5 Snore Hill | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |
+| 5 Nap Time | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |
 | 6 Home Time | 671 m | one tune three times, each time quicker | 57 s | 73 s | 85 s |
 
 What helps, and what doesn't:

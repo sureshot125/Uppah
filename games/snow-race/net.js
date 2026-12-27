@@ -6,12 +6,15 @@
 // Whatever comes in is from outside: it is looked at before it is used, and a broken message is as good as none.
 //
 //   { me: { id, skill, at, v, n, hill, p, g, q } }  who I am. n: the last race I know of; p: 1 if somebody has picked that hill; g: the race I am in, or have finished, 0 for none; q: and who are you?
+//         name: what he is called, '' if he hasn't said; cup: how the races stand, { of, k, w, b, c }, so that whoever comes later, or was away, knows it too
 //   { hill }                                        the hill for all. The last one counts
-//   { go: { n, seed, hill, seats } }                a race begins. The first one with the next number counts
+//   { races }                                       so many races from now on, beginning at nought. The last one counts
+//   { go: { n, seed, hill, seats, cup } }           a race begins. The first one with the next number counts. cup: { of, k, w, b }, it is race k of so many, and who has won how many of them before
 //   { r: [[seat, report], ...], n }                 the riders worked out on this phone
 //   { i: [item, ...], n }                           what is being thrown
 //   { f: [[seat, report], ...], n }                 finishes of others, for somebody who was away
 //   { bye: 1 }                                      I am leaving, and not coming back into this race
+// name, cup and races came later. Whoever doesn't know them yet passes over them, and can race all the same.
 (function (root) {
     'use strict';
     const isNode = typeof module === 'object' && module.exports;
@@ -29,6 +32,9 @@
 
     const DONE = S.SENT.indexOf('done'), home = r => r[2][DONE] > 0, turn = r => r[2][r[2].length - 1];             // two things in a report (rules.js, pack) that have to be known here: is he home, and how often has he changed phones
     const whole = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, isSeat = x => whole(x, 0, 2), thing = x => !!x && typeof x === 'object' && !Array.isArray(x), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
+    // How the races stand. of: so many there are; k: so many have begun; w: who has won how many, by seat; b: and the computer rider; c: how new this is: twice the number of the last race, and one more once that one is counted
+    const RACES = [1, 3, 5, 7, 10], MOST = 20, fair = c => thing(c) && whole(c.of, 1, MOST) && whole(c.k, 0, c.of) && Array.isArray(c.w) && c.w.length === 3 && c.w.every(x => whole(x, 0, c.k)) && whole(c.b, 0, c.k), fresh = (of, c) => ({ of, k: 0, w: [0, 0, 0], b: 0, c });
+    const called = S.called || (s => typeof s === 'string' ? s.trim().toUpperCase().slice(0, 10) : '');      // a phone may still have the rules of yesterday beside this file of today
     const within = (x, a, b) => typeof x === 'number' && x >= a && x <= b;      // false for NaN
 
     // One player's side of it. env: other clocks, sockets and storage, for tests
@@ -53,10 +59,11 @@
         let code = '', state = 'off', seat = -1, who = '', timer = null;
         let ws = null, hello = false, wsAt = 0, waiting = -1, pinged = 0, tries = 0, nextAt = 0, lostAt = -1, ever = false;       // hello: the relay has said hi on this socket; waiting: since when a ping has had no answer; lostAt: since when there has been no line
         let beatAt = 0, unseen = false, sent = 0, sentIn = 0;
-        const me = { id: PEOPLE[0], skill: 'normal', at: 'lobby' };
+        const me = { id: PEOPLE[0], skill: 'normal', at: 'lobby', name: '' };
+        let cup = fresh(RACES[1], 0), base = null, askCup = 0, off = ['', '', ''];       // base: how it stood when this race began; askCup: until then somebody else may know better; off: who sat on that seat before, now that he has gone
         let last = 0, g = 0, f = 0, hill = 0, sure = false, picked = false, askHill = false, picks = 0, owed = false, old = false, goAt = -1e9, saidGo = -1e9, homeAt = -1e9, wokeAt = -1e9, goes = [], counted = false;      // picked: somebody has touched that hill, it isn't only the one a page begins with; owed: I have, and the others don't know it yet; counted: I know how many races there have been in this room
         let mute = false, ask = false, meAt = -1e9;                             // mute: my last word about myself has not gone out yet
-        let P = [null, null, null];                                             // the others by seat: { here, id, skill, at, g, known, since, spoke, told, outAt }
+        let P = [null, null, null];                                             // the others by seat: { here, id, name, skill, at, g, known, since, spoke, told, outAt }
         let shown = '';
 
         // the race: which seat is which place, who works out the computer rider, and everybody's finish
@@ -89,10 +96,10 @@
             const got = cast(), people = [];
             if (code) SEATS.forEach(s => {
                 const p = P[s];
-                if (s === seat) people.push({ seat: s, id: got[s], skill: me.skill, at: me.at, here: true, me: true });
-                else if (p && p.id && (p.here && p.known || start && start.seats.includes(s) && s !== robot && !left.has(s))) people.push({ seat: s, id: got[s] || p.id, skill: p.skill, at: p.at, here: p.here, me: false });
+                if (s === seat) people.push({ seat: s, id: got[s], name: me.name, skill: me.skill, at: me.at, here: true, me: true });
+                else if (p && p.id && (p.here && p.known || start && start.seats.includes(s) && s !== robot && !left.has(s))) people.push({ seat: s, id: got[s] || p.id, name: p.name, skill: p.skill, at: p.at, here: p.here, me: false });
             });
-            return { code, link: link(), seat, state, people, hill, n: last };
+            return { code, link: link(), seat, state, people, hill, n: last, cup: { of: cup.of, k: cup.k, w: cup.w, b: cup.b } };
         }
         function tell() { const v = view(), k = JSON.stringify(v); if (k === shown) return; shown = k; Net.room = v; call('room'); }
 
@@ -108,7 +115,7 @@
         function say(question) { mute = true; ask = ask || !!question; speak(); }
         function speak() {
             const t = now();
-            if (!mute || t - meAt < BEAT || !send({ me: { id: me.id, skill: me.skill, at: me.at, v: VERSION, n: last, hill: sure && !askHill ? hill : -1, p: picked ? 1 : 0, g, q: ask ? 1 : 0 } })) return;
+            if (!mute || t - meAt < BEAT || !send({ me: { id: me.id, skill: me.skill, at: me.at, v: VERSION, n: last, hill: sure && !askHill ? hill : -1, p: picked ? 1 : 0, g, q: ask ? 1 : 0, name: me.name, cup } })) return;
             mute = ask = false; meAt = t;
         }
 
@@ -157,7 +164,7 @@
             }
             settle(); tell();
         }
-        const nobody = t => ({ here: true, id: '', skill: 'normal', at: 'lobby', g: 0, known: false, since: t, spoke: t, told: -1e9, outAt: 0, homeAt: -1e9 });
+        const nobody = t => ({ here: true, id: '', name: '', skill: 'normal', at: 'lobby', g: 0, known: false, since: t, spoke: t, told: -1e9, outAt: 0, homeAt: -1e9 });
         function greeted(h, t) {
             if (!thing(h) || !isSeat(h.seat) || !Array.isArray(h.seats)) return;
             hello = true; ever = true; seat = h.seat; state = 'in'; lostAt = -1; P[seat] = null; picks = 0; bossAt = t; missing = -1;
@@ -165,21 +172,23 @@
             SEATS.forEach(s => { if (s === seat) return; if (h.seats.includes(s)) comes(s, t); else if (P[s] && P[s].here) went(s, t); });
             const others = SEATS.some(s => P[s] && P[s].here); if (!others) sure = counted = true;       // whoever is first has his hill, and tells the others
             askHill = others && !owed; if (owed) choose();                      // the last one counts, and that is mine
+            askCup = others ? t + SILENT : 0;
             say(true);
         }
         function comes(s, t) { const p = P[s] = P[s] || nobody(t); p.here = true; p.known = false; p.since = p.spoke = t; p.outAt = 0; }
         function came(s, t) { if (s === seat) return; comes(s, t); say(); }
-        function went(s, t) { const p = P[s]; if (!p || s === seat) return; p.here = p.known = false; p.outAt = t; if (!start || !start.seats.includes(s) || left.has(s)) P[s] = null; }
+        function went(s, t) { const p = P[s]; if (!p || s === seat) return; if (p.known) off[s] = p.name || p.id; p.here = p.known = false; p.outAt = t; if (!start || !start.seats.includes(s) || left.has(s)) P[s] = null; }
 
         // ── what the others say ──────────────────────────────────────────────────────────────
         function heard(s, m, t) {
             if (s !== seat && !P[s]) came(s, t);
-            const go = own(m, 'go'), top = own(m, 'hill');
+            const go = own(m, 'go'), top = own(m, 'hill'), races = own(m, 'races');
             if (go !== undefined) return begin(go, t);
             if (top !== undefined) { if (!whole(top, 0, HILLS - 1)) return; if (s === seat && --picks > 0 || owed) return; picks = Math.max(0, picks); hill = top; sure = picked = true; askHill = false; return; }
+            if (races !== undefined) { if (whole(races, 1, MOST)) { cup = fresh(races, 2 * last + 1); askCup = 0; } return; }
             if (s === seat) return;
             if (own(m, 'me') !== undefined) return person(s, m.me, t);
-            if (own(m, 'bye') !== undefined) return quit(s);
+            if (own(m, 'bye') !== undefined) { if (P[s].known) off[s] = P[s].name || P[s].id; return quit(s); }
             if (Array.isArray(own(m, 'r'))) P[s].spoke = t;
             if (!start || own(m, 'n') !== start.n || !g || !start.seats.includes(s) || s === robot) return;
             if (!race) { early.push([s, m]); if (early.length > 90) early.splice(early.findIndex(e => !e[1].i) < 0 ? 0 : early.findIndex(e => !e[1].i), 1); return; }      // he was quicker with his 3, 2, 1 than I am
@@ -192,7 +201,11 @@
             if (!PEOPLE.includes(m.id) || !SKILLS.includes(m.skill) || !ATS.includes(m.at) || !whole(m.n, 0, 1e9) || !whole(m.g, 0, 1e9) || !whole(m.hill, -1, HILLS - 1)) return;
             if (counted && m.n > last + 1000) return; counted = true;           // nobody misses so many: that is no count, and the next race could never have a number that all believe
             if (m.n > last && me.at === 'race' && g === last && t - wsAt > COUNT) return;            // while I ride and hear everybody I can't have missed a GO: that is a mistake, or a lie
-            const p = P[s]; p.known = true; p.id = m.id; p.skill = m.skill;
+            const p = P[s]; p.known = true; p.id = m.id; p.skill = m.skill; p.name = called(own(m, 'name')); if (start && m.g === start.n && start.seats.includes(s) && s !== robot && !left.has(s)) start.names[start.seats.indexOf(s)] = p.name;
+            stands(own(m, 'cup'), m.n, t, me.at === 'lobby' && m.at === 'done' && m.g === last);
+            if (off[s]) { if (off[s] !== (p.name || cast()[s]) && cup.w[s]) wins(w => { w[s] = 0; }); off[s] = ''; }        // somebody else sits there now, and he begins at nought. cast: without a name he is known by whom he rides as, not by whom he would like to
+            const was = p.name && t - p.since < 60000 ? off.findIndex((o, k) => k !== s && k !== seat && o === p.name && !(P[k] && P[k].here)) : -1;
+            if (was >= 0) { off[was] = ''; if (cup.w[was]) wins(w => { w[s] = Math.min(cup.k, w[s] + w[was]); w[was] = 0; }); }        // the same one on another seat, in a new tab: what he has won comes along
             if (m.n >= last) { if (p.at === 'race' && m.at === 'done') p.homeAt = t; p.at = m.at; p.g = m.g; }     // otherwise he said it before he heard the last GO, and he is racing by now
             if (m.n > last) { last = m.n; say(); }                              // there was a GO that I missed. The next one counts for me too
             // Whoever comes asks the others for the hill. But one that somebody has picked is not given up for one that nobody has: he may have come while I was away
@@ -206,6 +219,11 @@
                 for (const one of list) send({ f: [one], n: start.n });         // he may have missed somebody's finish, and that one may be gone by now
             }
         }
+        const wins = change => { const on = c => { const w = c.w.slice(); change(w); return { ...c, w }; }; cup = on(cup); if (base) base = on(base); say(); };
+        // Somebody says how the races stand. The newest word counts, and one that is as new as mine right after I came in, or if he is still looking at the finish (saw) and I am not: he may know by now that somebody else was first
+        function stands(c, n, t, saw) { if (fair(c) && whole(c.c, 0, 2 * n + 1) && (c.c > cup.c || c.c === cup.c && (t < askCup || saw && c.k === cup.k))) cup = { of: c.of, k: c.k, w: c.w.slice(), b: c.b, c: c.c }; }
+        // The next race: one more of these, or the first of as many again
+        const onward = () => cup.k < cup.of ? { of: cup.of, k: cup.k + 1, w: cup.w, b: cup.b } : { of: cup.of, k: 1, w: [0, 0, 0], b: 0 };
         // He is out of this race and won't be back. If he has finished it, he has finished it
         function quit(s) {
             if (P[s]) { if (P[s].at === 'race') P[s].at = 'lobby'; }
@@ -222,6 +240,7 @@
             if (some.length < 2 || !some.every((id, k) => PEOPLE.includes(id) && some.indexOf(id) === k) || Object.keys(go.seats).length !== some.length) return;
             goes = goes.filter(x => t - x < 3000); if (goes.length > 2) return;     // after a sleep there may be two or three at once. More than that is somebody who wants to block this phone
             goes.push(t); last = go.n; hill = go.hill; sure = picked = true; askHill = owed = false; goAt = t;
+            const now_ = own(go, 'cup'); cup = { ...(fair(now_) && now_.k ? { of: now_.of, k: now_.k, w: now_.w.slice(), b: now_.b } : onward()), c: 2 * go.n }; base = cup; askCup = 0;
             SEATS.forEach(s => { if (P[s] && ids[s]) { P[s].at = 'race'; P[s].g = go.n; P[s].spoke = t; } });
             if (!ids[seat]) return;                                             // not for me: I wait for the next one
             const rest = SEATS.filter(s => s !== seat), seats = [rest[0], seat, rest[1]], first = SEATS.find(s => ids[s] && (s === seat || P[s] && P[s].here));
@@ -229,7 +248,8 @@
             boss = { seat: first, term: 0 }; bossAt = t; missing = -1;
             race = null; left = new Set(); finals = {}; early = []; out = []; aims = new Map();
             g = go.n; f = 0; me.at = 'race';
-            start = Net.start = { n: go.n, seed: go.seed, hill: go.hill, me: ids[seat], skill: me.skill, ids: seats.map(s => ids[s] || ROBOT), here: seats.map(s => s === seat || s === robot && first === seat), seats, mark: seat };
+            start = Net.start = { n: go.n, seed: go.seed, hill: go.hill, me: ids[seat], skill: me.skill, ids: seats.map(s => ids[s] || ROBOT), here: seats.map(s => s === seat || s === robot && first === seat), seats, mark: seat,
+                names: seats.map(s => s === seat ? me.name : s !== robot && P[s] ? P[s].name : ''), races: { of: base.of, k: base.k, wins: seats.map(s => s === robot ? base.b : base.w[s]) } };
             say(); Net.room = view(); call('go');
         }
         // Somebody is on the hill: not done, not away, and not asleep. Right after a GO nobody has anything to say yet
@@ -379,6 +399,7 @@
 
         function clear() {
             hang(); rest(); code = ''; state = 'off'; seat = -1; ever = false; lostAt = -1; tries = 0; last = g = f = picks = 0; sure = picked = askHill = owed = old = mute = ask = false; goAt = saidGo = meAt = homeAt = -1e9; goes = []; counted = false; me.at = 'lobby'; unseen = false; sent = 0; sentIn = 0;
+            cup = fresh(cup.of, 0); base = null; askCup = 0; off = ['', '', ''];
             P = [null, null, null]; start = race = Net.start = null; robot = -1; boss = { seat: -1, term: 0 }; left = new Set(); finals = {}; early = []; out = []; aims = new Map();
         }
 
@@ -403,22 +424,32 @@
         // What I am. at: 'lobby' takes me out of the race, or back from it if I have finished; the rest net.js knows by itself
         Net.mine = o => guard(() => {
             if (!thing(o)) return me.id;
-            const was = me.id + me.skill + me.at;
+            const was = [me.id, me.skill, me.at, me.name].join('|');
             if (PEOPLE.includes(o.id) && !Net.taken().includes(o.id)) me.id = o.id;
             if (SKILLS.includes(o.skill)) me.skill = o.skill;
+            if (typeof o.name === 'string') { me.name = called(o.name); if (start) start.names[1] = me.name; }
             if (o.at === 'lobby' && me.at !== 'lobby') { me.at = 'lobby'; if (!f) { g = 0; start = race = Net.start = null; robot = -1; finals = {}; out = []; early = []; } }
-            if (was !== me.id + me.skill + me.at) say();
+            if (was !== [me.id, me.skill, me.at, me.name].join('|')) say();
             tell(); return me.id;
         });
         Net.taken = () => cast().filter((id, s) => id && s !== seat && !(seat < 0 && s === 1));
         const choose = () => { if (send({ hill }, true)) { picks++; owed = false; } };      // if there is no line just now, as soon as there is
         Net.pick = h => { if (!whole(h, 0, HILLS - 1)) return; hill = h; sure = picked = true; askHill = false; owed = !!code; if (owed) choose(); tell(); };
+        // So many races from now on, and nobody has won one yet. Without a line it can't be said, and nothing changes
+        Net.races = of => whole(of, 1, MOST) && send({ races: of }, true);
+        // Who was first in the race of Net.start, by their places here, once that is certain. It may be said again, and again otherwise. Every phone counts for itself, and all of them come to the same
+        Net.won = firsts => guard(() => {
+            if (!start || !base || start.n !== last || g !== start.n || cup.k !== base.k || !Array.isArray(firsts)) return;       // cup.k: somebody has begun anew since
+            const has = s => firsts.includes(start.seats.indexOf(s)) ? 1 : 0, now_ = { of: base.of, k: base.k, w: SEATS.map(s => base.w[s] + (s === robot ? 0 : has(s))), b: base.b + (robot >= 0 ? has(robot) : 0), c: 2 * start.n + 1 };
+            if (JSON.stringify(now_) !== JSON.stringify(cup)) { cup = now_; say(); tell(); }
+        });
         // Would a GO count now? For the button
         Net.ready = () => !!party(now());
         Net.go = h => {
             const t = now(), all = party(t); if (!all || t - saidGo < 1000) return false;
-            const got = cast(), seats = {}; for (const s of all) seats[s] = got[s];
-            const ok = send({ go: { n: last + 1, seed: world('crypto').getRandomValues(new Uint32Array(1))[0] % 1e9, hill: whole(h, 0, HILLS - 1) ? h : hill, seats } }, true); if (ok) saidGo = t;
+            const got = cast(), seats = {}, next = onward(); for (const s of all) seats[s] = got[s];
+            next.w = SEATS.map(s => all.includes(s) ? next.w[s] : 0); if (all.length > 2) next.b = 0;        // whoever sits one out, or has gone, begins at nought if he comes again
+            const ok = send({ go: { n: last + 1, seed: world('crypto').getRandomValues(new Uint32Array(1))[0] % 1e9, hill: whole(h, 0, HILLS - 1) ? h : hill, seats, cup: next } }, true); if (ok) saidGo = t;
             return ok;
         };
         // The race that was made of Net.start. What came in before is handed over now
@@ -434,6 +465,6 @@
         return Net;
     }
 
-    const api = make({}); api.make = make; api.PEOPLE = PEOPLE;
+    const api = make({}); api.make = make; api.PEOPLE = PEOPLE; api.RACES = RACES;
     if (isNode) module.exports = api; else root.SnowNet = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -384,7 +384,7 @@
         // 5. The hill is asleep. First you breathe with it, then you creep past it, and then, whatever you did, it sneezes. Clap it: innnnn - ouuuut (hold, two,
         // three - rest, two, three), then tip-toe, tap, tap, tip-toe, then a - a - CHOO, bump, bump, BUMP
         {
-            name: 'SNORE HILL', rival: 'domdom', scene: { light: [1, 0.74], mist: 0.15, snow: 0.35, wind: 0.2 }, pace: { each: 0.0019, loose: 3.3, ace: [-6.2, -5.6], chaser: [-8, -7.5], great: [0.16, 10], knack: [0.003, 0.05], gentle: 6, leg: 40, stay: 25, ahead: [7.5, 11.5], behind: [-7, -6] }, easy: { gentle: 3, ace: [-5, -6] },
+            name: 'NAP TIME', rival: 'domdom', scene: { light: [1, 0.74], mist: 0.15, snow: 0.35, wind: 0.2 }, pace: { each: 0.0019, loose: 3.3, ace: [-6.2, -5.6], chaser: [-8, -7.5], great: [0.16, 10], knack: [0.003, 0.05], gentle: 6, leg: 40, stay: 25, ahead: [7.5, 11.5], behind: [-7, -6] }, easy: { gentle: 3, ace: [-5, -6] },
             parts: [
                 { from: 0, name: 'THE BLANKET', landmark: 'What you thought was a hill is a belly under a patchwork blanket, going up and down in time with the swells. At an uppah he smacks his lips, or gives one hiccup, and the whole belly wobbles.' },
                 { from: 0.267, name: 'THE BEARD', landmark: 'His beard is the wood you creep through, and an owl sits in his ear with a nightcap on. At every uppah the owl puts a wing to its beak, shh, and the ear twitches. The more you hop, the more his nose wrinkles.' },
@@ -1717,6 +1717,9 @@
         return tick => { while (i < edges.length && edges[i][0] <= tick) held = !!edges[i++][1]; return held; };
     }
 
-    return { SKILLS, HELP, ITEMS, grade, rollerX, waterAt, floeAt, BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, LEVELS, CAST, FAMILY, RIVALS, plug, tuned, bodied, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
+    // A player is a name: at most ten letters, all of them capitals, and nothing in it that can't be seen. The page asks here when somebody types one in, and net.js when one comes from another phone
+    const called = s => typeof s === 'string' ? [...s.normalize('NFC').toUpperCase().normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, 10).join('').trim() : '';
+
+    return { called, SKILLS, HELP, ITEMS, grade, rollerX, waterAt, floeAt, BODY, DT, STEP, RUNOUT, TUNE, HILLS, TRIALS, LEVELS, CAST, FAMILY, RIVALS, plug, tuned, bodied, heapAt, fall, clamp, lerp, smooth, rng, gauss, makeCourse, groundY, slopeAt, onDeck, onIce,
         SENT, NEWS, ghost, wants, makeRider, stepRider, makeBot, Race, replayer };
 });

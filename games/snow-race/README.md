@@ -25,6 +25,8 @@ After the line everyone slides on in the order they finished until you pick AGAI
 
 **Pause**: the button in the top right corner while you race (or P, or Escape). The menu has RESUME, RESTART LEVEL and MAIN MENU, which is the page with the characters. A tap beside the menu resumes too, and so do Space and Enter; the arrow keys go up and down it. The race comes back slowly for the first moment, until your finger is ready. It also pauses by itself when the page goes out of sight.
 
+**Dan mode**: the pink button on the first page leads to another game, in the App Store. The address stands in `DAN` in `game.js`.
+
 **Best times**: the cup in the top left corner of the first page, the finish and the pause menu. There is one page for each hill, with the best time of each player, the character they rode as, and the most bells they rang there. Easy has pages of its own. A run counts if you rode it yourself at full speed.
 
 **Players** are names, not accounts: up to ten letters, typed in once or picked from those used before. The tag below the cup says who is playing. At the finish it is about the race just ridden, so a phone can go round. Whoever gives no name is on the board as NAME?, once for each character, and so are the times from before there were names. Touch any line to say whose it is; if that player was quicker already, the quicker time stays. Everything on the board, names and all, is kept on this device, in the browser's own storage. Only in a race together is your name sent, to the others in it, and nobody keeps it.

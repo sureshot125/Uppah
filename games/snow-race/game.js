@@ -2429,6 +2429,7 @@
     $('nameform').onsubmit = e => { e.preventDefault(); const name = called($('newname').value); if (name) answer(name, !!from); else $('newname').focus(); };
     $('namingshut').onclick = e => ask(null, !e.detail); let dark = false; naming.onpointerdown = e => { dark = e.target === naming && performance.now() > askedAt + 450; }; naming.onclick = e => { if (e.target === naming && dark) ask(null); }; $('tag').onclick = e => ask({}, !e.detail);
     const after = () => hills()[(G.hill + 1) % hills().length];
+    const DAN = 'https://apps.apple.com/us/app/hello-kitty-island-intro/id6751249993';       // DAN MODE is another game altogether. In the same window: an iPhone opens its App Store over it, and the hill is still there afterwards
     const HOME = /\/games\/snow-race\//.test(location.pathname);      // the page with all the games is two folders up, but only on the games' own site
     function ui(fresh) {
         const done = G.mode === 'done';
@@ -2454,7 +2455,7 @@
         }
     }
     $('again').onclick = () => { if (G.ready) again(); }; $('next').onclick = () => { if (G.ready) next(); }; $('change').onclick = () => { if (G.ready) change(); }; $('mute').onclick = () => setMute(!opt.mute);
-    $('home').onclick = () => { location.href = '../../'; };
+    $('home').onclick = () => { location.href = '../../'; }; $('dan').onclick = () => { if (performance.now() >= quiet) location.href = DAN; };
     $('gear').onclick = () => { if (G.race) togglePanel(panel.hidden); }; $('close').onclick = () => togglePanel(false);
     $('replay').onclick = () => { panel.hidden = true; G.paused = false; replay(); };
     $('restart').onclick = () => { panel.hidden = true; G.paused = false; begin('race', true); };
@@ -2478,8 +2479,9 @@
     const SENDING = !navigator.share ? 'COPY LINK' : matchMedia('(pointer: coarse)').matches ? 'TEXT A LINK' : 'SHARE LINK';       // on the button under the square code: how the way in gets to somebody who isn't here
     let poll = 0, drawn = '', listed = '', linked = '', copied = 0, lock = null, asking = false, invited = '', back = '', backTill = 0, company = 0;       // invited: the room of a link that nobody has tapped on yet; back: the one that was left last, and until when it is still meant; company: when somebody else was last seen in the room
     const twin = Net.can && window.BroadcastChannel ? new BroadcastChannel('snow-race') : null;       // to the other pages of this game in the same browser
-    if (Net.can) { // it stands beside the three steps, over the first cards, where the hill is empty
-        const row = document.createElement('div'); row.id = 'choose'; $('skill').before(row); row.append($('together'), $('skill')); $('together').hidden = false;
+    const row = document.createElement('div'); row.id = 'choose'; $('skill').before(row); row.append($('dan'), $('together'), $('skill'));       // they stand beside the three steps, over the first cards, where the hill is empty
+    if (Net.can) {
+        $('together').hidden = false;
         Net.on = kind => { if (kind === 'go') set_off(); else if (kind === 'room') peek(); };
         addEventListener('hashchange', come_in);
         addEventListener('pagehide', () => Net.close()); addEventListener('pageshow', e => { if (e.persisted && (G.net || G.lobby)) location.reload(); });       // closed for good: the others needn't wait. And if the browser had only put it aside, it comes in anew
@@ -2611,7 +2613,7 @@
     }
     function together() { // ui() asks for it
         const net = !!G.net; hall.hidden = !G.lobby; three.hidden = !(net && G.mode === 'done'); if (three.hidden) $('won').hidden = true; if (!net) figure.hidden = true; for (const e of [hall, figure]) e.inert = !wall.hidden || !naming.hidden;
-        if ($('choose')) $('choose').hidden = $('skill').hidden;
+        $('choose').hidden = $('skill').hidden;
         $('paused').classList.toggle('net', net); $('end').classList.toggle('net', net); $('over').hidden = net; $('pausedsay').textContent = net ? 'STILL RACING!' : 'PAUSED'; $('outsay').textContent = net ? 'LEAVE' : 'MAIN MENU'; changesay.innerHTML = net ? 'LOBBY' : plainsay;
         peek(); stay();
     }

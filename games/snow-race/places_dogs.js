@@ -5,7 +5,7 @@
 //   3 WRONG HAT    they have got hold of two hats, and each has the other's size
 //   4 MOOSE LAKE   felt antlers. Nobody is fooled
 //   5 NAP TIME     the tan one is asleep in his bed, and the other one minds him
-//   6 HOME TIME    they run home with you
+//   6 GOING HOME   they run home with you
 //   and at every finish both of them wait at the flag, again each time round.
 // Both can race as well (Charlie and Coco): whoever does is not here at the same time, and the other one is by himself.
 //

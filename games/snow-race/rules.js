@@ -432,7 +432,7 @@
         // 6. Everything you have learnt, on the way home to supper. One tune, tap, tap, HOLD, three times, each time quicker, and your hops switch the lights
         // on. Clap it: tap, tap, HOOOLD (short, short, long), three times, each time quicker
         {
-            name: 'HOME TIME', rival: 'mario', scene: { light: [0.62, 1], moon: true, snow: 0.3, wind: 0.25 }, pace: { each: 0.0014, loose: 2.45, ace: [-4, 4], chaser: [-5.5, -7], great: [0.29, 10], gentle: 6, leg: 40, stay: 35, ahead: [8.5, 12.5], behind: [-6, -5] }, easy: { gentle: 8, ace: [-4.8, -6] },
+            name: 'GOING HOME', rival: 'mario', scene: { light: [0.62, 1], moon: true, snow: 0.3, wind: 0.25 }, pace: { each: 0.0014, loose: 2.45, ace: [-4, 4], chaser: [-5.5, -7], great: [0.29, 10], gentle: 6, leg: 40, stay: 35, ahead: [8.5, 12.5], behind: [-6, -5] }, easy: { gentle: 8, ace: [-4.8, -6] },
             parts: [
                 { from: 0, name: 'LAST LIGHT', landmark: 'The village, small and dark, down in the valley. At every uppah of yours one more window lights up, with a tiny pling. Somebody down there has heard you.' },
                 { from: 0.256, name: 'THE WOODS', landmark: 'Lanterns on strings between the trees, and a fox who carries one in his teeth. At every uppah the next lantern goes on ahead of you, and the fox hops. Over the brook the lanterns hang on the bridge.' },

@@ -68,7 +68,7 @@ The first four bring something new; the last two put it together.
 | 3 Wrong Hat | 625 m | the two hats, branches full of snow | 53 s | 63 s | 71 s |
 | 4 Moose Lake | 591 m | a fork: the bridge or the ice | 51 s | 64 s | 74 s |
 | 5 Nap Time | 659 m | an avalanche, one snowball at a time | 55 s | 68 s | 77 s |
-| 6 Home Time | 671 m | one tune three times, each time quicker | 57 s | 73 s | 85 s |
+| 6 Going Home | 671 m | one tune three times, each time quicker | 57 s | 73 s | 85 s |
 
 What helps, and what doesn't:
 

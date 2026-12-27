@@ -1,7 +1,7 @@
 // What stands along hills 1 and 2. places.js says how this works, and why only one of them does something at a time.
 //   1 BACK YARD: long johns on the line in the wind, and the dog who would like them; a house where one shutter after another opens, breakfast in the
 //     kitchen window, gnomes up to their hats in the snow, a shed full of sledges. At the line the dog is wearing them. And twice three wooden nutcrackers.
-//   2 PEPPERMINT PIG FARM: cows in woollen hats along the fence, a mill that has frozen up, the farmer with his lantern at the barn door, a gingerbread village, a peppermint pig, and
+//   2 PEPPERMINT PIG FARM: all its animals are peppermint and all its buildings gingerbread. Cows in woollen hats along the fence, a mill that has frozen up, the farmer with his lantern at the barn door, a village, a peppermint pig, and
 //     late in the evening somebody drives past the moon.
 // Nothing here answers an uppah, and what stands on the ground stays there. By itself only a little moves: smoke, breath, a blink, a glow.
 (function (root) {
@@ -172,14 +172,14 @@
             } });
     };
 
-    // Robins on the bird house, and as you come by one more flies in
+    // Robins on the bird house, and as you come by one more flies in. house, bird: their pictures; on the farm the one is of gingerbread and the others are of peppermint
     const SEATS = [[-12, -36], [12, -36], [0, -63], [-24, 0], [22, 0], [30, 0], [-32, 0]];
-    const robins = x => {
+    const robins = (house, bird) => x => {
         const z = -4.8;
         return [bare(x, z, 2), place({ kind: 'robins', x, z, wide: 2, half: 34, sound(s, at) { s.note(1500, at + 0.5, 0.09, 0.03, 'sine', 2100, 0.01); s.note(1700, at + 0.68, 0.1, 0.03, 'sine', 2300, 0.01); },
             draw(s, q) {
-                const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)), was = Math.min(SEATS.length - 1, 2 + q.nth), n = was + q.k; show(s, 'birdhouse', X, y);
-                for (let i = 0; i < n; i++) { const [a, b] = SEATS[i], u = i < was ? 0 : Math.max(0, 1 - s.up / 0.9); show(s, u ? 'robin2' : 'robin1', X + a - Math.round(u * 96), y + b - Math.round(Math.sin(u * 1.6) * 62), !u && a < 0); }
+                const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)), was = Math.min(SEATS.length - 1, 2 + q.nth), n = was + q.k; show(s, house, X, y);
+                for (let i = 0; i < n; i++) { const [a, b] = SEATS[i], u = i < was ? 0 : Math.max(0, 1 - s.up / 0.9); show(s, bird + (u ? 2 : 1), X + a - Math.round(u * 96), y + b - Math.round(Math.sin(u * 1.6) * 62), !u && a < 0); }
             } })];
     };
     const mail = (dx, z) => x => still({ x: x + dx, z, wide: 1.4, draw(s, q) { const X = s.X(q.x, z), y = Math.round(s.Y(q.x, z)); show(s, 'mailbox', X, y); show(s, 'mailflag', X + 15, y - 36); } });      // the flag is up: there is something in it
@@ -318,7 +318,7 @@
             const set = (x, make, wide) => add(put(c, x * end / 587, make, wide, taken)), fled = Math.min(roof + 78, end - 40);      // the metres as they are on the hill of today
             if (m) { taken.push([m.x - 6, m.x + 17]); add(shed(m, c)); }
             // Something happens about every thirty metres. The opening picture: the line, and behind it the house, fast asleep
-            set(7, line([['johns', 0.24], ['johnsb', 0.54], ['johnsc', 0.8]], 7), 8.4); set(15.6, house, 6.8); set(45, robins, 2.6); if (!P.ginger) set(72, gnomes, 4); add(ginger(c, 88, ['hut'], 'man', taken)); set(120, kennel, 3.6); set(152, kitchen, 6.2);
+            set(7, line([['johns', 0.24], ['johnsb', 0.54], ['johnsc', 0.8]], 7), 8.4); set(15.6, house, 6.8); set(45, robins('birdhouse', 'robin'), 2.6); if (!P.ginger) set(72, gnomes, 4); add(ginger(c, 88, ['hut'], 'man', taken)); set(120, kennel, 3.6); set(152, kitchen, 6.2);
             // the line for the second time and for the last, with the dog under it. The nutcrackers. The house is awake
             set(183, line([['sock', 0.1], ['johns', 0.6], ['sock', 0.76], ['johnsc', 0.9]], 7.5, longing), 8.6); set(240, nuts, 6); set(276, house, 6.8); set(306, gnomes, 4); set(335, kitchen, 6.2);
             // the shed roof, and off with the washing: nothing in his way. Then the last breakfast, the nutcrackers once more, and home
@@ -342,9 +342,9 @@
         if (long) s.note(deep ? 98 : 125, at, deep ? 1.25 : 1.1, 0.055, 'sawtooth', deep ? [132, 126, 90] : [172, 164, 112], 0.16); else s.note(deep ? 112 : 142, at, 0.28, 0.045, 'sawtooth', deep ? [124, 92] : [160, 118], 0.04);
         return long;
     };
-    const COWS = ['cowa', 'cowb', 'cowc', 'cowa', 'cowb'];
+    const COWS = ['cowa', 'cowb', 'cowc', 'cowa', 'cowb'];      // white with peppermints on her, pink with peppermints, and striped like a stick of rock
     // Along the fence, all looking at you. As you come by it goes down the row: each lifts her head, and at every herd one more of them has something to say.
-    // At the second the dog from next door has got in among them. He says WOOF
+    // At the second a peppermint dog has got in among them. He says WOOF
     const herd = x => {
         const z = -4.5, gap = 2.95, beat = i => 0.05 + i * 0.2;
         return [...Array.from({ length: 15 }, (_, i) => thing('rail', i - 7, -5.5)(x)), bare(x, z, 14), place({ kind: 'herd', rank: 2, lasts: 1.9, x, z, wide: 8.4, half: 205, sound(s, at, q) { moo(s, at, q.nth % 2); if (q.nth === 1) woof(s, at + beat(3)); },
@@ -353,7 +353,7 @@
                 for (let i = 0; i < 5; i++) {
                     const cx = q.x + (i - 2) * gap, X = s.X(cx, z), y = Math.round(s.Y(cx, z)) + (i % 2) * 2, t = s.up - beat(i), says = t > 0 && t < 0.8;
                     if (X < -60 || X > s.W + 60) continue;
-                    if (i === guest) show(s, 'dogsit', X, y); else show(s, COWS[(i + q.nth) % 5] + (says ? 2 : 0), X, y);
+                    if (i === guest) show(s, 'pmdog', X, y); else show(s, COWS[(i + q.nth) % 5] + (says ? 2 : 0), X, y);
                     if (!says && !s.calm && i !== guest) { const b = (s.t * 0.3 + i * 0.37) % 1; if (b < 0.16) { s.rect(X + 38 + b * 40, y - 32 - b * 20, 4, 3, '#fff'); s.rect(X + 43 + b * 50, y - 35 - b * 20, 2, 2, '#fff'); } }      // her breath
                     if (says && (i === guest || i % 2 === 0 && i <= q.nth * 2)) s.say(i === guest ? 'WOOF' : 'MOO', X + (i === guest ? 26 : 34), y - (i === guest ? 46 : 64));
                 }
@@ -377,7 +377,7 @@
 
     // ── the mill ──
     const wetY = (s, c, q, z) => Math.round(s.on(q.a, z, q.y - 0.16 - low(c, q.a)).y);      // how high the water of this brook is, there
-    // It stands at the edge, on the side where no ramp is. It has frozen up: the wheel hangs in the ice, and the snow is up to the latch
+    // Gingerbread too, and its wheel has spokes of rock. It stands at the edge, on the side where no ramp is. It has frozen up: the wheel hangs in the ice, and the snow is up to the latch
     function mill(c, q) {
         const left = !c.ramps.some(m => m.x > q.a - 9 && m.x < q.a + 1), z = -5.3, x = left ? q.a - 1.75 : q.b + 1.75, way = left ? 1 : -1;
         return [bare(x, z, 6), still({ kind: 'mill', x, z, wide: 9, half: 122, draw(s) {
@@ -387,7 +387,7 @@
         } })];
     }
 
-    // ── the barn, with a wreath and a string of lights. As you come by the door opens, and there is the farmer with his lantern. He has been with them too long
+    // ── the barn, gingerbread with gumdrops on the roof, with a wreath and a string of lights. As you come by the door opens, and there is the farmer with his lantern. He has been with them too long
     const BEAM = [[-53, -53, 0], [-43, -51, 1], [-33, -55, 2], [-24, -53, 3], [-14, -51, 0], [-4, -54, 1], [4, -54, 2], [14, -51, 3], [24, -53, 0], [33, -55, 1], [43, -51, 2], [53, -53, 3]];
     const barn = x => {
         const z = -5.5;
@@ -441,7 +441,7 @@
             // the gingerbread village, in three groups on level ground
             town(88, ['cottage', 'lolly', 'hut'], 'man'); town(326, ['tower', 'tree', 'hall'], 'glow'); town(491, ['fence', 'tree', 'fence']); town(580, ['hut', 'tree', 'cottage'], 'man');
             // the cow field, the mill creek, the barn hill: something happens about every thirty metres
-            set(2.6, sign, 2); set(24, herd, 14.8); set(54, tree, 3); set(128, herd, 14.8); set(161, barn, 6.4); set(226, robins, 2.6); set(280, tree, 3); set(372, herd, 14.8); set(419, barn, 6.4); set(462, robins, 2.6); out.push(sleigh(end * 0.8)); if (last && end - top > 16) out.push(...tree(end - 11));      // the last tree stands where you come down after the ramp
+            set(2.6, sign, 2); set(24, herd, 14.8); set(54, tree, 3); set(128, herd, 14.8); set(161, barn, 6.4); const birds = robins('gbbird', 'pmrobin'); set(226, birds, 2.6); set(280, tree, 3); set(372, herd, 14.8); set(419, barn, 6.4); set(462, birds, 2.6); out.push(sleigh(end * 0.8)); if (last && end - top > 16) out.push(...tree(end - 11));      // the last tree stands where you come down after the ramp
             set(68, pig, 7.8); set(270, pig, 7.8); set(441, pig, 7.8);
             // and between them what stands still
             const rails = fence('rail', 4, -1, -5), far = fence('rail', 6, -2, -5);

@@ -402,23 +402,27 @@
             const X = o.x + 0.7, x = s.X(X, o.z), y = terrace(s, X, o.z) - 4, t = o.party ? (s.t + o.x) % 6 : ago(s, o, o.late); s.put('house5', x, y); s.put('house5on', x, y, LIT); snowed(s, X, o.z, 104, y);
             for (let k = 0; k < GLEAM5.length; k++) { const g = GLEAM5[k], tree = g[0] === 'tree', q = tree ? Math.max(Math.round(s.Y(X + g[1] / 29, o.z)) + 3, g[1] > -100 ? y + 2 : 0) : y + g[2]; if (tree) { s.put('h5tree', x + g[1], q); s.put('h5treeon', x + g[1], q, LIT); } gleam(s, g[0], x + g[1], q, t - 0.04 - k * 0.07, k); }
         }, hop: lightUp(s => carol(s)) },
-        // Four more, each with a roof of its own. They are dark until they come into the picture: then there is light in one window after the other, and along the eaves goes a string of coloured bulbs, from left to right. They wait for no turn and take nobody's. Doors and garages stay shut here as well
+        // Six more, each with a roof of its own. They are dark until they come into the picture: then there is light in one window after the other, and along the eaves goes a string of coloured bulbs, from left to right. They wait for no turn and take nobody's. Doors and garages stay shut here as well. The last two have a yard to the right of them, and there stand the people who live in them (places_people.js)
         homes: { wide: 7.4, draw(s, o) {
-            const h = ROW[o.k % ROW.length], x = s.X(o.x + 0.7, o.z), y = terrace(s, o.x + 0.7, o.z) - 3; if (o.at === undefined && !o.party && x < s.W + h.half - 34) { o.at = s.t; if (s.px < eve.ramp - 8 && first(s)) [784, 988, 1175].forEach((f, k) => s.note(f, 0.1 + k * 0.16, 0.24, 0.018, 'triangle')); }
-            const t = o.party ? 99 : ago(s, o), far = s.calm && t > 0 && t < 99 ? h.half * 2 : clamp(t / 0.75, 0, 1) * h.half * 2; s.put(h.name, x, y); if (h.smoke) puffs(s, x + h.smoke[0], y + h.smoke[1], false, 3);
+            const h = ROW[o.k % ROW.length], mid = o.x + 0.7 + (o.party ? 0 : h.off || 0), x = s.X(mid, o.z), y = terrace(s, mid, o.z) - 3; if (o.at === undefined && !o.party && x < s.W + h.half - 34) { o.at = s.t; if (s.px < eve.ramp - 8 && first(s)) [784, 988, 1175].forEach((f, k) => s.note(f, 0.1 + k * 0.16, 0.24, 0.018, 'triangle')); }
+            const t = o.party ? 99 : ago(s, o), far = s.calm && t > 0 && t < 99 ? h.half * 2 : clamp(t / 0.75, 0, 1) * h.half * 2;
+            if (!o.party) for (let k = 0; k < (h.fence || 0); k++) { const q = mid + (104 + k * 34) / 29; s.put('yardfence', s.X(q, o.z), s.Y(q, o.z)); if (o.at !== undefined) s.put('yardfence', s.X(q, o.z), s.Y(q, o.z), opt(true, 0.62)); }
+            s.put(h.name, x, y); if (h.smoke) puffs(s, x + h.smoke[0], y + h.smoke[1], false, 3);
             if (o.at !== undefined || o.party) {
-                const c = s.ctx, some = far < h.half * 2; if (some) { c.save(); c.beginPath(); c.rect(Math.round(x) - h.half - 8, y - 130, Math.floor(far / 12) * 12 + 8, 140); c.clip(); } s.put(h.name, x, y, opt(true, 0.62)); s.put(h.name + 'on', x, y, LIT); if (some) c.restore();
+                const c = s.ctx, some = far < h.half * 2; if (some) { c.save(); c.beginPath(); c.rect(Math.round(x) - h.half - 40, y - 130, Math.floor(far / 12) * 12 + 40, 140); c.clip(); } s.put(h.name, x, y, opt(true, 0.62)); s.put(h.name + 'on', x, y, LIT); if (some) c.restore();
                 bulbs(s, h, x, y, far);
             }
-            snowed(s, o.x + 0.7, o.z, h.half - 4, y);
+            snowed(s, mid, o.z, h.half - 4, y);
         } },
     };
-    // The eaves of each of them, from its middle, and its chimney
+    // The eaves of each of them, from its middle, and its chimney. wide: how much room it needs with its yard, off: how far from the middle of that the house stands, yard: and its people, both in pixels from the house
     const ROW = [
         { name: 'house6', half: 92, smoke: [-4, -122], eaves: [[-90, -46, -53, -87], [-53, -87, -17, -46], [-22, -43, 84, -43], [19, -80, 42, -101], [42, -101, 65, -80]] },
         { name: 'house7', half: 108, smoke: [-95, -101], eaves: [[-103, -41, -56, -78], [-56, -78, -9, -41], [-22, -74, 18, -74], [19, -77, 41, -98], [41, -98, 63, -77], [65, -74, 104, -74]] },
         { name: 'house8', half: 102, smoke: [-35, -105], eaves: [[-98, -40, -52, -40], [-52, -42, -30, -65], [-30, -65, -8, -42], [-7, -40, 36, -40], [38, -35, 98, -35]] },
-        { name: 'house9', half: 102, eaves: [[-97, -73, 96, -73]] }];
+        { name: 'house9', half: 102, eaves: [[-97, -73, 96, -73]] },
+        { name: 'house10', half: 116, wide: 11, off: -1.4, yard: 158, smoke: [73, -93], eaves: [[-113, -45, -72, -45], [-69, -48, -32, -80], [-32, -80, 5, -48], [9, -41, 82, -41], [85, -36, 115, -36]] },
+        { name: 'house11', half: 108, wide: 13.3, off: -2.05, yard: 172, fence: 5, eaves: [[-104, -76, -62, -76], [-59, -77, -23, -117], [-37, -78, -12, -102], [-12, -102, 13, -78], [-75, -44, -27, -44], [6, -51, 107, -51]] }];
     const BULB = [['#f65c4e', '#ffc4b4'], ['#46d46c', '#c6f2c0'], ['#fcc72c', '#fff3b8'], ['#5a9cf4', '#ceecff']];
     function bulbs(s, h, x, y, far) {
         let k = 0; x = Math.round(x);
@@ -499,7 +503,7 @@
             const grand = (x, reach) => { if (eve.lights.length > 1 || eve.lights.some(q => Math.abs(q - x) < 40)) return; const what = eve.lights.length ? 'porch' : 'lights', w = EVENING[what].wide, at = spot(c, x, w, taken.concat(c.forks.map(f => [(f.x0 + f.end) / 2, f.end - f.x0])), reach); if (at !== null) { taken.push([at, w]); put(what, at, { z: LAWN, hop: EVENING[what].hop }); eve.lights.push(at); shut.push(at + 1.73 - w / 2, at + 1.73 + w / 2); } };
             if (hops.length) { grand(hops[0].x + 8, 2); grand(hops[hops.length - 1].x + 8, 2); } for (const f of [0.3, 0.8, 0.55]) grand(b + (last - b) * f, 12);       // first the one with the garlands, then the one with the porch. And if there is no room there, anywhere: both have to be
             for (const l of out.filter(o => o.draw === EVENING.lights.draw || o.draw === EVENING.porch.draw)) { const at = spot(c, l.x + 7.7, 6.2, taken, 2.5); if (at !== null) { const n = P.nuts(at, -5.6, 0.6, last - 8); l.row = n[1]; n[1].hop = undefined; out.push(...n); shut.push(at - 1.4, at + 5); } }       // the three nutcrackers beside each of them, before the cocoa takes their place. They have no turn of their own, the lights set them off. All they do is in places_12.js
-            [0.285, 0.5, 0.7, 0.82].forEach((f, k) => { const w = EVENING.homes.wide, at = spot(c, b + (last - b) * f, w, taken.concat(c.forks.map(q => [(q.x0 + q.end) / 2, q.end - q.x0])), 14); if (at !== null) { taken.push([at, w]); put('homes', at, { k, z: LAWN }); shut.push(at + 1.73 - w / 2, at + 1.73 + w / 2); } });       // the four with the bulbs, wherever there is room for them
+            [[4, 0.2], [5, 0.62], [0, 0.285], [1, 0.5], [2, 0.7], [3, 0.82]].forEach(([k, f]) => { const h = ROW[k], w = h.wide || EVENING.homes.wide, at = spot(c, b + (last - b) * f, w, taken.concat(c.forks.map(q => [(q.x0 + q.end) / 2, q.end - q.x0]), c.ramps.map(q => [q.x, 5])), h.wide ? 40 : 60); if (at !== null) { taken.push([at, w]); put('homes', at, { k, z: LAWN, wide: w, yard: h.yard && 0.7 + h.off + 1.73 + h.yard / 29 }); shut.push(at + 1.73 - w / 2, at + (h.yard ? 3.4 : 1.73) + w / 2); } });       // those with the bulbs, wherever there is room for them: first the two that need the most
             for (const o of hops.length > 2 ? [hops[1], hops[hops.length - 2]] : hops.slice(0, 1)) { const x = spot(c, o.x + 6.5, 5, taken, 3); if (x !== null) { put('cocoa', x); shut.push(x, x + 4.8); } }
             const rows = []; for (let x = b + 1.5, k = 0, n = 0; x < last - 11; k++) { // the street, up to a little before the ramp: the last house is yours. Down beside the bridge only the tall houses show
                 const deep = c.forks.some(f => x + 4 > f.x0 && x < f.end), what = deep ? 'house' : STREET[k % STREET.length], kind = deep ? n % 2 * 2 : [0, 1, 3, 2][n % 4], w = what === 'house' ? BROAD[kind] : EVENING[what].wide, at = spot(c, x + w / 2, w, taken, 5); rows.push(x); x += w + (deep ? 1.2 : 2.6);
@@ -507,7 +511,7 @@
             }
             for (let x = b - 4, was = -99; x < last - 6; x += 0.25) if (x - was > 12 && !wetAt(c, x, 1.4) && !c.boughs.some(k => Math.abs(k.x - x) < 2.2) && !shut.some((q, k) => k % 2 === 0 && x + 1.54 > q - 0.25 && x + 1.54 < shut[k + 1] + 0.25)) { put('lamp', was = x, { z: -4.8 }); }       // in the gaps between the houses, never in front of a window
             out.push(Object.assign({ x: L + 0.5, z: -6.6, k: 1, who: 1, big: 1 }, EVENING.house, { party: true, hop: undefined }));
-            for (const [d, what, k] of [[20.4, 'house', 1], [27.7, 'lights', 0], [34.6, 'house', 0]]) again(out, Object.assign({ x: L + d, z: what === 'lights' ? LAWN : -6.6, k, who: k * 2, big: 1 }, EVENING[what], { party: true, hop: undefined }, what === 'lights' ? { draw: (s, o) => { const n = (Math.floor((o.x - L) / LAP) + eve.laps) % 6; o.k = n - 2; EVENING[['lights', 'porch'][n] || 'homes'].draw(s, o); } } : null));      // all six of them in turn, once round each
+            for (const [d, what, k] of [[20.4, 'house', 1], [27.7, 'lights', 0], [34.6, 'house', 0]]) again(out, Object.assign({ x: L + d, z: what === 'lights' ? LAWN : -6.6, k, who: k * 2, big: 1 }, EVENING[what], { party: true, hop: undefined }, what === 'lights' ? { draw: (s, o) => { const n = (Math.floor((o.x - L) / LAP) + eve.laps) % 8; o.k = n - 2; EVENING[['lights', 'porch'][n] || 'homes'].draw(s, o); } } : null));      // all eight of them in turn, once round each
             for (const d of [17.2, 32.2]) again(out, Object.assign({ x: L + d, z: -4.8, k: 0 }, EVENING.lamp));
             out.push(...clear(1, a - 4, [9, 12, 8], [4.5, 3.5, 5]), ...clear(b, L + 9, [15, 19], [2.6, 3]));
             // far away it gets dark, window by window and star by star, only by how far you have come. In the fields now and then the church bell rings

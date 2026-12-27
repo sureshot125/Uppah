@@ -29,36 +29,38 @@
         p18: 'STELLA',      // brown curled ends, sage green
         p19: 'DADA',        // very long brown hair, dusky pink
         p20: 'GIGI',        // white hair, pink glasses, light blue
-        p21: 'MAMA',        // blond, dark green
-        p22: 'DOMDOM',      // long black hair, red
+        p21: 'GIGI',        // long straight blond hair, burgundy
+        p22: 'GIGI',        // long black hair, coral
         p23: 'MARIO',       // long dark hair, olive green
         p24: 'ANSEL',       // long brown hair, lighter in front, grey with a green band
         p25: 'STELLA',      // long dark brown hair, gold hoops, white ribbed top
         p26: 'DOMDOM',      // dark hair swept over his forehead, black leather jacket, light blue shirt
         p27: 'GIGI',        // long dark hair with light strands, pink
         p28: 'DOMDOM',      // brown waves to the shoulders, dark blue coat with a belt, a gold chain
+        p29: 'GIGI',        // long brown waves, gold hoops, a fluffy light brown turtleneck
     };
-    // Who is at home. If one of them is OFF, somebody else takes the place. The farmer and the hat seller: 1, 2, 3, 5, 7, 8, 9, 11, 17 or 26
-    const HOME = { window: ['p21', 'p05', 'p12'], doors: ['p20', 'p01', 'p14'], farmer: 'p07', hatter: 'p09' };
-    // Who belongs together: they always stand side by side, so they need the same word up there.
-    const PAIRS = ['p15 p17'];
+    // Who is at home. If one of them is OFF, somebody else takes the place; but those in the yards are always those who live there. Nobody from TOGETHER at a window, a door or a stall: there he would be without the others. The farmer and the hat seller: 1, 2, 3, 5, 7, 8, 9 or 11
+    const HOME = { window: ['p25', 'p05', 'p12'], doors: ['p20', 'p01', 'p14'], yards: ['p26 p28', 'p27 p29 p21 p22'], farmer: 'p07', hatter: 'p09' };
+    // Who belongs together. They are never parted: either all of them are there, side by side and in this order, or none. They cheer for whom the first of them cheers for.
+    // Three and more keep to themselves: they are a group of their own beside the track.
+    const TOGETHER = ['p15 p17', 'p26 p28', 'p27 p29 p21 p22'];
     // ── nothing below has to be changed for that ─────────────────────────────────────────────
 
-    const LIKE = ['p04 p16 p18 p22 p23 p24 p25 p27', 'p03 p05', 'p11 p26'], APART = ['p04 p23', 'p18 p24'];      // drawn too much alike to stand side by side, or to be in the same crowd at all
+    const LIKE = ['p04 p16 p18 p22 p23 p24 p25 p27 p29', 'p03 p05', 'p11 p26'], APART = ['p04 p23', 'p18 p24'];      // drawn too much alike to stand side by side, or to be in the same crowd at all
     const LOOK = { // the legs, and how much higher the rest of him stands on them
         p01: ['m_denim', 13], p02: ['m_khaki', 13], p03: ['m_denim', 14], p04: ['w_denim', 12], p05: ['m_denim', 14], p06: ['w_denim', 12], p07: ['m_khaki', 14], p08: ['m_khaki', 14], p09: ['m_denim', 14],
         p10: ['w_denim', 11], p11: ['m_pale', 12], p12: ['w_denim', 12], p13: ['w_denim', 11], p14: ['w_black', 11], p15: ['w_denim', 11], p16: ['w_pale', 11], p17: ['m_denim', 12], p18: ['w_pale', 11],
-        p19: ['w_black', 11], p20: ['w_denim', 11], p21: ['w_black', 12], p22: ['w_black', 11], p23: ['w_pale', 12], p24: ['w_black', 11], p25: ['w_pine', 13], p26: ['m_khaki', 14], p27: ['w_black', 11], p28: ['w_denim', 12] };
+        p19: ['w_black', 11], p20: ['w_denim', 11], p21: ['w_denim', 13], p22: ['w_denim', 11], p23: ['w_pale', 12], p24: ['w_black', 11], p25: ['w_pine', 13], p26: ['m_khaki', 14], p27: ['w_black', 11], p28: ['w_denim', 12], p29: ['w_black', 12] };
     const NAME = { ansel: 'ANSEL', papa: 'PAPA', gigi: 'GIGI', mama: 'MAMA', dada: 'DADA', domdom: 'DOMDOM', mario: 'MARIO', stella: 'STELLA', charlie: 'CHARLIE', coco: 'COCO', snowman: 'FROSTY' };
     const PAINT = { ansel: '#d02228', papa: '#27448c', gigi: '#8440a8', mama: '#15835f', dada: '#8a5a2c', domdom: '#3a3c50', mario: '#c0600c', stella: '#3f8a2e', charlie: '#0e6c4c', coco: '#7a4420', snowman: '#0c7f7e' };      // the letters on the sign: their coats (a collar, a fur), dark enough to read
-    const PX = 29, SKEW = 0.32, LAP = 2 * 512 / PX, at = o => o.x - o.z * SKEW, both = (list, a, b) => list.some(l => l.includes(a) && l.includes(b)), alike = (a, b) => both(LIKE, a, b), mate = (n, list) => { const l = PAIRS.find(l => l.includes(n)), m = l && l.split(' ').find(q => q !== n); return list.includes(m) ? m : null; };
-    const all = Object.keys(LOOK).filter(n => Object.values(NAME).includes(String(CHEERS[n]).toUpperCase())), wish = n => Object.keys(NAME).find(id => NAME[id] === CHEERS[n].toUpperCase());
+    const PX = 29, SKEW = 0.32, LAP = 2 * 512 / PX, at = o => o.x - o.z * SKEW, both = (list, a, b) => list.some(l => l.includes(a) && l.includes(b)), alike = (a, b) => both(LIKE, a, b);
+    const all = Object.keys(LOOK).filter(n => Object.values(NAME).includes(String(CHEERS[n]).toUpperCase())), kin = n => (TOGETHER.find(l => l.includes(n)) || n).split(' ').filter(q => all.includes(q)), wish = n => Object.keys(NAME).find(id => NAME[id] === CHEERS[kin(n)[0]].toUpperCase());      // kin: all who belong together with him, himself too
 
     // ── at home: other faces for those who are painted by name in the hills' own files ───────
-    const taken = [], man = n => ['p01', 'p02', 'p03', 'p05', 'p07', 'p08', 'p09', 'p11', 'p17', 'p26'].includes(n);
-    const pick = (want, fits) => { const n = all.includes(want) && fits(want) && !taken.includes(want) ? want : all.find(q => fits(q) && !taken.includes(q)); if (n) taken.push(n); return n; }, any = () => true;
+    const yards = HOME.yards.map(l => l.split(' ').filter(n => all.includes(n))), taken = yards.flat(), man = n => ['p01', 'p02', 'p03', 'p05', 'p07', 'p08', 'p09', 'p11', 'p17', 'p26'].includes(n);
+    const pick = (want, fits) => { const free = q => fits(q) && !taken.includes(q) && kin(q).length < 2, n = all.includes(want) && free(want) ? want : all.find(free); if (n) taken.push(n); return n; }, any = () => true;
     const farmer = pick(HOME.farmer, man), hatter = pick(HOME.hatter, man), inside = HOME.window.map(n => pick(n, any)), doors = HOME.doors.map(n => pick(n, any));
-    const LIVES = { 1: inside, 2: [farmer], 3: [hatter], 6: doors };
+    const LIVES = { 1: inside, 2: [farmer], 3: [hatter], 6: doors.concat(...yards) };
     const PANE = { nan: inside[0], pop: inside[1], kid: inside[2] }, MUG = { mug1: inside[0], mug2: inside[1], mug3: inside[2] }, SEAT = { nan: -5, mug1: -2, pop: -3, mug2: -2, kid: -6, mug3: -4 }, DOOR = { gran: [doors[0], 8, -18], cook: [doors[1], 10, -17], homekid: [doors[2], 6, -13] };      // and where the old arm was set on
     const HEAD = { farmer1: [farmer, -1, -30, 'call', 1], h_man0: [hatter, 2, -43, 'call'], h_man1: [hatter, 2, -43, 'call'], h_man2: [hatter, 3, -45, 'up'], h_man3: [hatter, 0, -41, 'up'], h_man4: [hatter, 0, -46, 'rest', 1], h_man5: [hatter, -1, -47, 'rest'] };      // where the chin comes; 1: a hat over it
 
@@ -124,17 +126,17 @@
     // ── who stands where ─────────────────────────────────────────────────────────────────────
     // The same for a hill and three racers every time. Whoever has been seen least on the hills before comes first, so that over the six of them everybody has his turn
     function cast(level, race, rng) {
-        const ids = race.ids, me = race.player.id, others = ids.filter(id => id !== me), seen = {}, fans = id => all.filter(n => id === me ? wish(n) === me || !ids.includes(wish(n)) : wish(n) === id); let out = [];
+        const ids = race.ids, me = race.player.id, others = ids.filter(id => id !== me), seen = {}, clans = TOGETHER.map(l => kin(l.split(' ')[0])).filter(l => l.length > 2), fans = id => all.filter(n => kin(n).length < 3 && (id === me ? wish(n) === me || !ids.includes(wish(n)) : wish(n) === id)); let out = [];
         for (let h = 1; h <= level; h++) {
             const R = rng(h * 97 + 1), luck = {}, today = []; all.forEach(n => { luck[n] = R(); }); (LIVES[h] || []).forEach(n => { if (n) { today.push(n); seen[n] = (seen[n] || 0) + 1; } });
             const take = (id, many, side) => { // side: how far apart two who look alike have to stand
                 const list = fans(id).filter(n => !today.includes(n)).sort((a, b) => (seen[a] || 0) - (seen[b] || 0) || luck[a] - luck[b]), got = [];
-                for (const n of list) { const two = [n, mate(n, list)].filter(Boolean); if (!got.includes(n) && got.length + two.length <= many && two.every(n => !got.slice(-side).some(q => alike(q, n)) && !got.some(q => both(APART, q, n)) && got.filter(q => alike(q, n)).length < 2)) two.forEach(n => { got.push(n); today.push(n); seen[n] = (seen[n] || 0) + 1; }); }
+                for (const n of list) { const two = kin(n); if (!got.includes(n) && two.every(n => list.includes(n)) && got.length + two.length <= many && two.every(n => !got.slice(-side).some(q => alike(q, n)) && !got.some(q => both(APART, q, n)) && got.filter(q => alike(q, n)).length < 2)) two.forEach(n => { got.push(n); today.push(n); seen[n] = (seen[n] || 0) + 1; }); }
                 return { id, who: got };
             };
             const rival = [others[h % 2], others[(h + 1) % 2]].find(id => fans(id).length > 1), best = fans(me).length > 3 ? me : ids.slice().sort((a, b) => fans(b).length - fans(a).length)[0];
-            out = [rival ? take(rival, 3, 9) : take(me, 3, 9), null, take(best, 7, 2)]; out[1] = take(best, 4, 9);
-            for (const g of out.slice(0, 2).reverse()) while (g.id === best && g.who.length && out[2].who.length < 3) { const n = g.who.find(q => !out[2].who.some(p => both(APART, p, q))); if (!n) break; for (const m of [n, mate(n, g.who)]) if (m) { g.who.splice(g.who.indexOf(m), 1); out[2].who.push(m); } }      // with many of them OFF: the finish first, then the way
+            out = [rival ? take(rival, 3, 9) : take(me, 3, 9), null, take(best, 7, 2)]; const l = h % 2 ? null : clans.filter(l => !l.some(n => today.includes(n))).sort((a, b) => (seen[a[0]] || 0) - (seen[b[0]] || 0))[0]; if (l) { out[1] = { id: ids.includes(wish(l[0])) ? wish(l[0]) : me, who: l.slice(), clan: true }; l.forEach(n => { today.push(n); seen[n] = (seen[n] || 0) + 1; }); } else out[1] = take(best, 4, 9);      // on every other hill the second group is one of those who keep to themselves
+            for (const g of out.slice(0, 2).reverse()) while (!g.clan && g.id === best && g.who.length && out[2].who.length < 3) { const n = g.who.find(q => !out[2].who.some(p => both(APART, p, q))); if (!n) break; for (const m of kin(n)) { g.who.splice(g.who.indexOf(m), 1); out[2].who.push(m); } }      // with many of them OFF: the finish first, then the way
         }
         return out;
     }
@@ -159,11 +161,14 @@
         }
         return best;
     }
-    function seats(who, spots) { // so many of them, each with a spot, and those who belong together where two spots are closest. When there is always one of the family between two spots, they share one
-        const n = spots.length, a = who.find(q => mate(q, who)), b = a && mate(a, who); if (!a) return who.slice(0, n).map((q, i) => [q, spots[i]]);
-        if (Math.min(...spots.slice(1).map((x, i) => x - spots[i])) > 1.9) { const k = Math.min(n - 1, (n >> 1) + 1), l = who.filter(q => q !== a && q !== b); l.splice(Math.min(k, l.length), 0, a); return l.slice(0, n).flatMap((q, i) => q === a ? [[a, spots[i] - 0.47], [b, spots[i] + 0.47]] : [[q, spots[i]]]); }
-        const rest = who.filter(q => q !== a && q !== b).slice(0, n - 2), ways = []; for (let r = 0; r < Math.max(1, rest.length); r++) { const l = [...rest.slice(r), ...rest.slice(0, r)]; for (let k = 0; k + 1 < n; k++) ways.push([...l.slice(0, k), a, b, ...l.slice(k)].slice(0, n)); }
-        const gap = w => { const k = w.indexOf(a); return spots[k + 1] - spots[k] + (w.some((q, i) => i && alike(q, w[i - 1])) ? 0.3 : 0); }; return ways.sort((p, q) => gap(p) - gap(q))[0].map((q, i) => [q, spots[i]]);
+    function seats(who, spots) { // so many of them, each with a spot, and two who belong together where two spots are close. When there is always one of the family between two spots, they share one
+        const left = spots.slice(), out = [], two = who.filter(q => kin(q).length > 1 && kin(q)[0] === q), one = who.filter(q => kin(q).length < 2);
+        for (const [a, b] of two.map(kin)) {
+            let at = -1, gap = 1.9; for (let i = 0; i + 1 < left.length; i++) if (left[i + 1] - left[i] < gap) { gap = left[i + 1] - left[i]; at = i; }
+            if (at >= 0) { const [x, y] = left.splice(at, 2); out.push([a, x], [b, y]); } else if (left.length) { const [x] = left.splice(Math.min(left.length - 1, (left.length >> 1) + 1), 1); out.push([a, x - 0.47], [b, x + 0.47]); }
+        }
+        const ways = one.length ? one.map((q, r) => out.concat([...one.slice(r), ...one.slice(0, r)].slice(0, left.length).map((q, i) => [q, left[i]])).sort((p, q) => p[1] - q[1])) : [out.sort((p, q) => p[1] - q[1])], same = w => w.filter((q, i) => i && alike(q[0], w[i - 1][0])).length;
+        return ways.sort((p, q) => same(p) - same(q))[0];
     }
     function crowd(level, list, c, s, far) {
         const out = [], R = s.rng(c.length * 31 + level), [a, b, end] = cast(level, s.race, s.rng), keep = [], act = level === 4 && c.ramps.length ? [c.ramps[0].x - 26, c.length] : null;      // the moose: from where he takes off his skates and throws himself on his belly
@@ -171,6 +176,9 @@
         [[b, level === 5 ? 0.66 : 0.68], [a, 0.3]].forEach(([q, part]) => { // on hill 5 they come before the ramp: their sign would hide the giant's face as he wakes up
             const n = q.who.length; if (n < 2) return; const wide = Math.max(n * 1.24, WIDE(q.id) / PX), x = place(list, c, s, part * c.length, wide, keep, act); if (x === null) return;
             const g = { id: q.id }; keep.push(x); out.push(post(g, x, -4.95)); q.who.forEach((n0, k) => out.push(stand(g, n0, x + (k - (n - 1) / 2) * 1.24 + (R() - 0.5) * 0.08, k & 1 ? -4.74 : -4.44, k)));
+        });
+        list.filter(o => o.yard).forEach((o, i) => { // before the houses they live in. They need no sign: they are at home
+            const who = yards[i] || [], n = who.length, each = Math.min(1.16, 4.75 / n), g = n && { id: s.race.ids.includes(wish(who[0])) ? wish(who[0]) : s.race.player.id }; who.forEach((n0, k) => out.push(stand(g, n0, o.x + o.yard + (k - (n - 1) / 2) * each, k & 1 ? -4.9 : -4.6, k)));
         });
         // At the finish: in the gaps between the family and beside them, and again each time round. Before the firs, the nearest of which stand at -5: no tree hides a face or a letter
         const no = snow(list, c, 0.6, null, level === 3 || level === 4), free = x => !no.some(q => x > q[0] && x < q[1]), g = { id: end.id, finish: true };

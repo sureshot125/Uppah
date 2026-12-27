@@ -1082,7 +1082,7 @@
     function shout(big) {
         const ac = snd.ac; if (!ac) return;
         const t = ac.currentTime, vol = 0.85 * (t - shouted < 0.7 ? 0.45 : 1), p = 1.06 * (1 + 0.14 * big), ring = () => [523, 659, 784].forEach((n, i) => note(n * (1 + 0.12 * big), 0.15 + i * 0.05, 0.12, 0.06 * vol));
-        if (yell.mine && t - yell.at < 0.62) { ring(); return; }      // he is still saying the other thing: the hop rings all the same
+        if (yell.mine && t - yell.at < yell.long - 0.06) { ring(); return; }      // he is still saying the other thing: the hop rings all the same
         shut(); shouted = t; const g = ac.createGain(), o = ac.createOscillator(), f = ac.createBiquadFilter();
         g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + 0.08); g.gain.linearRampToValueAtTime(vol * 0.02, t + 0.1);
         g.gain.setValueAtTime(vol * 0.02, t + 0.13); g.gain.linearRampToValueAtTime(vol, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
@@ -1100,27 +1100,14 @@
         }
         l.connect(snd.crush); return l;
     }
-    // "Egg nog!" The same buzz, but through a whole mouth: three filters, which stand where the tongue puts them. Egg: a short open e, and the
-    // tongue shuts it off. Nog: a hum through the nose, a long open o that slides down, shut off again, and a puff of air as the tongue lets go.
-    // Everybody has a voice of his own: how high it is, how small the mouth (a child's is), and how much louder it has to be to sound as loud as the others
-    const THROAT = { ansel: [365, 1.16, 0.95], coco: [330, 1.24, 0.9], stella: [300, 1.16, 0.9], mama: [268, 1.15, 0.95], gigi: [232, 1.14, 1.15], charlie: [208, 1.22, 1.1], mario: [194, 1.04, 1.16], domdom: [178, 1, 1.2], dada: [160, 0.98, 1.45], papa: [142, 0.94, 1.4], snowman: [98, 0.9, 1.15] };
-    const TONGUE = [ // seconds, then where the three filters stand, in Hz, and how much of the upper two is let through
-        [0, 610, 1880, 2510, 1], [0.07, 595, 1880, 2510, 1], [0.14, 330, 2200, 2360, 0.8], [0.15, 220, 2200, 2360, 0], // egg
-        [0.2, 240, 1560, 2450, 0.22], [0.29, 264, 1560, 2500, 0.22], [0.31, 610, 1560, 2600, 0.8], [0.355, 720, 1210, 2510, 1], [0.565, 695, 1210, 2510, 1], [0.615, 360, 1480, 2220, 0.6], [0.625, 220, 1480, 2220, 0]]; // nog
-    const BREATH = [[0, 0], [0.037, 1], [0.105, 1], [0.14, 0.5], [0.15, 0.07], [0.2, 0.07], [0.215, 0.42], [0.29, 0.42], [0.355, 1.1], [0.545, 1], [0.615, 0.5], [0.625, 0.06], [0.675, 0]];
-    const TUNE_DOWN = [[0, 1], [0.105, 1.07], [0.15, 1.02], [0.2, 0.86], [0.29, 0.9], [0.355, 1], [0.615, 0.75]];
-    const yell = { at: -9, mine: false, g: null };
+    // "Egg nog!" Everybody has a voice of his own (voices.js). They are reckoned out one after the other while nobody is waiting for them. Without that file there is only the bubble
+    const yell = { at: -9, mine: false, g: null, long: 0 }, spoken = {}, WORD = 0.55;       // long: how many seconds he takes to say it. WORD: how loud
+    const voice = id => { const V = window.SnowVoices; if (spoken[id] || !V) return spoken[id]; const q = V.say(id), b = snd.ac.createBuffer(1, q.d.length, V.HZ); b.getChannelData(0).set(q.d); return spoken[id] = [b, q.long]; };
+    (function ahead(l, wait) { if (l.length) setTimeout(() => { try { window.SnowVoices.say(l[0]); ahead(l.slice(1), 120); } catch (e) { console.error(e); } }, wait); })(window.SnowVoices ? Object.keys(window.SnowVoices.WHO) : [], 2600);
     function eggnog(id, mine) {
-        const ac = snd.ac; if (!ac) return;
-        const t = ac.currentTime, [high, small, more] = THROAT[id] || THROAT.ansel, way = (what, list, n, k) => list.forEach((q, i) => what[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](q[n] * k, t + q[0]));
+        const ac = snd.ac, v = ac && voice(id); if (!v) return; const t = ac.currentTime, s = ac.createBufferSource();
         shut(); if (snd.said) snd.said.gain.setTargetAtTime(0, t, 0.012);
-        yell.at = t; yell.mine = mine; const out = yell.g = lips(), g = ac.createGain(), o = ac.createOscillator(); out.gain.value = more * (mine ? 1 : 0.4);
-        o.type = id === 'snowman' ? 'square' : 'sawtooth'; way(o.frequency, TUNE_DOWN, 1, high); way(g.gain, BREATH, 1, 1); g.connect(out);
-        [[1, 6], [-0.7, 11], [0.45, 10]].forEach(([much, q], i) => { // each the other way up than the one before, or they would eat each other in between
-            const f = ac.createBiquadFilter(), a = ac.createGain(); f.type = 'bandpass'; f.Q.value = q; way(f.frequency, TONGUE, i + 1, small); if (i) way(a.gain, TONGUE, 4, much); else a.gain.value = much; o.connect(f); f.connect(a); a.connect(g);
-        });
-        o.start(t); o.stop(t + 0.68);
-        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), p = ac.createGain(); s.buffer = snd.buf; f.type = 'bandpass'; f.Q.value = 2; f.frequency.value = 1700 * small; way(p.gain, [[0.665, 0], [0.67, 0.15], [0.71, 0]], 1, 1); s.connect(f); f.connect(p); p.connect(out); s.start(t + 0.665, 0.1, 0.06);
+        yell.at = t; yell.mine = mine; yell.long = v[1]; const out = yell.g = lips(); out.gain.value = WORD * (mine ? 1 : 0.4); s.buffer = v[0]; s.connect(out); s.start(t);
     }
     const jingle = place => (place === 1 ? [523, 659, 784, 1047, 1319] : place === 2 ? [523, 659, 784, 659] : [440, 523, 440]).forEach((f, i) => note(f, i * 0.1, 0.22, 0.12));
 
@@ -1349,23 +1336,24 @@
         note(f, 0, 0.1, 0.17 * vol, 'triangle', f * 1.5); whoosh(700, 1300, 0.1, 0.14 * vol);
     }
     // ── the sound of being fast ──────────────────────────────────────────────────────────────
-    // Whatever pushes you along sounds alike, so that one learns it: a gust that swoops up, a whirr that sings for exactly as long as the push lasts,
-    // higher the faster you go, and a sigh downwards when it is over. On top each has something of its own: the egg nog hums a merry tune, the ice is
-    // glass, the wind sparkles, and a row of bells has its bells. Noise alone would drown in the sliding, which is noise too: these have a pitch.
+    // Whatever pushes you along sounds alike, so that one learns it: a gust that swoops up, a rush of air that lasts exactly as long as the push,
+    // fuller the faster you go, and a sigh downwards when it is over. On top each has something of its own: the egg nog plays a merry tune, the ice is
+    // glass, the wind sparkles, and a row of bells has its bells. **Nothing in here holds a high tone**: that whines. What is held lies below 550 Hz and is
+    // breath, not a tone; whatever is higher is struck and gone in a moment.
     // Each is worked out once, while nobody is waiting for it, and from then on only played, one at a time: two sounds, turned up and down.
     const dash = (() => {
         const HZ = 32000, LONG = 1.5;       // samples a second; seconds of whirr, which goes round and round without a seam
         // In C, like the other tunes. up: the swoops of the gust, [when, from where to where in Hz, in how many seconds, how much breath is in it, how loud]. chord: what the whirr sings, [Hz, how much].
         // gust, whirr: its own notes in each, [when, Hz, how much, how long it rings]; wood: they are struck on wood, not on glass. loud: the gust, the whirr
         const SORTS = {
-            nog: { up: [[0, 392, 1047, 0.3, 0.5, 1], [0.6, 523, 1319, 0.26, 0.5, 0.6]], chord: [[392, 0.45], [523, 0.9], [659, 0.8], [784, 1], [1047, 0.7], [1568, 0.35]], loud: [0.78, 0.5], wood: true,
-                gust: [[0.06, 523, 0.5, 0.2], [0.13, 659, 0.5, 0.2], [0.2, 784, 0.5, 0.2], [0.27, 1047, 0.7, 0.3], [0.7, 784, 0.6, 0.2], [0.79, 1047, 0.6, 0.2], [0.88, 1319, 0.7, 0.35]],
-                whirr: [523, 784, 659, 784, 1047, 784, 659, 784].map((f, k) => [k * LONG / 8, f, 0.55, 0.16]) },
-            ice: { up: [[0, 440, 2093, 0.36, 0.7, 1]], chord: [[523, 0.3], [784, 0.7], [1047, 1], [1568, 0.9], [2093, 0.5]], loud: [0.78, 0.5],
-                gust: [[0.1, 1568, 0.35, 0.4], [0.2, 2093, 0.4, 0.5], [0.3, 3136, 0.3, 0.5]], whirr: [[0.1, 2093, 0.3, 0.5], [0.5, 3136, 0.16, 0.5], [0.85, 2349, 0.28, 0.5], [1.2, 1568, 0.3, 0.5]] },
-            bells: { up: [[0, 440, 1568, 0.32, 0.7, 1]], chord: [[523, 0.3], [784, 0.9], [1047, 1], [1568, 0.7], [2093, 0.3]], loud: [0.65, 0.43], gust: [], whirr: [] },        // the softest: a good rider hears it twenty times in a race
-            wind: { up: [[0, 440, 1760, 0.48, 1, 1]], chord: [[587, 0.5], [784, 1], [1175, 1], [1568, 0.8], [2349, 0.4]], loud: [0.78, 0.5],
-                gust: [784, 988, 1175, 1568, 1976, 2349, 3136].map((f, k) => [0.06 + k * 0.065, f, 0.3, 0.25]), whirr: [2349, 1568, 3136, 1976, 2637, 1568, 2349, 3520, 1976, 3136, 1760, 2637].map((f, k) => [k * LONG / 12 + k % 3 * 0.02, f, 0.2, 0.16]) },
+            nog: { up: [[0, 165, 440, 0.3, 0.9, 1], [0.6, 196, 523, 0.26, 0.9, 0.55]], chord: [[196, 0.8], [294, 1], [440, 0.7]], loud: [0.78, 0.34], wood: true,
+                gust: [[0.06, 523, 0.5, 0.2], [0.13, 659, 0.5, 0.2], [0.2, 784, 0.5, 0.2], [0.27, 1047, 0.6, 0.2], [0.7, 523, 0.6, 0.2], [0.79, 659, 0.6, 0.2], [0.88, 784, 0.7, 0.25]],
+                whirr: [392, 523, 440, 523, 659, 523, 440, 523].map((f, k) => [k * LONG / 8, f, 0.5, 0.14]) },
+            ice: { up: [[0, 165, 440, 0.36, 1.1, 1]], chord: [[262, 0.8], [392, 1], [523, 0.6]], loud: [0.78, 0.34],
+                gust: [[0.1, 784, 0.35, 0.14], [0.2, 1175, 0.3, 0.12], [0.3, 1568, 0.16, 0.12]], whirr: [[0.1, 1047, 0.2, 0.16], [0.85, 1175, 0.18, 0.16]] },
+            bells: { up: [[0, 165, 440, 0.3, 1, 1]], chord: [[196, 0.8], [294, 1], [440, 0.6]], loud: [0.65, 0.28], gust: [], whirr: [] },        // the softest: a good rider hears it twenty times in a race
+            wind: { up: [[0, 147, 415, 0.48, 1.6, 1]], chord: [[220, 1], [330, 1], [494, 0.8]], loud: [0.78, 0.36],
+                gust: [392, 494, 587, 784, 988, 1175, 1568].map((f, k) => [0.06 + k * 0.065, f, 0.26, 0.09]), whirr: [1175, 784, 1568, 988, 1319, 784].map((f, k) => [k * LONG / 6 + k % 3 * 0.02, f, 0.16, 0.1]) },
         };
         function strike(d, [at, f, much, ring], wood, round) {
             const from = at * HZ | 0, n = ring * 2 * HZ | 0;
@@ -1374,8 +1362,8 @@
                 for (let i = 1; i < n && (round || from + i < d.length); i++) { d[(from + i) % d.length] += y1 * (i < 90 ? i / 90 : i > n - 400 ? (n - i) / 400 : 1); const y = c * y1 - e * y2; y2 = y1; y1 = y; }
             }
         }
-        const even = (d, n) => { let s = 0; for (let i = 0; i < n; i++) s += d[i] * d[i]; const g = 0.1 / Math.sqrt(s / n); for (let i = 0; i < d.length; i++) d[i] *= g; return d; };        // each as loud as the others
-        function gust(q) { // two voices a fifth apart that climb, and a breath of air that climbs with them. The higher, the rounder: never shrill
+        const even = (d, n) => { let s = 0, h = 0, was = 0; for (let i = 0; i < n; i++) { h = 0.936 * (h + d[i] - was); was = d[i]; s += h * h; } const g = 0.085 / Math.sqrt(s / n); for (let i = 0; i < d.length; i++) d[i] *= g; return d; };        // each as loud as the others, out of a phone: what lies below 350 Hz hardly counts there
+        function gust(q) { // two voices a fifth apart that climb, and a breath of air that climbs with them
             const R = S.rng(77), N = Math.round(HZ * (q.gust.length ? 1.3 : 0.9)), d = new Float32Array(N);
             for (const [at, f0, f1, secs, breath, loud] of q.up) for (let i = at * HZ | 0, n = 0, a = 0, b = 0, lo = 0, air = 0; i < N; i++, n++) {
                 const t = n / HZ, u = Math.min(1, t / secs), f = f0 * Math.pow(f1 / f0, 1 - Math.pow(1 - u, 1.7)), c = 2 * Math.sin(Math.PI * Math.min(5000, f * 2) / HZ), h = Math.min(1, 900 / f);
@@ -1384,13 +1372,13 @@
             }
             for (const n of q.gust) strike(d, n, q.wood); for (let i = 1; i < 900; i++) d[N - i] *= i / 900; return even(d, 0.45 * HZ);
         }
-        function whirr(q) { // breath through a row of pipes, each fluttering a little after the one before, like a pinwheel. It begins a little before the beginning, so that what rings at the end is there already
+        function whirr(q) { // breath through three wide pipes, each fluttering a little after the one before, like a pinwheel. It begins a little before the beginning, so that what rings at the end is there already
             const R = S.rng(31), N = LONG * HZ, d = new Float32Array(N), air = Float32Array.from({ length: N }, () => R() * 2 - 1);
             q.chord.forEach(([f, much], n) => {
-                const w = 2 * Math.PI * f / HZ, a = Math.sin(w) / 44, c = 2 * Math.cos(w) / (1 + a), e = (1 - a) / (1 + a), g = much * a / (1 + a) * 9 / Math.sqrt(f / 1000), tone = 2 * Math.PI * Math.round(f * LONG) / N, c2 = 2 * Math.cos(tone); let y1 = 0, y2 = 0, s1 = 0, s2 = -Math.sin(tone) * much * 0.3, beat = 1;
+                const w = 2 * Math.PI * f / HZ, a = Math.sin(w) / 5, c = 2 * Math.cos(w) / (1 + a), e = (1 - a) / (1 + a), g = much * a / (1 + a) * 3 / Math.sqrt(f / 1000); let y1 = 0, y2 = 0, beat = 1;
                 for (let i = -8000; i < N; i++) {
                     const y = g * (air[i < 0 ? i + N : i] - air[i < 2 ? i + N - 2 : i - 2]) + c * y1 - e * y2; y2 = y1; y1 = y; if (i < 0) continue;
-                    if (!(i & 15)) beat = 1 + 0.4 * Math.sin(2 * Math.PI * (14 * i / N + n * 0.23)); d[i] += (y + s1) * beat; const s = c2 * s1 - s2; s2 = s1; s1 = s;
+                    if (!(i & 15)) beat = 1 + 0.3 * Math.sin(2 * Math.PI * (14 * i / N + n * 0.23)); d[i] += y * beat;
                 }
             });
             for (const n of q.whirr) strike(d, n, q.wood, true); return even(d, N);
@@ -1413,7 +1401,7 @@
         }
         function sing(k, anew) { // from now on it is this one that sounds
             const t = snd.ac.currentTime, tune = key(), rate = anew ? 0.6 * tune : now.rate; stop(anew ? 0.03 : 0.1);
-            now = { k, race: G.race, at: anew ? t : -9, word: anew && yell.mine && t - yell.at < 0.6 ? yell.at + 0.64 : -9, key: tune, top: SORTS[k].loud[0], rate, vol: 0, wide: 0, whirr: play(k, 'whirr', true, rate), gust: anew ? play(k, 'gust', false, tune) : null };
+            now = { k, race: G.race, at: anew ? t : -9, word: anew && yell.mine && t - yell.at < yell.long - 0.08 ? yell.at + yell.long - 0.04 : -9, key: tune, top: SORTS[k].loud[0], rate, vol: 0, wide: 0, whirr: play(k, 'whirr', true, rate), gust: anew ? play(k, 'gust', false, tune) : null };
         }
         const pushes = (k, r) => k === 'wind' ? r.wind > 0 : k === 'nog' ? r.nog > 0 : r.zip > 0 && r.zipV > 11, sort = r => pushes('wind', r) ? 'wind' : pushes('nog', r) ? 'nog' : pushes('ice', r) ? r.zipV < 13 ? 'bells' : 'ice' : '';
         function steer(r) {
@@ -1725,12 +1713,12 @@
         case 'rolled': r.rollBig = c.rollers[e.i].big; r.rollOf = e.i; puff(r.x + 0.4, r.y + 0.6, z, 22, { w: 1.6, sp: 5, vx: 3, vy: 3, r: 3.4, life: 0.6 }); if (me) { whoosh(700, 120, 0.5, 0.65); [392, 349, 311, 262].forEach((n, k) => note(n, k * 0.09, 0.1, 0.09, 'triangle')); G.shake = 0.22; } break;
         case 'wriggle': puff(r.x, r.y + 1, z + 0.3, 4, { w: 1.6, sp: 4, vy: 2.4, r: 2.4, life: 0.4 }); if (me) whoosh(1500, 700, 0.09, 0.35); break;
         case 'spat': puff(r.x, r.y + 0.8, z, 28, { w: 1.6, sp: 7, vx: 3, vy: 4, r: 3.6, life: 0.7 }); RIG.kick(G.moods[i]); if (me) { whoosh(400, 1800, 0.25, 0.5); note(523, 0, 0.09, 0.1); note(784, 0.07, 0.16, 0.1); } break;
-        case 'incoming': // as long as it is on its way, and each in a voice of its own: a whistle that falls, a low hum that swells with glass in it, tinkling lights, a breath of wind
+        case 'incoming': // as long as it is on its way, and each in a voice of its own: a rush of air that comes down on you, a low hum that swells with glass in it, tinkling lights, a breath of wind
             if (!me) break;
             if (e.what === 'bauble') { note(131, 0, e.secs, 0.1, 'triangle', [147, 220], e.secs * 0.6); for (let k = 0; k < 7; k++) note(1319 + 110 * k, e.secs * (1 - Math.pow(1 - k / 7, 1.5)), 0.12, 0.025 + 0.006 * k, 'sine'); }
             else if (e.what === 'lights') [1047, 1319, 1568, 2093, 1568, 1319].forEach((f, k) => note(f, 0.08 + k * 0.11, 0.16, 0.05, 'triangle'));
             else if (e.what === 'cloud') { whoosh(320, 760, e.secs, 0.3, 0, e.secs * 0.7); note(523, 0.1, 0.9, 0.035, 'sine', [587, 494], 0.3); }
-            else note(1760, 0, e.secs, 0.07, 'sine', 520, 0.03); break;
+            else { whoosh(1500, 380, e.secs, 0.42, 0, e.secs * 0.6); note(392, 0, e.secs, 0.1, 'triangle', 165, e.secs * 0.4); } break;
         case 'snowedon': if (me) { whoosh(900, 500, 1.1, 0.28, 0, 0.3); note(392, 0, 0.5, 0.06, 'sine', 330, 0.08); } puff(r.x + 0.4, r.y + 1.6, z, 8, { w: 1.8, sp: 2, vx: v * 0.8, vy: 1, r: 2.4, life: 0.5 }); break;
         case 'shoo': r.shooT = 0.2; puff(r.x + 0.4, r.y + 2.2, z, me ? 9 : 4, { w: 1.6, sp: 4, vx: v, vy: 2.4, r: 2.6, life: 0.5 }); if (me) { whoosh(700, 1500, 0.12, 0.3); note(587, 0, 0.09, 0.05, 'sine', 784, 0.01); } break;
         case 'clears': puff(r.x + 0.4, r.y + 2.6, z, 6, { w: 1.4, sp: 4, vx: v, vy: 1.6, life: 0.7, star: true }); if (me) { note(784, 0, 0.1, 0.06, 'triangle'); note(1047, 0.08, 0.2, 0.06, 'triangle'); } break;

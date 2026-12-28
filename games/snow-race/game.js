@@ -14,7 +14,7 @@
     };
     const book = k => { const b = store.get(k, {}); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; }, bests = () => book('best3');      // whatever is lying about in there, a race must be able to end
     const bestOf = id => { const v = bests()[id]; return typeof v === 'number' && v > 0 ? v : 0; };
-    // A player is a name, and a name is no more than ten letters somebody has typed in on this phone (rules.js, called). The others in a race together get to see it, and nobody else
+    // A player is a name, and a name is no more than ten letters somebody has typed in on this phone (rules.js, called). The others in a race together get to see it, and so does everybody on the public board once it has been agreed to (world.js)
     const called = S.called || (s => typeof s === 'string' ? s.trim().toUpperCase().slice(0, 10) : '');
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const opt = Object.assign({ game: 'six', camera: calm ? 'fixed' : 'moving', light: 'sunset', drive: 'you', wait: true, hand: 'first', slow: false, mute: false, music: true, me: 'ansel', skill: 'normal', player: '' }, store.get('options3', {}), { drive: 'you' });     // 3: the levels came, so old choices don't carry over. The AI never drives on your next visit
@@ -1947,6 +1947,7 @@
             G.record = counts && (!old || t < old); G.own = G.star = false; G.run = counts ? { key: id, id: race.player.id, t, n: race.player.bells || 0, all: Math.max(race.player.bells || 0, most(race.c)) } : null;      // record: the best of all. own and star: the best of whoever is playing
             if (G.run) enlist(G.run, opt.player);
             if (G.record) store.set('best3', Object.assign(bests(), { [id]: t }));
+            spread();
         }
         G.menu = false; G.place = G.net ? settled() : mine.place; if (G.place) applaud();
         if (six() && !G.replaying && !G.net) G.coming = draws();       // who is next: his face is on the button
@@ -2368,26 +2369,31 @@
         }
         $('replay').disabled = !G.last;
     }
-    // The board on the wall: a page for each hill, one more for Easy, whose times are kept apart. Everything on it is from this phone or computer, and stays there
-    const page = { hill: 0, easy: false };
+    // The board on the wall: a page for each hill, one more for Easy, whose times are kept apart. It has two sides: this phone or computer, whose times stay there, and everybody (world.js)
+    const page = { hill: 0, easy: false, all: true };       // all: everybody's, not only this phone's
     function board(on, key) { // key: opened or shut without a finger or a mouse, so that whoever goes from button to button is not lost
         if (on && (!G.race || $('cup').hidden)) return;
         wall.hidden = !on; drop(); audio(); if (on && !panel.hidden) { panel.hidden = true; G.paused = G.mode === 'race'; }       // one at a time
-        if (on) { page.hill = G.hill; page.easy = six() && (G.mode === 'title' ? opt.skill : G.race.skill) === 'easy'; list(); }
+        if (on) { page.hill = G.hill; page.easy = six() && (G.mode === 'title' ? opt.skill : G.race.skill) === 'easy'; spread(); list(); }
         ui(); if (key) $(on ? 'boardshut' : 'cup').focus();
     }
     const turn = d => { const n = hills().length; page.hill = (page.hill + d + n) % n; list(); };
     function list() {
-        const h = hills()[page.hill], key = h.id + (page.easy ? '-easy' : ''), all = tops(key).map((r, i) => Object.assign(r, { no: i + 1 })), mine = r => opt.player ? r.name === opt.player : !r.name && !!r.id && r.id === me(), rows = all.slice(0, LINES), box = $('rows'); box.textContent = '';
+        const h = hills()[page.hill], key = h.id + (page.easy ? '-easy' : ''), all = tops(key).map((r, i) => Object.assign(r, { no: i + 1 })), mine = r => opt.player ? r.name === opt.player : !r.name && !!r.id && r.id === me(), rows = all.slice(0, LINES), box = $('rows'); box.textContent = ''; const wide = World.can && six() && page.all; $('boardwho').hidden = !World.can || !six(); for (const [id, on] of [['boardall', true], ['boardhere', false]]) $(id).setAttribute('aria-pressed', String(page.all === on));
+        $('boardsay').hidden = World.can && six(); $('norows').innerHTML = 'NO TIMES YET.<br>BE THE FIRST!'; $('boardjoin').hidden = !wide || !!opt.player && World.agreed(opt.player); $('boardjoin').textContent = opt.player ? 'PUT ' + opt.player + ' HERE' : 'YOUR NAME?'; $('boardleave').hidden = !wide || !World.agreed(opt.player); $('boardleave').textContent = 'TAKE ' + opt.player + ' OFF';
         const last = all.find(mine); if (last && last.no > LINES) rows[LINES - 1] = last;        // whoever is further down stands in the last line, with the right number
         $('boardname').textContent = h.name; $('boardskill').hidden = !six(); $('boardback').disabled = $('boardon').disabled = hills().length < 2;
         for (const [id, easy] of [['boardeasy', true], ['boardplain', false]]) $(id).setAttribute('aria-pressed', String(page.easy === easy));
+        if (wide) {
+            const got = World.page(page.hill + 1, page.easy, () => { if (!wall.hidden) list(); }); rows.length = 0; if (got) rows.push(...got.rows.slice(0, got.rows.length > LINES ? LINES - 1 : LINES).concat(got.rows.slice(LINES)).map(r => Object.assign({ far: true }, r))); else $('norows').textContent = got === null ? 'NO CONNECTION' : '...';
+            if (World.refused && World.refused === opt.player) $('boardjoin').textContent = 'PICK ANOTHER NAME';
+        }
         rows.forEach(row => {
-            const { name, id, t, no } = row, bells = bellsOf(key, row), fresh = ours(key, row) && G.own;
+            const { name, id, t, no } = row, bells = row.far ? row.n : bellsOf(key, row), fresh = ours(key, row) && G.own;
             const li = document.createElement('li'), line = document.createElement('button'), c = document.createElement('canvas'), add = (tag, text, kind) => { const e = document.createElement(tag); e.textContent = text; if (kind) e.className = kind; line.append(e); return e; }; line.type = 'button'; li.append(line);
-            if (mine(row)) li.className = 'me'; add('i', no); c.width = c.height = 24; line.append(c); if (id) head(c, id);
+            if (row.far ? row.mine && row.name === opt.player : mine(row)) li.className = 'me'; add('i', no); c.width = c.height = 24; line.append(c); if (PEOPLE.includes(id)) head(c, id);
             const b = add('b', name || 'NAME?', name ? '' : 'whose'); if (fresh) { const n = document.createElement('em'); n.textContent = 'NEW!'; b.append(' ', n); }
-            add('span', bells || '', 'rang'); add('span', t.toFixed(2), 'time'); line.onclick = e => ask({ key, row }, !e.detail); box.append(li);
+            add('span', bells || '', 'rang'); add('span', t.toFixed(2), 'time'); if (row.far) line.disabled = true; else line.onclick = e => ask({ key, row }, !e.detail); box.append(li);        // on everybody's board nothing can be changed
         });
         $('norows').hidden = rows.length > 0;
     }
@@ -2403,7 +2409,7 @@
         if (!panel.hidden) { panel.hidden = true; G.paused = G.mode === 'race'; }
         const row = what.row, run = !row && G.mode === 'done' && !G.replaying && G.run, id = row ? row.id : run ? run.id : G.lobby ? Net.mine({}) : me(), t = row ? row.t : run ? run.t : 0, on = row ? row.name : opt.player, all = names(); from = key ? document.activeElement : null;
         const face = $('namingface'); face.style.visibility = id ? '' : 'hidden'; if (id) head(face, id); $('namingsay').textContent = t ? 'WHOSE TIME IS THIS? ' + t.toFixed(2) : G.lobby ? 'WHAT IS YOUR NAME?' : 'WHO IS PLAYING?'; $('newname').value = '';
-        $('namingnote').textContent = !Net.can ? 'NO ACCOUNT. NAMES STAY ON THIS DEVICE' : G.lobby ? 'NO ACCOUNT. THE OTHERS IN THIS RACE SEE YOUR NAME' : 'NO ACCOUNT. NAMES STAY HERE, AND ONLY THOSE YOU PLAY TOGETHER WITH SEE YOURS';
+        $('namingnote').textContent = World.can ? 'NO ACCOUNT. EVERYBODY WHO PLAYS CAN SEE IT ON THE LEADERBOARD: BEST USE A NICKNAME' : 'NO ACCOUNT. NAMES STAY ON THIS DEVICE';
         $('names').replaceChildren(...all.concat(!row && opt.player ? '' : []).map(name => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name || 'NO NAME'; if (!name) b.className = 'none'; else b.setAttribute('aria-pressed', String(name === on)); b.onclick = e => answer(name, !e.detail); return b; }));
         ui(); if (!all.length || key) $('newname').focus();
     }
@@ -2411,10 +2417,10 @@
         const what = asked_; if (!what) return; const row = what.row;
         if (row && !ours(what.key, row)) { const run = G.mode === 'done' && !G.replaying && G.run; if (name && name !== row.name) { if (run) run.back(); name_it(what.key, row, name); if (run) enlist(run, run.name); } }        // the run that has just ended has nothing to do with it
         else { if (G.run && G.mode === 'done' && !G.replaying && G.run.name !== name) { G.run.back(); enlist(G.run, name); } opt.player = name; saveOpt(); if (Net.can) Net.mine({ name }); listed = ''; }
-        if (!wall.hidden) { list(); if (key) from = [...$('rows').querySelectorAll('button')].find(b => b.querySelector('b').firstChild.data === name) || $('boardshut'); }
+        spread(); if (!wall.hidden) { list(); if (key) from = [...$('rows').querySelectorAll('button')].find(b => b.querySelector('b').firstChild.data === name) || $('boardshut'); }
         ask(null, key);
     }
-    $('nameform').onsubmit = e => { e.preventDefault(); const name = called($('newname').value); if (name) answer(name, !!from); else $('newname').focus(); };
+    $('nameform').onsubmit = e => { e.preventDefault(); const name = called($('newname').value); if (name) { World.refused = ''; if (World.can) World.agree(name); answer(name, !!from); } else $('newname').focus(); };
     $('namingshut').onclick = e => ask(null, !e.detail); let dark = false; naming.onpointerdown = e => { dark = e.target === naming && performance.now() > askedAt + 450; }; naming.onclick = e => { if (e.target === naming && dark) ask(null); }; $('tag').onclick = e => ask({}, !e.detail);
     const after = () => hills()[(G.hill + 1) % hills().length];
     const DAN = 'https://apps.apple.com/us/app/hello-kitty-island-intro/id6751249993';       // DAN MODE is another game altogether. In the same window: an iPhone opens its App Store over it, and the hill is still there afterwards
@@ -2437,6 +2443,7 @@
             $('place').textContent = G.net && G.place === 1 ? 'YOU WON!' : ['...', '1ST!', '2ND!', '3RD!'][G.place];
             $('end').dataset.place = G.place;
             $('times').textContent = (Math.round(p.done * 100) / 100).toFixed(1) + ' SEC' + (G.record && !G.replaying ? '   NEW BEST!' : G.own && !G.replaying ? '   ' + (opt.player || NAMES_OF[p.id]) + '\'S BEST!' : best ? '   BEST ' + best.toFixed(1) : '');
+            const w = World.place, far = !!w && !!G.run && !G.replaying && w.k === G.run.key + '|' + G.run.name && w.t === G.run.t; $('worldly').hidden = !far; if (far) { $('worldly').textContent = 'NO. ' + w.no; const e = document.createElement('span'); e.textContent = ' OF ' + w.all; $('worldly').append(e); }
             $('hillname').textContent = G.race.c.name; $('end').classList.toggle('long', G.race.c.name.length > 12); $('level').hidden = k < 0; $('level').innerHTML = k < 0 ? '' : flakes(k + 1) + SKILLS[k].toUpperCase();
             rungs(); head($('whoface'), me()); $('nextface').hidden = !six() || !!G.net; if (six() && !G.net) head($('nextface'), G.coming || G.setup.near);
             $('nexthill').textContent = trial() ? 'TRY GAME ' + other().toUpperCase() : after().name;
@@ -2454,6 +2461,8 @@
     $('paused').onclick = e => { if (e.target === $('paused') && performance.now() >= quiet) pause(false); }; $('goon').onclick = () => pause(false); $('out').onclick = change;       // beside the menu is as good as RESUME
     $('over').onclick = () => { audio(); drop(); begin('race', true); G.tap = true; };        // the very same race from the top, off the line with an uppah
     $('cup').onclick = e => board(true, !e.detail); $('boardshut').onclick = e => board(false, !e.detail); $('boardback').onclick = () => turn(-1); $('boardon').onclick = () => turn(1);
+    $('boardall').onclick = () => { page.all = true; list(); }; $('boardhere').onclick = () => { page.all = false; list(); };
+    $('boardjoin').onclick = e => { if (!opt.player || World.refused === opt.player) { ask({}, !e.detail); return; } World.agree(opt.player); spread(); list(); }; $('boardleave').onclick = () => { World.agree(opt.player, false); spread(); list(); };
     $('boardeasy').onclick = () => { page.easy = true; list(); }; $('boardplain').onclick = () => { page.easy = false; list(); }; wall.onclick = e => { if (e.target === wall) board(false); };
     addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.corner, .row, .menu, #board, #skill, #lobby, #choose')) e.preventDefault(); });     // pressed, then slid off: it must not keep the Space bar
     addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });     // after a click on a button, Space is a hop again
@@ -2463,6 +2472,12 @@
     // the first page, the waiting room, 3, 2, 1, and the end, where a place counts only when nobody can change it any more. G.net is such a race (net.js, start), G.lobby: the waiting room is open.
     // Without a relay there is no button, and nothing of all this ever happens
     const Net = window.SnowNet || { can: false }, COUNT = 3, LONGEST = 30, FASTEST = 40, PATIENCE = 12, ALONE = 10;       // seconds counted down; seconds that are caught up after a sleep; metres a second nobody can ever reach; seconds I wait at the finish for somebody who has gone silent; and until he has gone home
+    // Everybody's board, the same on every phone (world.js). Only names go there that whoever plays under them has agreed to, and what stands here decides: each time something has changed here, the difference is sent
+    const World = window.SnowWorld ? window.SnowWorld({ url: Net.can ? Net.board : '', get: store.get, set: store.set }) : { can: false, agreed: () => false };
+    function spread() {
+        if (!World.can || !six()) return; const all = []; S.LEVELS.forEach((h, i) => { for (const easy of [false, true]) { const key = h.id + (easy ? '-easy' : ''), s = signed(key), own = {}; for (const name of Object.keys(s)) if (s[name].id) own[name] = { t: s[name].t, id: s[name].id, n: Math.min(400, bellsOf(key, { name })) }; all.push({ key, hill: i + 1, easy, own }); } });
+        World.sync(all, () => { if (!wall.hidden) list(); ui(); });
+    }
     const hall = $('lobby'), three = $('three'), figure = $('count'), changesay = $('change').querySelector('span'), plainsay = changesay.innerHTML;
     const SENDING = !navigator.share ? 'COPY LINK' : matchMedia('(pointer: coarse)').matches ? 'TEXT A LINK' : 'SHARE LINK';       // on the button under the square code: how the way in gets to somebody who isn't here
     let poll = 0, drawn = '', listed = '', linked = '', copied = 0, lock = null, asking = false, invited = '', back = '', backTill = 0, company = 0;       // invited: the room of a link that nobody has tapped on yet; back: the one that was left last, and until when it is still meant; company: when somebody else was last seen in the room
@@ -2523,7 +2538,7 @@
     // Somebody said GO, and everybody goes. A finger that is down already counts
     function set_off() {
         if (!Net.start) return; if (!G.race) { G.owed = true; return; }        // the hills aren't in yet
-        const typed = asked_ && !asked_.row && called($('newname').value); if (typed) { opt.player = typed; saveOpt(); Net.mine({ name: typed }); }       // whoever was still typing: that much of it counts
+        const typed = asked_ && !asked_.row && called($('newname').value); if (typed) { if (World.can) World.agree(typed); opt.player = typed; saveOpt(); Net.mine({ name: typed }); }       // whoever was still typing: that much of it counts
         G.won = null; G.over = [];
         G.lobby = false; $('tapin').hidden = panel.hidden = wall.hidden = figure.hidden = true; unask(); G.tap = G.fresh = false; listed = '';
         begin('race', false, false, Net.start);

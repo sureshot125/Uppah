@@ -29,7 +29,11 @@ After the line everyone slides on in the order they finished until you pick AGAI
 
 **Best times**: the cup in the top left corner of the first page, the finish and the pause menu. There is one page for each hill, with the best time of each player, the character they rode as, and the most bells they rang there. Easy has pages of its own. A run counts if you rode it yourself at full speed.
 
-**Players** are names, not accounts: up to ten letters, typed in once or picked from those used before. The tag below the cup says who is playing. At the finish it is about the race just ridden, so a phone can go round. Whoever gives no name is on the board as NAME?, once for each character, and so are the times from before there were names. Touch any line to say whose it is; if that player was quicker already, the quicker time stays. Everything on the board, names and all, is kept on this device, in the browser's own storage. Only in a race together is your name sent, to the others in it, and nobody keeps it.
+**Players** are names, not accounts: up to ten letters, typed in once or picked from those used before. The tag below the cup says who is playing. At the finish it is about the race just ridden, so a phone can go round. Whoever gives no name is on the board as NAME?, once for each character, and so are the times from before there were names. Touch any line to say whose it is; if that player was quicker already, the quicker time stays. The board has two sides. THIS DEVICE is kept in the browser's own storage and goes nowhere.
+
+**EVERYBODY** is the same on every phone: the ten best on each hill, and your own place if it is further down. Your name, character, time and bells go there through the [relay](relay/README.md#what-it-can-see), and everybody who plays can see them, so best use a nickname. A name typed in from now on goes there by itself, and the question says so. A name from before goes only after a touch on the gold button. TAKE ... OFF takes it away again, there too. Names that look like an address or a number, or are rude in the languages the list knows, are not taken. Times nobody can ride are not taken either, but somebody with a program could still make one up. Without the relay, or without a line, there is only THIS DEVICE, and what is missing up there is sent the next time.
+
+In a race together your name is sent to the others in it as well, and nobody keeps that.
 
 ## Easy, normal, hard
 

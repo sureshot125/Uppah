@@ -1,5 +1,6 @@
-// The relay on this computer, for trying things out. The rules are the same as up there (room.js); the rest is
+// The relay on this computer, for trying things out. The rules are the same as up there (room.js and board.js); the rest is
 // Node's standard library, with the WebSocket written by hand. It hands out the game's files on the same port.
+// The leaderboard is kept in memory and is gone when the program ends.
 //   node relay/local.mjs [port] [--late=120] [--shake=60] [--all]
 // late: ms on the way, each way. shake: up to so many more, by chance; nothing overtakes anything.
 // all: for other devices in the house too. Without it only this computer can reach it. The first time Windows
@@ -10,7 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 import * as room from './room.js';
+import * as board from './board.js';
 
 const GAME = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = {
@@ -144,7 +147,19 @@ function near(origin, host, all) {
 }
 
 export function serve({ port = 8787, late = 0, shake = 0, all = false, host = all ? '0.0.0.0' : '127.0.0.1', silent = room.SILENT } = {}) {
-    const rooms = new Map(), sockets = new Set(), server = http.createServer(hand);
+    const rooms = new Map(), sockets = new Set(), table = new DatabaseSync(':memory:'), book = new board.Book((text, ...values) => table.prepare(text).all(...values));
+    const server = http.createServer((req, res) => req.url.split(/[?#]/)[0] === '/board' ? read(req, res) : hand(req, res));
+
+    async function read(req, res) {
+        const origin = req.headers.origin;
+        try {
+            const { status, headers, body } = await board.call({
+                method: req.method, origin, welcome: near(origin, req.headers.host, all), pieces: req.iterator({ destroyOnReturn: false }),
+                ask: asked => book.ask(asked, req.socket.remoteAddress)
+            });
+            res.writeHead(status, headers); res.end(body);
+        } catch { res.destroy(); }                                                  // hung up in the middle
+    }
 
     function enter({ code, who, was }, socket, head) {
         const r = rooms.get(code) || { people: [], left: [] };

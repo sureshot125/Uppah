@@ -71,7 +71,7 @@
         let left = new Set(), finals = {}, early = [], out = [], aims = new Map();
 
         const Net = {
-            VERSION, can: !!relay && !!(env.WebSocket || root.WebSocket) && (env.relay ? true : (local || !!place && place.hostname === SITE) && alone()),
+            VERSION, board: relay ? relay.replace(/^ws/, 'http') + '/board' : '', can: !!relay && !!(env.WebSocket || root.WebSocket) && (env.relay ? true : (local || !!place && place.hostname === SITE) && alone()),
             on: null, start: null, room: null, errors: 0, oops: null
         };
         const guard = fn => { try { return fn(); } catch (e) { Net.errors++; Net.oops = e; } };           // nothing from outside may stop the game

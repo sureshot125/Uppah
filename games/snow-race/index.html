@@ -123,6 +123,10 @@
         .sheet header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px auto 44px; gap: 8px; align-items: center; } .sheet header button { height: 44px; padding: 0; display: grid; place-items: center; font-size: 9px; }
         .sheet svg { height: 20px; width: auto; display: block; } .sheet h2 { margin: 0; font-size: clamp(11px, 2.1vw, 18px); font-weight: 400; line-height: 1.3; color: var(--gold); text-align: center; }
         #boardskill { display: flex; margin: 0 4px; } #boardskill button { padding: 0 9px; line-height: 1.5; background: #2a3478; color: var(--cream); border-color: #3a4690; } #boardskill button + button { margin-left: -4px; } #boardskill button[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+        #boardwho { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; } #boardwho[hidden] { display: none; } #boardwho div { display: flex; } #boardwho button { min-width: 0; height: 32px; padding: 0 9px; font-size: 9px; background: #2a3478; color: var(--cream); border-color: #3a4690; } #boardwho button + button { margin-left: -4px; } #boardwho button[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); } #boardwho #boardleave { border-color: transparent; background: none; color: #b9c4f2; font-size: 8px; text-align: right; } #boardwho #boardjoin { margin: 0; padding: 0 14px; font-size: 10px; line-height: 1.3; background: var(--gold); color: var(--ink); border-color: var(--gold); } #boardwho button[hidden] { display: none; } #rows button:disabled { opacity: 1; cursor: default; }
+        @media (max-width: 660px) { #boardwho button, #boardwho #boardleave { padding: 0 7px; font-size: 7px; } #boardwho #boardjoin { padding: 0 8px; font-size: 8px; } #boardwho #boardall { flex: none; white-space: nowrap; } }
+        @media (max-width: 350px) { #rows button { font-size: 8.5px !important; gap: 5px !important; } }
+        #worldly { position: absolute; top: 0; left: 50px; margin: 0; padding: 7px 8px; background: rgba(20, 26, 68, 0.86); color: var(--gold); font-size: 9px; line-height: 1.7; white-space: nowrap; } #worldly span { display: block; color: var(--cream); } #home:not([hidden]) ~ #worldly { left: 102px; } @media (orientation: portrait) and (max-width: 660px) { #worldly, #home:not([hidden]) ~ #worldly { top: 46px; left: 0; padding: 1px 6px; font-size: 8px; line-height: 1.5; } #worldly span { display: inline; } }        /* your place on everybody's board, beside the cup that opens it */
         #rows { list-style: none; margin: 9px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-template: repeat(5, 34px) / repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
         #rows:empty { display: none; }
         #rows li { display: grid; } #rows button, #rows button:hover:not(:disabled) { min-width: 0; display: grid; grid-template-columns: 2.2em 30px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 0 7px 0 3px; border: 0; background: #1f2760; color: var(--cream); font-size: 10px; line-height: 1; text-align: left; } #rows button:hover:not(:disabled) { background: #2a3478; } #rows .me button, #rows .me button:hover:not(:disabled) { background: #3a4690; box-shadow: inset 0 0 0 2px var(--gold); } #rows .whose { color: var(--gold); }
@@ -274,7 +278,7 @@
     </div>
     <div id="count" role="status" hidden></div>
     <div id="sign" role="img" aria-label="No connection" hidden><svg viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 1h8v1H4zM2 2h2v1H2zM12 2h2v1h-2zM1 3h1v1H1zM14 3h1v1h-1zM6 4h4v1H6zM4 5h2v1H4zM10 5h2v1h-2zM7 8h2v2H7z"/><path fill="#ff5a4e" d="M10 7h2v1h-2zM14 7h2v1h-2zM11 8h4v1h-4zM12 9h2v1h-2zM11 10h4v1h-4zM10 11h2v1h-2zM14 11h2v1h-2z"/></svg></div>
-    <div class="corner left"><button id="home" type="button" aria-label="Back to all the Uppah games" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M6 0h1v1H6zM5 1h3v1H5zM4 2h5v1H4zM3 3h7v1H3zM2 4h9v1H2zM1 5h11v1H1zM2 6h9v5H2z"/><path fill="#e8332f" d="M5 7h3v4H5z"/></svg></button><button id="cup" type="button" aria-label="Best times" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#141a44" d="M2 0h9v1h2v3h-1v1h-1v1h-1v1H8v2h2v2H3V9h2V7H3V6H2V5H1V4H0V1h2z"/><path fill="#ffc72c" d="M3 1h7v4H9v1H4V5H3zM1 2h1v2H1zM11 2h1v2h-1zM4 10h5v0z"/><path fill="#fff" d="M4 2h1v2H4z"/></svg></button><button id="tag" type="button" hidden></button></div>
+    <div class="corner left"><button id="home" type="button" aria-label="Back to all the Uppah games" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M6 0h1v1H6zM5 1h3v1H5zM4 2h5v1H4zM3 3h7v1H3zM2 4h9v1H2zM1 5h11v1H1zM2 6h9v5H2z"/><path fill="#e8332f" d="M5 7h3v4H5z"/></svg></button><button id="cup" type="button" aria-label="Best times" hidden><svg viewBox="0 0 13 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#141a44" d="M2 0h9v1h2v3h-1v1h-1v1h-1v1H8v2h2v2H3V9h2V7H3V6H2V5H1V4H0V1h2z"/><path fill="#ffc72c" d="M3 1h7v4H9v1H4V5H3zM1 2h1v2H1zM11 2h1v2h-1zM4 10h5v0z"/><path fill="#fff" d="M4 2h1v2H4z"/></svg></button><button id="tag" type="button" hidden></button><p id="worldly" role="status" hidden></p></div>
     <div class="corner">
         <button id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 4h2v3H0zM2 3h2v5H2zM4 1h2v9H4z"/><path class="on" d="M8 4h1v3H8zM10 2h1v7h-1zM12 0h1v11h-1z"/><path class="off" fill="#e8332f" d="M8 3h1v1H8zM9 4h1v1H9zM10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1zM12 3h1v1h-1zM11 4h1v1h-1zM9 6h1v1H9zM8 7h1v1H8z"/></svg></button>
         <button id="gear" type="button" aria-label="Try different rules, cameras and light"><svg viewBox="0 0 13 11" shape-rendering="crispEdges" fill="#141a44" aria-hidden="true"><path d="M0 1h13v1H0zM0 5h13v1H0zM0 9h13v1H0z"/><path fill="#e8332f" d="M8 0h3v3H8zM2 4h3v3H2zM6 8h3v3H6z"/></svg></button>
@@ -291,7 +295,8 @@
             </header>
             <ol id="rows"></ol>
             <p id="norows">NO TIMES YET.<br>BE THE FIRST!</p>
-            <p class="small">EACH PLAYER'S BEST TIME AND BELLS, ON THIS DEVICE</p>
+            <div id="boardwho" hidden><div role="group" aria-label="Whose times?"><button id="boardall" type="button">EVERYBODY</button><button id="boardhere" type="button">THIS DEVICE</button></div><button id="boardleave" type="button"></button><button id="boardjoin" type="button"></button></div>
+            <p class="small" id="boardsay">EACH PLAYER'S BEST TIME AND BELLS, ON THIS DEVICE</p>
         </div>
     </div>
     <div id="naming" role="dialog" aria-modal="true" aria-labelledby="namingsay" hidden>
@@ -321,6 +326,7 @@
     <script src="rules.js"></script>
     <script src="rivals.js"></script>
     <script src="net.js"></script>
+    <script src="world.js"></script>
     <script src="qr.js"></script>
     <script src="rig.js"></script>
     <script src="riders.js"></script>

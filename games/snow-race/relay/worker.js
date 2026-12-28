@@ -1,17 +1,30 @@
-// The relay in the cloud: one small object for each room, which passes messages between two or three phones.
-// What a room does is in room.js; this is only the plumbing. Nothing is stored and nothing is logged.
+// The relay in the cloud: one small object for each room, which passes messages between two or three phones, and a single
+// one for the leaderboard. What a room does is in room.js, and what the board does in board.js; this is only the plumbing.
+// Of the rooms nothing is stored, and nothing at all is logged.
 import { DurableObject } from 'cloudflare:workers';
 import * as room from './room.js';
+import * as board from './board.js';
 
 export default {
     fetch(request, env) {
         const url = new URL(request.url), asked = room.address(url);
         if (url.pathname === '/') return new Response('ok');
+        if (url.pathname === '/board') return read(request, env);
         if (!asked || (request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('not found', { status: 404 });
         if (!room.welcome(request.headers.get('Origin'), env.ORIGINS)) return new Response('not from there', { status: 403 });
         return env.ROOM.getByName(asked.code).fetch(request);
     }
 };
+
+// The board. Only what makes sense wakes the object. The internet address is only there to be counted; it is kept nowhere.
+async function read(request, env) {
+    const origin = request.headers.get('Origin');
+    const { status, headers, body } = await board.call({
+        method: request.method, origin, welcome: room.welcome(origin, env.ORIGINS), pieces: request.body,
+        ask: asked => env.BOARD.getByName('board').ask(asked, request.headers.get('CF-Connecting-IP') || '')
+    });
+    return new Response(body, { status, headers });
+}
 
 const send = (ws, text) => { try { ws.send(text); } catch { /* he is just going; the others shall hear it all the same */ } };
 const close = (ws, code, why) => { try { ws.close(code, why); } catch { /* closed already */ } };
@@ -75,4 +88,14 @@ export class Room extends DurableObject {
         this.left = room.leave(this.left, me.seat, me.who);
         for (const p of this.people()) send(p.ws, room.went(me.seat));
     }
+}
+
+// There is one of these. The table is in the object's own SQLite, and lasts; the rest may be forgotten in a sleep.
+export class Board extends DurableObject {
+    constructor(ctx, env) {
+        super(ctx, env);
+        this.book = new board.Book((text, ...values) => ctx.storage.sql.exec(text, ...values).toArray());
+    }
+
+    ask(asked, from) { return this.book.ask(asked, from); }
 }

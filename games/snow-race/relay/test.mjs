@@ -1,14 +1,16 @@
 // Tries the relay: node relay/test.mjs      (Node 24.2 or newer)
-// 1. room.js alone. 2. The same scenes twice: against local.mjs with real sockets, and against worker.js with small
-// stand-ins for the cloud's classes. 3. What only local.mjs has: frames by hand, sudden ends, files, a slow road.
+// 1. room.js alone, and board.js alone. 2. The same scenes twice: against local.mjs with real sockets, and against worker.js
+// with small stand-ins for the cloud's classes. 3. What only local.mjs has: frames by hand, sudden ends, files, a slow road.
 // The stand-ins are as strict as the real thing is said to be, but they are not the real thing.
 import net from 'node:net';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { registerHooks } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 import * as room from './room.js';
+import * as board from './board.js';
 import { serve } from './local.mjs';
 
 let passed = 0, asked = 0;
@@ -60,6 +62,146 @@ const PAGE = 'https://sureshot125.github.io';
     const meter = {}, times = n => { let hit = 0; for (let i = 0; i < 90; i++) hit += room.tooMany(meter, n + i) ? 1 : 0; return hit; };
     check('90 in a second are fine, one more is not', [times(5000), room.tooMany(meter, 5999), room.tooMany(meter, 6000)], [0, true, false]);
     check('the clock is put back', [times(6001), room.tooMany(meter, 100)], [1, false]);
+}
+
+// ---------------------------------------------------------------- 1. board.js
+const PAGE_HERE = 'http://localhost:8787', WHO = k => 'device' + String(k).padStart(14, '0'), text = JSON.stringify;
+// Words that are not to be read here either: each letter is thirteen further on.
+const turned = s => s.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 52) % 26 + 65));
+const ask = o => board.read(text(o)), run = (o = {}) => ({ hill: 1, easy: false, name: 'ADA', id: 'papa', t: 60, n: 10, ...o });
+{
+    const need = createRequire(import.meta.url), S = need('../rules.js'), called = S.called;
+    check('board: the characters and hills of the game', [board.IDS, board.HILLS, S.LEVELS.map(l => l.level)], [['ansel', ...S.FAMILY], S.LEVELS.length, [1, 2, 3, 4, 5, 6]]);
+    const odd = ['ada', '  a\u0000 b\u200bc  ', 'stra\u00dfe', 'e\u0301a', '\u202egnitirw', 'abcdefghijklm', 'abcdefghi jk', '\ud83d\ude00'.repeat(11), '', ' ', '\ufeff', '\u01c6', 7, null, undefined, {}];
+    check('board: names are cleaned as in the game', odd.map(board.called), odd.map(called));
+
+    // the lowest times: a good rider four times on every hill, on Easy and on Normal
+    need('../rivals.js');
+    const best = S.LEVELS.map((hill, i) => Math.min(...[1, 2, 3, 4].map(k => {
+        const race = new S.Race({ hill, seed: k, me: board.IDS[(i + k * 3) % 10], near: S.FAMILY[k], skill: k % 2 ? 'easy' : 'normal' }), p = race.player;
+        const bot = S.makeBot({ sigma: 0, slip: 0, fooled: 0, at: 0.45, far: 0.45, thirst: 1, itch: 0, duck: 1, bells: 1, high: 1 }, race.c, k);
+        while (!p.done && race.tick < 9000) race.step(bot(p, race.Ts[1]));
+        return p.done || 999;
+    })));
+    check('board: the lowest times still fit the hills (' + best.map((t, i) => t.toFixed(1) + ' x ' + (board.LOWEST[i] / t).toFixed(3)).join(', ') + ')', best.map((t, i) => board.LOWEST[i] / t > 0.72 && board.LOWEST[i] / t < 0.82), Array(6).fill(true));
+
+    const good = ['ADA', 'ANNA L.', 'J.R.', "O'NEIL", 'TOM & JO', 'MAX!', 'ANNA-LENA', '7', 'JOS\u00c9', '\u0418\u0412\u0410\u041d', '\u674e\u5c0f\u9f99', '\u05e2\u05d3\u05d9', 'CASSIE', 'SCUNTHORPE', 'HANCOCK', 'BASS', 'GRAPE', 'DICKENS', 'PEACOCK', 'ESSEX', 'JASPER M', 'YAMASHITA', 'SALTWATER', 'ST.NICK', 'NIGEL', 'KASSIM', 'AS'];
+    check('board: good names', good.filter(n => !board.fit(board.called(n))), []);
+    const bad = ['', '.', "-'!", 'A_B', 'A<B>', 'A/B', 'A:B', 'A@B', 'A"B', 'A\u00adB', '\u3164', 'A\u3164', 'A\u0301\u0302\u0303', '\ud83d\ude00', 'ADA \ud83d\ude00', 'X.COM', 'MY-PAGE.DE', 'WWW X', 'HTTP X', '5551234567', '555 123 45'];
+    check('board: names that are none', bad.filter(n => board.fit(board.called(n))), []);
+    // the same few words in every disguise there is a rule for
+    const [f, s, d, n, c, a, l] = ['SHPX', 'FUVG', 'QVPX', 'AVTTRE', 'PHAG', 'NFF', 'FYHG'].map(turned);
+    const rude = [f, s, d, n, c, a, l, f + 'ER', 'MR ' + s, d + '!', 'MR ' + d, [...f].join('.'), [...s].join(' '), [...f].join(' - '), f.replace('U', 'UUU'), s.replace('I', '1'), s.replace('I', '!'), s.replace('S', '5'), n.replace('I', '1').replace('E', '3'),
+        f[0] + '\u00dc' + f.slice(2), f.toLowerCase(), s.replace('H', '\u041d'), a.replaceAll('S', '5'), a + '!', a + 'S', [...a].join('.'), l.replace('L', '1')];
+    check('board: words that children need not read', rude.map((x, i) => board.fit(board.called(x)) ? i : -1).filter(i => i >= 0), []);
+    check('board: the sum of a word is the same however it is written', board.mark(f), board.mark(f.toLowerCase()));
+
+    const who = WHO(1), whys = l => l.map(o => (typeof o === 'string' ? board.read(o) : ask(o)).error || 'ok'), all = (l, why) => l.map(() => why);
+    check('board: what is understood', [ask({ who, get: { hill: 6, easy: true, more: 1 }, more: 2 }), ask({ who, put: run({ name: ' ada ', t: 60.004, x: 1 }) }), ask({ who, drop: { name: 'ada' } }), ask({ who, drop: { name: 'ada', hill: 2, easy: false } })],
+        [{ who, get: { hill: 6, easy: true } }, { who, put: { hill: 1, easy: false, name: 'ADA', id: 'papa', t: 60, n: 10 } }, { who, drop: { name: 'ADA' } }, { who, drop: { name: 'ADA', hill: 2, easy: false } }]);
+    check('board: the crooked \' of a telephone is a straight one', [ask({ who, put: run({ name: 'o\u2019neil' }) }).put.name, ask({ who, drop: { name: 'o\u2019neil' } }).drop.name], ["O'NEIL", "O'NEIL"]);
+    const wrong = ['', '{', 'null', '1', '"x"', '[]', '[1]', 'NaN', '['.repeat(900), '{"who":"' + who + '","get":{"hill":NaN,"easy":true}}', '{"who":"' + who + '","__proto__":{"get":{"hill":1,"easy":true}}}', '{"who":"' + who + '","get":{"__proto__":{"hill":1,"easy":true}}}', text({ who, get: { hill: 1, easy: true } }).padEnd(1001),
+        {}, { who }, { get: { hill: 1, easy: true } }, { who, get: null }, { who, get: [] }, { who, get: 'x' }, { who, constructor: {} }, { who, get: { hill: 1, easy: true }, put: run() }, { who, drop: {} }, { who, drop: { name: 3 } }, { who, drop: { name: 'A', hill: 1 } }, { who, drop: { name: 'A', easy: true } }, { who, drop: { name: 'A', hill: null, easy: null } },
+        ...[0, 7, -1, 1.5, '1', null, 1e99, true, [1]].map(hill => ({ who, get: { hill, easy: true } })), ...[0, 1, 'true', null].map(easy => ({ who, get: { hill: 1, easy } })), { who, get: { hill: 1 } }, { who, get: { easy: true } },
+        ...['', 'short', 'a'.repeat(19), 'a'.repeat(41), 'a'.repeat(20) + '\n', 'a'.repeat(20) + '-', 7, null, ['a'.repeat(20)], { length: 20 }].map(w => ({ who: w, get: { hill: 1, easy: true } })),
+        ...['', 'snowman', 'PAPA', '__proto__', 'constructor', 0, null].map(id => ({ who, put: run({ id }) })), ...[-1, 401, 1.5, '3', null, 1e30].map(n => ({ who, put: run({ n }) })), ...['60', null, [60], {}, true].map(t => ({ who, put: run({ t }) })), ...[null, 5, ['A'], {}].map(name => ({ who, put: run({ name }) }))];
+    check('board: what is not', whys(wrong), all(wrong, 'form'));
+    check('board: exactly 1000 characters', whys([text({ who, get: { hill: 1, easy: true } }).padEnd(1000)]), ['ok']);
+    const never = [...[0, -5, 1e300, 600.01, 37.19].map(t => ({ who, put: run({ t }) })), text({ who, put: run({ t: 7 }) }).replace(':7,', ':1e999,')];
+    check('board: times that cannot be', whys(never), all(never, 'time'));
+    check('board: times that just can', whys([...board.LOWEST.map((t, i) => ({ who, put: run({ hill: i + 1, t }) })), { who, put: run({ t: 600, n: 0 }) }, { who, put: run({ n: 400, easy: true }) }]), Array(8).fill('ok'));
+    check('board: a name that will not do', whys([...['', '   ', '\u200b', '<b>', '\ud83d\ude00'].map(name => ({ who, put: run({ name }) })), { who, drop: { name: ' ' } }]), Array(6).fill('name'));
+    check('board: a line may be taken off whatever its name', whys([{ who, drop: { name: '<b>' } }]), ['ok']);
+    check('board: houses', ['1.2.3.4', '2001:db8:1:2:3:4:5:6', '2001:db8:1:2::9', '2001:db8::1', '::1', ''].map(board.house), ['1.2.3.4', '2001:db8:1:2', '2001:db8:1:2', '2001:db8:0:0', '0:0:0:0', '']);
+}
+{
+    // the book, with a clock of our own
+    const start = Date.UTC(2026, 0, 5, 12);
+    const open = () => {
+        const db = new DatabaseSync(':memory:'), d = { db, now: start, from: '1.1.1.1', wrote: 0, wake() { d.book = new board.Book((q, ...v) => { if (!/^SELECT/.test(q)) d.wrote++; return db.prepare(q).all(...v); }); } };
+        d.ask = (k, what) => d.book.ask({ who: WHO(k), ...what }, d.from, d.now);
+        d.put = (k, o) => d.ask(k, { put: run(o) }); d.get = (k, hill = 1, easy = false) => d.ask(k, { get: { hill, easy } }); d.drop = (k, o) => d.ask(k, { drop: o });
+        d.wake(); return d;
+    };
+    const names = r => r.rows.map(x => x.no + ' ' + x.name + ' ' + x.t + (x.mine ? ' mine' : '')).join(', ');
+
+    let d = open();
+    for (let i = 0; i < 12; i++) await d.put(1 + i % 6, { name: 'P' + i, t: 60 + i });
+    check('book: ten lines, and his best one further down', names(await d.get(5)), '1 P0 60, 2 P1 61, 3 P2 62, 4 P3 63, 5 P4 64 mine, 6 P5 65, 7 P6 66, 8 P7 67, 9 P8 68, 10 P9 69, 11 P10 70 mine');
+    check('book: nothing further down, nothing more', (await d.get(1)).rows.length, 10);
+    await d.put(9, { name: 'LAST', t: 99 }); await d.put(9, { name: 'LATER', t: 98 });
+    check('book: the best one of several, with its number', [names(await d.get(9)).split(', ')[10], (await d.get(9)).all], ['13 LATER 98 mine', 14]);
+    d.wake(); check('book: after a restart just the same', names(await d.get(9)).split(', ')[10], '13 LATER 98 mine');
+
+    // of two alike whoever was there first stands higher, also after a restart
+    d = open();
+    for (const k of [1, 2, 3]) await d.put(k, { name: 'T' + k, t: 60 });
+    check('book: three alike', names(await d.get(0)), '1 T1 60, 2 T2 60, 3 T3 60');
+    check('book: only more bells, and he keeps his place', [await d.put(1, { name: 'T1', t: 61, n: 40, id: 'coco' }), (await d.get(0)).rows[0]], [{ no: 1, all: 3 }, { no: 1, name: 'T1', id: 'papa', t: 60, n: 40 }]);
+    await d.put(4, { name: 'T4', t: 70, n: 90 });
+    check('book: quicker, and now as quick as the others: behind them, with the bells of before', [await d.put(4, { name: 'T4', t: 60, n: 5, id: 'gigi' }), (await d.get(0)).rows[3]], [{ no: 4, all: 4 }, { no: 4, name: 'T4', id: 'gigi', t: 60, n: 90 }]);
+    await d.put(1, { name: 'T1', t: 59.5 }); await d.put(5, { name: 'T5', t: 59.5 });
+    const was = names(await d.get(0)); d.wake();
+    check('book: the same order when it is read anew', [was, names(await d.get(0))], Array(2).fill('1 T1 59.5, 2 T5 59.5, 3 T2 60, 4 T3 60, 5 T4 60'));
+    const wrote = d.wrote; await d.put(1, { name: 'T1', t: 65, n: 3 });
+    check('book: a slower run changes nothing', [d.wrote - wrote, names(await d.get(0)).slice(0, 9)], [1, '1 T1 59.5']);
+    check('book: the day, and no time of day', [...new Set(d.db.prepare('SELECT day FROM lines').all().map(r => r.day))], ['2026-01-05']);
+
+    // to each his own
+    check('book: the same name on two devices is two lines', [await d.put(7, { name: 'T2', t: 58 }), (await d.get(0)).all], [{ no: 1, all: 6 }, 6]);
+    await d.drop(7, { name: 'T3' }); await d.drop(8, { name: 'T2', hill: 1, easy: false });
+    check('book: nobody takes off the line of another', (await d.get(0)).all, 6);
+    await d.put(7, { name: 'T2', hill: 3, t: 70 }); await d.put(7, { name: 'T2', easy: true, t: 70 }); await d.put(7, { name: 'KEEP', easy: true, t: 71 });
+    check('book: off one board only', [await d.drop(7, { name: 'T2', hill: 1, easy: false }), (await d.get(0)).all, (await d.get(0, 3)).all, (await d.get(0, 1, true)).all], [{ ok: true }, 5, 1, 2]);
+    check('book: off all of them', [await d.drop(7, { name: 'T2' }), (await d.get(0)).all, (await d.get(0, 3)).all, names(await d.get(7, 1, true))], [{ ok: true }, 5, 0, '1 KEEP 71 mine']);
+    d.wake(); check('book: and it stays off', [(await d.get(0)).all, (await d.get(0, 3)).all, (await d.get(0, 1, true)).all], [5, 0, 1]);
+    check('book: nothing to take off is no trouble', await d.drop(99, { name: 'NOBODY' }), { ok: true });
+    // SQL in a name comes as far as this, and is only a name here
+    for (const name of ["'; DROP TABLE lines; --", "' OR '1'='1", "' OR 1; --", 'T1"; --', '%']) { const asked = ask({ who: WHO(1), drop: { name } }); await d.book.ask(asked, '', d.now); }
+    check('book: SQL in a name is a name', (await d.get(0)).all, 5);
+
+    // full
+    d = open(); for (let i = 0; i < 1000; i++) d.db.prepare('INSERT INTO lines VALUES (1, 0, ?, ?, ?, ?, ?, ?)').all('x' + i, 'N' + i, 'coco', 100 + i, 0, '2026-01-01');
+    check('book: a full board', [await d.put(1, { t: 1099.5 }), await d.put(1, { t: 1099 }), (await d.get(1)).all], [{ error: 'full' }, { error: 'full' }, 1000]);
+    check('book: the slowest makes room', [await d.put(1, { t: 150.5 }), (await d.get(1)).rows[10], { ...d.db.prepare('SELECT count(*) AS n, max(t) AS t FROM lines').get() }], [{ no: 52, all: 1000 }, { no: 52, name: 'ADA', id: 'papa', t: 150.5, n: 10, mine: true }, { n: 1000, t: 1098 }]);
+    check('book: who is on it already may go on getting better', await d.put(1, { t: 99 }), { no: 1, all: 1000 });
+    d.wake(); check('book: still 1000 when it is read anew', (await d.get(1)).all, 1000);
+    d = open(); for (let i = 0; i < 8; i++) await d.put(1, { name: 'N' + i });
+    check('book: eight names from one device', [await d.put(1, { name: 'N8' }), (await d.put(1, { name: 'N3', t: 50 })).no, await d.put(1, { name: 'N8', hill: 2 }), (await d.put(2, { name: 'N8' })).all], [{ error: 'full' }, 1, { no: 1, all: 1 }, 9]);
+
+    // too often. many: how many of n went well, and that the first of the others was a "too often"
+    const many = async (n, fn) => { let ok = 0; for (let i = 0; i < n; i++) { const r = await fn(i); if (r.error) return [ok, r.error]; ok++; } return [ok, '']; };
+    d = open();
+    check('book: 30 runs in ten minutes from one device', await many(35, i => d.put(1, { t: 100 - i })), [30, 'often']);
+    check('book: it may still look, and another may still write', [(await d.get(1)).all, (await d.put(2, {})).all], [1, 2]);
+    d.now += board.SPAN; check('book: and again ten minutes later', (await d.put(1, { t: 59 })).no, 1);
+    d.now -= 3600000; check('book: also when the clock was put back', (await d.put(1, { t: 58 })).no, 1);
+    d = open(); check('book: 120 requests from one device', await many(125, () => d.get(1)), [120, 'often']);
+    check('book: 480 from one house, whoever asks', await many(400, i => d.get(100 + i)), [359, 'often']);
+    d.from = '1.1.1.2'; check('book: next door it goes on', (await d.get(3)).all, 0);
+    d = open(); check('book: 120 runs from one house', await many(130, i => d.put(100 + i, {})), [120, 'often']);
+    d = open(); d.from = '2001:db8:1:2::1'; await many(480, i => d.get(i)); d.from = '2001:db8:1:2:9:9:9:9'; check('book: a house with the long kind of address', await d.get(999), { error: 'often' });
+
+    // the whole day: that is written down, for the memory is gone after every quiet moment
+    d = open(); const spend = (asked, puts, rows) => { d.db.prepare("INSERT OR REPLACE INTO spent VALUES (1, '2026-01-05', ?, ?, ?)").all(asked, puts, rows); d.wake(); }, spent = () => ({ ...d.db.prepare('SELECT * FROM spent').get() });
+    await d.put(1, {}); await d.get(1); d.wake(); await d.get(1);
+    check('book: the day is counted over a restart, in one row', [spent(), d.db.prepare('SELECT count(*) AS n FROM spent').get().n], [{ one: 1, day: '2026-01-05', asked: 3, puts: 1, rows: 2 }, 1]);
+    spend(19999, 0, 0); check('book: 20,000 requests in a day', [(await d.get(1)).all, await d.get(1), await d.put(2, {}), await d.drop(1, { name: 'ADA' })], [1, ...Array(3).fill({ error: 'often' })]);
+    const quiet = d.wrote; for (let i = 0; i < 50; i++) await d.get(i); check('book: whoever is refused costs no row', d.wrote - quiet, 0);
+    d.now += 86400000; check('book: a new day', [(await d.get(1)).all, spent().day, spent().asked], [1, '2026-01-06', 1]);
+    d.now = start; spend(5, 4999, 0);
+    check('book: 5,000 runs in a day; a slower one is none, and looking and taking off still work', [(await d.put(3, { t: 70 })).no, await d.put(4, {}), (await d.put(3, { t: 80 })).no, (await d.get(1)).all, await d.drop(3, { name: 'ADA' })], [2, { error: 'often' }, 2, 2, { ok: true }]);
+    spend(5, 0, board.DAY.rows - 1); const first = await d.get(1); d.now += 3600000;
+    check('book: enough read for a day: what is in the memory is still shown', [first.all, (await d.get(1)).all, await d.get(1, 2)], [1, 1, { error: 'often' }]);
+
+    // changed by hand
+    d = open(); await d.put(1, {}); await d.put(2, { name: 'EVE', t: 61 }); d.db.prepare("DELETE FROM lines WHERE name = 'ADA'").all();
+    d.now += board.FRESH; check('book: a line that was taken off by hand is gone after five minutes', names(await d.get(0)), '1 EVE 61');
+
+    // the secret
+    check('book: SHA-256 as everybody else has it', await board.hidden('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    const said = text([await d.get(2), await d.put(2, { name: 'EVE', t: 50 }), await d.drop(3, { name: 'X' })]), hash = await board.hidden(WHO(2)), kept = text(d.db.prepare('SELECT * FROM lines').all());
+    check('book: neither the secret nor its hash ever comes out, and only the hash is kept', [said.includes(WHO(2)), said.includes(hash.slice(0, 8)), kept.includes(WHO(2)), kept.includes(hash)], [false, false, false, true]);
 }
 
 // ---------------------------------------------------------------- 2. the same scenes for both
@@ -152,8 +294,42 @@ async function scenes(name, open) {
     for (const p of [c2, other, f, e2]) p.close();
 }
 
+// post(body, { method, origin, path }) -> { status, headers, body }. here: a page that is welcome
+async function boardScenes(name, post, here) {
+    const say = (what, got, want) => check(name + ' board: ' + what, got, want), J = async (o, how) => { const r = await post(typeof o === 'string' ? o : text(o), how); return [r.status, JSON.parse(r.body)]; };
+    const [a, b] = [WHO(1), WHO(2)], get = { hill: 1, easy: false };
+    say('empty', await J({ who: a, get }), [200, { rows: [], all: 0 }]);
+    say('two runs', [await J({ who: a, put: run({ name: 'ada', t: 61.25, n: 12 }) }), await J({ who: b, put: run({ name: 'bob', id: 'coco', t: 59.5, n: 3 }) })], [[200, { no: 1, all: 1 }], [200, { no: 1, all: 2 }]]);
+    say('what one sees', await J({ who: a, get }), [200, { rows: [{ no: 1, name: 'BOB', id: 'coco', t: 59.5, n: 3 }, { no: 2, name: 'ADA', id: 'papa', t: 61.25, n: 12, mine: true }], all: 2 }]);
+    say('Easy and the other hills are boards of their own', [await J({ who: a, get: { hill: 1, easy: true } }), await J({ who: a, get: { hill: 2, easy: false } })], Array(2).fill([200, { rows: [], all: 0 }]));
+    say('taking off', [await J({ who: b, drop: { name: 'ADA' } }), await J({ who: b, drop: { name: 'bob', hill: 1, easy: false } }), (await J({ who: b, get }))[1].all], [[200, { ok: true }], [200, { ok: true }], 1]);
+    say('what is refused', [await J('{'), await J({ who: a, put: run({ name: 'A_B' }) }), await J({ who: a, put: run({ t: 5 }) }), await J('x'.repeat(100000)), await J('"' + '\u20ac'.repeat(1001) + '"'), await J('')],
+        [[400, { error: 'form' }], [400, { error: 'name' }], [400, { error: 'time' }], [400, { error: 'form' }], [400, { error: 'form' }], [400, { error: 'form' }]]);
+    say('all letters', [await J({ who: b, put: run({ hill: 4, name: 'jos\u00e9 \u674e' }) }), (await J({ who: b, get: { hill: 4, easy: false } }))[1].rows[0].name], [[200, { no: 1, all: 1 }], 'JOS\u00c9 \u674e']);
+    for (let i = 0; i < 8; i++) await J({ who: b, put: run({ hill: 5, name: 'N' + i }) });
+    say('full', await J({ who: b, put: run({ hill: 5, name: 'N9' }) }), [507, { error: 'full' }]);
+
+    const head = (r, ...k) => k.map(x => r.headers.get(x)), some = text({ who: a, get }), ok = await post(some), bad = await post('{');
+    say('the page may read the answer, a no as well', [ok, bad].map(r => head(r, 'Access-Control-Allow-Origin', 'Vary', 'Cache-Control', 'Content-Type')), Array(2).fill([here, 'Origin', 'no-store', 'application/json']));
+    const pre = await post('', { method: 'OPTIONS' });
+    say('OPTIONS', [pre.status, pre.body || '', ...head(pre, 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods', 'Access-Control-Allow-Headers', 'Vary')], [204, '', here, 'POST', 'Content-Type', 'Origin']);
+    const seen = [];
+    for (const [origin, method] of [['https://evil.example', 'POST'], [here + '.evil.example', 'POST'], ['null', 'POST'], ['https://evil.example', 'OPTIONS']]) { const r = await post(some, { origin, method }); seen.push([r.status, r.headers.get('Access-Control-Allow-Origin'), /rows/.test(r.body)]); }
+    say('pages from elsewhere', seen, Array(4).fill([403, null, false]));
+    const other = [];
+    for (const method of ['GET', 'PUT', 'DELETE']) { const r = await post(some, { method }); other.push([r.status, r.headers.get('Allow')]); }
+    say('only POST', other, Array(3).fill([405, 'POST, OPTIONS']));
+    say('nothing below it', (await post(some, { path: '/board/x' })).status, 404);
+    let r, n = 0; do r = await J({ who: WHO(3), get }); while (r[0] === 200 && ++n < 200);
+    say('too often', [n, r], [120, [429, { error: 'often' }]]);
+}
+
 // ---- local.mjs with Node's own WebSocket
 const relay = await serve({ port: 0 });
+await boardScenes('local', async (body, { method = 'POST', origin = PAGE_HERE, path = '/board' } = {}) => {
+    const r = await fetch('http://127.0.0.1:' + relay.port + path, { method, headers: { ...(origin ? { Origin: origin } : {}), 'Content-Type': 'text/plain' }, body: method === 'POST' ? body : undefined });
+    return { status: r.status, headers: r.headers, body: await r.text() };
+}, PAGE_HERE);
 const phone = (port, who, code = CODE, was = '') => new Promise((ok, no) => {
     const w = new WebSocket('ws://127.0.0.1:' + port + '/room/' + code + '?who=' + who + '&v=1&was=' + was);
     const p = { heard: [], when: [], shut: 0, send: x => w.send(x), close: () => w.close() };
@@ -191,8 +367,8 @@ const cloud = { rooms: new Map() };
     }
     globalThis.WebSocketPair = class { constructor() { this[0] = new End(); this[1] = new End(); this[0].other = this[1]; this[1].other = this[0]; } };
     globalThis.WebSocketRequestResponsePair = class { constructor(ask, answer) { this.ask = ask; this.answer = answer; } };
-    globalThis.Response = class { constructor(body, init = {}) { this.body = body; this.status = init.status || 200; this.webSocket = init.webSocket; } };      // Node's own knows no 101
-    const { default: worker, Room } = await import('./worker.js');
+    globalThis.Response = class { constructor(body, init = {}) { this.body = body; this.status = init.status || 200; this.webSocket = init.webSocket; this.headers = new Headers(init.headers); } };      // Node's own knows no 101
+    const { default: worker, Room, Board } = await import('./worker.js');
 
     const env = {
         ORIGINS: PAGE + ',http://other.example',
@@ -206,6 +382,21 @@ const cloud = { rooms: new Map() };
                     r.sleep = () => { r.object = new Room(ctx, {}); };
                 }
                 return { fetch: async request => r.object.fetch(request) };
+            }
+        },
+        BOARD: {
+            getByName(name) {
+                if (!cloud.book) {
+                    const db = new DatabaseSync(':memory:');
+                    const exec = (text, ...values) => {
+                        if (/^\s*(BEGIN|SAVEPOINT|PRAGMA)/i.test(text) || !values.every(v => typeof v === 'string' || Number.isFinite(v))) throw new TypeError('not up there');
+                        return { toArray: () => db.prepare(text).all(...values) };
+                    };
+                    cloud.book = { db, names: new Set(), from: new Set(), wake() { this.object = new Board({ storage: { sql: { exec } } }, {}); } };
+                    cloud.book.wake();
+                }
+                cloud.book.names.add(name);
+                return { ask: async (...what) => { cloud.book.from.add(what[1]); return structuredClone(await cloud.book.object.ask(...structuredClone(what))); } };
             }
         }
     };
@@ -224,6 +415,27 @@ const cloud = { rooms: new Map() };
         };
     };
     await scenes('worker', open);
+
+    const post = async (body, { method = 'POST', origin = PAGE, path = '/board' } = {}) => {
+        const headers = new Headers({ 'CF-Connecting-IP': '203.0.113.7' });
+        if (origin) headers.set('Origin', origin);
+        return worker.fetch({ url: 'https://relay.example' + path, method, headers, body: body === undefined ? null : new Blob([body]).stream() }, env);
+    };
+    await boardScenes('worker', post, PAGE);
+    check('worker: one board, and it is told where from', [[...cloud.book.names], [...cloud.book.from]], [['board'], ['203.0.113.7']]);
+    check('worker: no page at all is not welcome at the board', (await post('{}', { origin: '' })).status, 403);
+    {
+        const look = async () => JSON.parse((await post(JSON.stringify({ who: WHO(1), get: { hill: 1, easy: false } }))).body), before = await look();
+        cloud.book.wake();
+        check('worker: started anew, the board is as it was', [before.all > 0, await look()], [true, before]);
+        const kept = cloud.book.object, asks = cloud.book.from.size;
+        cloud.book.object = { ask() { throw new Error('Exceeded allowed rows read in Durable Objects free tier.'); } };
+        const sorry = await post(JSON.stringify({ who: WHO(1), get: { hill: 1, easy: false } }));
+        check('worker: the day is used up at Cloudflare: a proper answer all the same', [sorry.status, sorry.body, sorry.headers.get('Access-Control-Allow-Origin')], [429, '{"error":"often"}', PAGE]);
+        cloud.book.object = kept;
+        const stored = JSON.stringify(cloud.book.db.prepare('SELECT * FROM lines').all()) + JSON.stringify(cloud.book.db.prepare('SELECT * FROM spent').all());
+        check('worker: neither the secret nor an internet address is written down', [stored.includes(WHO(1)), stored.includes('203.0.113'), asks], [false, false, 1]);
+    }
 
     check('worker: / says ok', [(await get('/')).status, (await get('/')).body], [200, 'ok']);
     check('worker: anything else', [(await get('/x', up)).status, (await get('/room/abc?who=aaaaaaaa', up)).status, (await get('/room/abcdefghij?who=aaaaaaaa', { Origin: PAGE })).status], [404, 404, 404]);

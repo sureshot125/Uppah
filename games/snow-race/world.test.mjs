@@ -1,0 +1,27 @@
+// node world.test.mjs     the phone's end of the leaderboard (world.js) against the real rules of the relay
+import { createRequire } from 'node:module';
+import { serve } from './relay/local.mjs';
+const make = createRequire(import.meta.url)('./world.js'), S = createRequire(import.meta.url)('./rules.js'), sleep = ms => new Promise(r => setTimeout(r, ms));
+let good = 0, all = 0; const check = (what, ok, more) => { all++; if (ok) good++; else console.log('WRONG ' + what + (more === undefined ? '' : ' ' + JSON.stringify(more))); };
+const relay = await serve({ port: 0 }), url = `http://localhost:${relay.port}/board`;
+function phone(over = {}) { const kept = {}, w = make({ url, get: (k, or) => k in kept ? JSON.parse(kept[k]) : or, set: (k, v) => { kept[k] = JSON.stringify(v); }, ...over }); w.kept = kept; return w; }
+const page = (own, key = 'level1', hill = 1, easy = false) => ({ key, hill, easy, own }), run = (t, n = 5, id = 'ansel') => ({ t, id, n }), idle = async w => { for (let i = 0; i < 60; i++) await sleep(5); };
+const look = (w, hill = 1, easy = false) => new Promise(r => { const got = w.page(hill, easy, () => r(w.page(hill, easy, () => {}))); if (got !== undefined && got !== null) r(got); });
+const a = phone(), b = phone();
+check('without an address there is none', !make({ url: '', get: (k, o) => o, set() {} }).can && a.can);
+await a.sync([page({ LEO: run(60) })]); check('a name nobody has agreed to stays here', (await look(a)).all === 0 && !a.place);
+a.agree('LEO'); let told = 0; await a.sync([page({ LEO: run(60), MIA: run(58) })], () => told++); a.agree('LEO'); check('agreed: it is there, and only that one', a.place.no === 1 && a.place.all === 1 && told === 1 && a.agreed('LEO') && !a.agreed('MIA'), a.place);
+let got = await look(a); check('and is shown as mine', got.rows.length === 1 && got.rows[0].name === 'LEO' && got.rows[0].t === 60 && got.rows[0].mine && got.rows[0].id === 'ansel' && got.rows[0].n === 5, got);
+b.agree('NANA'); await b.sync([page({ NANA: run(55, 9, 'gigi') })]); got = await look(b); check('the quicker one of another phone comes first, and mine is not theirs', got.rows.map(r => r.no + r.name + r.mine).join() === '1NANAtrue,2LEOfalse', got);
+await a.sync([page({ LEO: run(52) })]); check('a better time moves up', a.place.no === 1 && a.place.all === 2 && a.place.t === 52); const before = a.place; await a.sync([page({ LEO: run(52) })]); check('nothing new, nothing sent', a.place === before);
+await a.sync([page({ LEO: run(57) })]); got = await look(a); check('put back here: put back there', got.rows.map(r => r.name + r.t).join() === 'NANA55,LEO57', got);
+await a.sync([page({ LEE: run(57) })]); got = await look(a); check('called otherwise, and not agreed: gone', got.rows.map(r => r.name).join() === 'NANA', got); a.agree('LEE'); await a.sync([page({ LEE: run(57) })]); check('agreed: there again', (await look(a)).all === 2);
+a.agree('LEE', false); await a.sync([page({ LEE: run(57) })]); check('taken off', (await look(a)).all === 1 && !a.agreed('LEE') && a.kept.sent === '{}', a.kept);
+a.agree('WWW.X.COM'); await a.sync([page({ 'WWW.X.COM': run(57) })]); check('a name that may not be there is given back', a.refused === 'WWW.X.COM' && !a.agreed('WWW.X.COM') && (await look(a)).all === 1);
+let calls = 0; const c = phone({ fetch: (...x) => { calls++; return fetch(...x); } }); c.agree('ZOE'); await c.sync([page({ ZOE: run(3) })]); await c.sync([page({ ZOE: run(3) })]); check('a time that can\'t be is sent once, and never again', calls === 1 && !c.place, calls);
+let dead = true; const d = phone({ fetch: (...x) => dead ? Promise.reject(new Error('no line')) : fetch(...x), now: (t => () => t += 5000)(0) }); d.agree('BEN'); await d.sync([page({ BEN: run(50) })]); check('without a line nothing is lost', !d.place && !d.kept.sent && await new Promise(r => { d.page(1, false, () => r(d.page(1, false, () => {}) == null)); })); dead = false; await d.sync([page({ BEN: run(50) })]); check('it goes with the next one', d.place && d.place.no === 1);
+const many = S.LEVELS.flatMap((h, i) => [false, true].map(easy => page({ PAT: run(90 + i) }, h.id + (easy ? '-easy' : ''), i + 1, easy))), e = phone(); e.agree('PAT'); e.sync(many); e.sync(many); await e.sync(many); for (let i = 0; i < 100 && Object.keys(JSON.parse(e.kept.sent || '{}')).length < 12; i++) await sleep(20); check('all twelve boards at once', Object.keys(JSON.parse(e.kept.sent)).length === 12 && (await look(e, 6, true)).rows[0].name === 'PAT');
+const f = phone({ fetch: async () => ({ json: async () => ({ rows: [null, 5, { name: '<b>', t: 'x', no: 1 }, { name: 7, t: 5, no: 1 }, { name: 'OK', t: 5, no: 1, id: {}, n: -4, mine: 'yes' }], all: 'x' }) }) }); got = await look(f); check('nonsense from there is left out', got.rows.length === 1 && got.rows[0].n === 0 && !got.rows[0].mine && got.all === 0, got);
+for (const junk of ['x', '{}', '[]', '5', 'null']) { const g = phone({ get: () => JSON.parse(junk === 'x' ? '"x"' : junk) }); g.agree('AL'); await g.sync([page({ AL: run(60) })]).catch(err => check('nonsense kept here ' + junk, false, String(err))); } check('nonsense kept here does no harm', true);
+check('the secret is long, and the same for ever', /^"[a-z0-5]{24}"$/.test(a.kept.who) && a.kept.who !== b.kept.who, a.kept.who);
+console.log(`${good} of ${all} checks pass`); await relay.close(); process.exit(good === all ? 0 : 1);

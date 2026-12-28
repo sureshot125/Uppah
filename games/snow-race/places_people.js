@@ -40,7 +40,9 @@
         p29: 'GIGI',        // long brown waves, gold hoops, a fluffy light brown turtleneck
     };
     // Who is at home. If one of them is OFF, somebody else takes the place; but those in the yards are always those who live there. Nobody from TOGETHER at a window, a door or a stall: there he would be without the others. The farmer and the hat seller: 1, 2, 3, 5, 7, 8, 9 or 11
-    const HOME = { window: ['p25', 'p05', 'p12'], doors: ['p20', 'p01', 'p14'], yards: ['p26 p28', 'p27 p29 p21 p22'], farmer: 'p07', hatter: 'p09' };
+    const HOME = { window: ['p25', 'p05', 'p12'], doors: ['p10', 'p01', 'p14'], yards: ['p26 p28', 'p27 p29 p21 p22'], farmer: 'p07', hatter: 'p09',
+        // The houses on the last hill whose door flies open, and who comes out. Of racers it is the first who isn't racing today, and then he doesn't stand at the finish either
+        out: { house4: 'GIGI PAPA', house6: 'p15 p17', house8: 'p20', house9: 'p28 p26', house11: 'p27' } };
     // Who belongs together. They are never parted: either all of them are there, side by side and in this order, or none. They cheer for whom the first of them cheers for.
     // Three and more keep to themselves: they are a group of their own beside the track.
     const TOGETHER = ['p15 p17', 'p26 p28', 'p27 p29 p21 p22'];
@@ -57,10 +59,10 @@
     const all = Object.keys(LOOK).filter(n => Object.values(NAME).includes(String(CHEERS[n]).toUpperCase())), kin = n => (TOGETHER.find(l => l.includes(n)) || n).split(' ').filter(q => all.includes(q)), wish = n => Object.keys(NAME).find(id => NAME[id] === CHEERS[kin(n)[0]].toUpperCase());      // kin: all who belong together with him, himself too
 
     // ── at home: other faces for those who are painted by name in the hills' own files ───────
-    const yards = HOME.yards.map(l => l.split(' ').filter(n => all.includes(n))), taken = yards.flat(), man = n => ['p01', 'p02', 'p03', 'p05', 'p07', 'p08', 'p09', 'p11', 'p17', 'p26'].includes(n);
+    const yards = HOME.yards.map(l => l.split(' ').filter(n => all.includes(n))), outs = Object.fromEntries(Object.entries(HOME.out).map(([h, l]) => [h, l.split(' ').filter(n => all.includes(n) || Object.values(NAME).includes(n))])), lodgers = [...new Set(Object.values(outs).flat())].filter(n => all.includes(n)), taken = [...new Set(yards.flat().concat(lodgers))], man = n => ['p01', 'p02', 'p03', 'p05', 'p07', 'p08', 'p09', 'p11', 'p17', 'p26'].includes(n);
     const pick = (want, fits) => { const free = q => fits(q) && !taken.includes(q) && kin(q).length < 2, n = all.includes(want) && free(want) ? want : all.find(free); if (n) taken.push(n); return n; }, any = () => true;
     const farmer = pick(HOME.farmer, man), hatter = pick(HOME.hatter, man), inside = HOME.window.map(n => pick(n, any)), doors = HOME.doors.map(n => pick(n, any));
-    const LIVES = { 1: inside, 2: [farmer], 3: [hatter], 6: doors.concat(...yards) };
+    const LIVES = { 1: inside, 2: [farmer], 3: [hatter], 6: [...new Set(doors.concat(...yards, lodgers))] };
     const PANE = { nan: inside[0], pop: inside[1], kid: inside[2] }, MUG = { mug1: inside[0], mug2: inside[1], mug3: inside[2] }, SEAT = { nan: -5, mug1: -2, pop: -3, mug2: -2, kid: -6, mug3: -4 }, DOOR = { gran: [doors[0], 8, -18], cook: [doors[1], 10, -17], homekid: [doors[2], 6, -13] };      // and where the old arm was set on
     const HEAD = { farmer1: [farmer, -1, -30, 'call', 1], h_man0: [hatter, 2, -43, 'call'], h_man1: [hatter, 2, -43, 'call'], h_man2: [hatter, 3, -45, 'up'], h_man3: [hatter, 0, -41, 'up'], h_man4: [hatter, 0, -46, 'rest', 1], h_man5: [hatter, -1, -47, 'rest'] };      // where the chin comes; 1: a hat over it
 
@@ -122,6 +124,24 @@
         own = true; const V = [392, 494, 349, 587, 440, 523]; for (let i = 0; i < (big ? 9 : 3); i++) { const f = V[i % 6] * (i > 5 ? 1.12 : 1); s.note(f, 0.05 + i * (big ? 0.17 : 0.09), big ? 0.46 : 0.36, big ? 0.032 : 0.026, 'sawtooth', [f * 1.3, f * 0.94], 0.07); }
         if (big) s.whoosh(900, 1700, 1.5, 0.05, 0.1, 0.5); own = false;
     }
+
+    // ── out of the door ──────────────────────────────────────────────────────────────────────
+    const lodger = ids => (outs.house4 || []).map(n => Object.keys(NAME).find(q => NAME[q] === n)).find(q => q && !ids.includes(q));
+    P.LEVELS[6].lodger = lodger;       // game.js leaves him out of the row at the finish
+    P.outOf = (s, house, party) => { // who comes out there. On the way nobody who already stands in his yard; after the finish there are no yards
+        const l = outs[house] || []; if (l.some(n => !all.includes(n))) { const id = lodger(s.race.ids); return id ? [id] : []; }
+        return !party && l.some(n => yards.flat().includes(n)) ? [] : l;
+    };
+    P.comeOut = (s, who, x, y, X, Y, t) => { // from the door at x, y, small, to the snow before it at X, Y, and there they jump and wave
+        const c = s.ctx, u = s.calm ? 1 : s.clamp(t / 0.36, 0, 1), e = 1 - (1 - u) * (1 - u), k = u < 1 ? 0.3 + 0.7 * e + 0.12 * Math.sin(u * Math.PI) : 1, up = s.calm || t < 1.7 || t % 2.4 < 1.2;
+        who.forEach((n, i) => {
+            const off = (i - (who.length - 1) / 2) * 31, j = u < 1 || s.calm || !up ? 0 : Math.round(Math.abs(Math.sin((t - 0.36) * 6.4 + i)) * 7), a = Math.round(s.lerp(x, X + off, e)), b = Math.round(s.lerp(y, Y, e)), f = LOOK[n] ? null : s.rider && s.rider(n, ['cheer1', 'wave1']);
+            if (!LOOK[n] && !f) return; if (u === 1) { c.globalAlpha = 0.5; s.rect(a - 11, b - 1, 23, 2, s.L.css.shadow); s.rect(a - 8, b + 1, 17, 1, s.L.css.shadow); c.globalAlpha = 1; }
+            c.save(); c.imageSmoothingEnabled = false; c.translate(a, b - j); if (k !== 1) c.scale(k, k);
+            if (f) c.drawImage(f.c, -f.ox, -f.oy); else { const [legs, high] = LOOK[n]; s.put('plegs_' + legs, 0, 0, LIT); s.put(n + (up ? 'up' : 'call'), 0, -high, LIT); }
+            c.restore();
+        });
+    };
 
     // ── who stands where ─────────────────────────────────────────────────────────────────────
     // The same for a hill and three racers every time. Whoever has been seen least on the hills before comes first, so that over the six of them everybody has his turn

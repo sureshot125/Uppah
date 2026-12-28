@@ -391,18 +391,19 @@
             const x = s.X(o.x, o.z), y = s.Y(o.x, o.z); stand(s, HOUSES[o.k], x, y); s.put(HOUSESON[o.k], x, y, LIT); if (o.k !== 2) puffs(s, x + SMOKE[o.k][0], y + SMOKE[o.k][1], false, 3);
             const t = o.party ? (s.t + o.who * 3) % 9 : ago(s, o); if (t > 0 && t < 1.9) atDoor(s, x + DOORS[o.k], y, FOLK[o.who % 4], t, o.big || 0, o.deck);
         }, hop: turn((s, o) => { const f = PAN[eve.doors % 3]; o.big = Math.min(2, eve.doors++); ring(s, f, 0.07, 0.05, 'square', f * 4 / 3); }) },       // a spoon on a pan
-        // The house with the lights. Here nobody comes to the door, every one of them stays shut: the lights themselves answer, one after the other from left to right, and twinkle for a while; and when they have got as far as that, the three nutcrackers beside it
+        // The house with the lights. The spoon is not for this one: the lights themselves answer, one after the other from left to right, and twinkle for a while; and when they have got as far as that, the three nutcrackers beside it
         lights: { wide: 8.7, rank: 3, lasts: 3, draw(s, o) {
             const X = o.x + 0.7, x = s.X(X, o.z), y = terrace(s, X, o.z), t = o.party ? (s.t + o.x) % 6 : ago(s, o, o.late); s.put('house4', x, y); s.put('house4on', x, y, LIT); snowed(s, X, o.z, 104, y);
             const cx = X - 4.25, cy = s.Y(cx, o.z) + 3; s.put('crib', s.X(cx, o.z), cy); s.put('cribon', s.X(cx, o.z), cy, LIT); foot(s, 'crib', s.X(cx, o.z), cy);
             for (let k = 0; k < GLEAM.length; k++) { const g = GLEAM[k]; gleam(s, g[0], k ? x + g[1] : s.X(cx, o.z), (k ? y : cy) + g[2], t - 0.04 - k * 0.06, k); }
+            flyOpen(s, 'house4', o, X, x, y);
         }, hop: lightUp(s => chimes(s)) },
         // And the one with the long porch. Every post of it has its lamp in the snow, red and green in turn, and on the lawn stand two trees that are nothing but light. The door and the garage stay shut here too
         porch: { wide: 8.7, rank: 3, lasts: 3, draw(s, o) {
             const X = o.x + 0.7, x = s.X(X, o.z), y = terrace(s, X, o.z) - 4, t = o.party ? (s.t + o.x) % 6 : ago(s, o, o.late); s.put('house5', x, y); s.put('house5on', x, y, LIT); snowed(s, X, o.z, 104, y);
             for (let k = 0; k < GLEAM5.length; k++) { const g = GLEAM5[k], tree = g[0] === 'tree', q = tree ? Math.max(Math.round(s.Y(X + g[1] / 29, o.z)) + 3, g[1] > -100 ? y + 2 : 0) : y + g[2]; if (tree) { s.put('h5tree', x + g[1], q); s.put('h5treeon', x + g[1], q, LIT); } gleam(s, g[0], x + g[1], q, t - 0.04 - k * 0.07, k); }
         }, hop: lightUp(s => carol(s)) },
-        // Six more, each with a roof of its own. They are dark until they come into the picture: then there is light in one window after the other, and along the eaves goes a string of coloured bulbs, from left to right. They wait for no turn and take nobody's. Doors and garages stay shut here as well. The last two have a yard to the right of them, and there stand the people who live in them (places_people.js)
+        // Six more, each with a roof of its own. They are dark until they come into the picture: then there is light in one window after the other, and along the eaves goes a string of coloured bulbs, from left to right. They wait for no turn and take nobody's. The garages stay shut; out of some of the doors somebody comes (flyOpen). The last two have a yard to the right of them, and there stand the people who live in them (places_people.js)
         homes: { wide: 7.4, draw(s, o) {
             const h = ROW[o.k % ROW.length], mid = o.x + 0.7 + (o.party ? 0 : h.off || 0), x = s.X(mid, o.z), y = terrace(s, mid, o.z) - 3; if (o.at === undefined && !o.party && x < s.W + h.half - 34) { o.at = s.t; if (s.px < eve.ramp - 8 && first(s)) [784, 988, 1175].forEach((f, k) => s.note(f, 0.1 + k * 0.16, 0.24, 0.018, 'triangle')); }
             const t = o.party ? 99 : ago(s, o), far = s.calm && t > 0 && t < 99 ? h.half * 2 : clamp(t / 0.75, 0, 1) * h.half * 2;
@@ -412,9 +413,20 @@
                 const c = s.ctx, some = far < h.half * 2; if (some) { c.save(); c.beginPath(); c.rect(Math.round(x) - h.half - 40, y - 130, Math.floor(far / 12) * 12 + 40, 140); c.clip(); } s.put(h.name, x, y, opt(true, 0.62)); s.put(h.name + 'on', x, y, LIT); if (some) c.restore();
                 bulbs(s, h, x, y, far);
             }
-            snowed(s, mid, o.z, h.half - 4, y);
+            snowed(s, mid, o.z, h.half - 4, y); if (FRONT[h.name] && far > h.half + FRONT[h.name][0] + FRONT[h.name][2]) flyOpen(s, h.name, o, mid, x, y);
         } },
     };
+    // The front doors: left, top, width and height from the middle of the house, and the colour of the door. Who comes out stands in places_people.js. They come when the door is well in the picture, and stay until it is gone
+    const FRONT = { house4: [-45, -27, 15, 25, '#8a63dc'], house6: [-8, -40, 16, 28, '#fffbf0'], house8: [-38, -40, 15, 30, '#a4ded8'], house9: [20, -51, 8, 37, '#fffbf0'], house11: [-50, -32, 11, 25, '#f8dc86'] };
+    function flyOpen(s, name, o, X, x, y) {
+        const who = P.outOf ? P.outOf(s, name, o.party) : []; if (!who.length) return;
+        const d = FRONT[name], key = o.party ? Math.floor((o.x - s.c.length) / LAP) + eve.laps : name, cx = Math.round(x) + d[0] + (d[2] >> 1), left = Math.round(x) + d[0], top = Math.round(y) + d[1];
+        if (eve.outs[key] === undefined) { if (cx > s.W - 26 || cx < 0) return; eve.outs[key] = s.t; }
+        const t = s.t - eve.outs[key], leaf = s.calm ? 3 : Math.max(3, Math.round(d[2] * (1 - t / 0.16))), foot = X + (cx - s.X(X, -4.75)) / 29;      // after the finish each round is a new one
+        s.rect(left, top, d[2], d[3], '#ffbe68'); s.rect(left, top, d[2], 3, '#ff9a3c'); if (d[2] > 9) s.rect(left + 4, top + 7, d[2] - 6, d[3] - 7, '#ffec96'); s.rect(left, top, leaf, d[3], d[4]); s.rect(left + leaf, top, 1, d[3], s.INK);
+        s.ctx.fillStyle = '#ffbe68'; s.ctx.globalAlpha = 0.3; for (let r = 0; r < 8; r++) s.ctx.fillRect(Math.round(cx - d[2] / 2 - r * 1.8), Math.round(y + r * 2), Math.round(d[2] + r * 3.6), 2); s.ctx.globalAlpha = 1;
+        P.comeOut(s, who, cx, top + d[3], cx, Math.max(Math.round(s.Y(foot, -4.75)) + 1, Math.round(y) + 4), t - 0.1);
+    }
     // The eaves of each of them, from its middle, and its chimney. wide: how much room it needs with its yard, off: how far from the middle of that the house stands, yard: and its people, both in pixels from the house
     const ROW = [
         { name: 'house6', half: 92, smoke: [-4, -122], eaves: [[-90, -46, -53, -87], [-53, -87, -17, -46], [-22, -43, 84, -43], [19, -80, 42, -101], [42, -101, 65, -80]] },
@@ -486,7 +498,7 @@
         build(c) {
             const a = part(6, 1, c), b = part(6, 2, c), L = c.length, ramp = c.ramps.length ? c.ramps[c.ramps.length - 1].x : L * 0.96, last = ramp > L - 60 ? ramp : L * 0.96, taken = [], out = [], many = {};
             VALE.forEach(h => { h.on.fill(0); h.lit = 0; });
-            Object.assign(eve, { c, a, b, n: 0, step: 0, at: undefined, bell: -9, cubs: [], back: -1, den: 0, home: -1, ramp: last, doors: 0, lamps: [], next: 0, lights: [], laps: 0, was: -99 });
+            Object.assign(eve, { c, a, b, n: 0, step: 0, at: undefined, bell: -9, cubs: [], back: -1, den: 0, home: -1, ramp: last, doors: 0, lamps: [], next: 0, lights: [], outs: {}, laps: 0, was: -99 });
             const wood = x => x > a - 6 && x < b, wideOf = what => EVENING[what].wide;
             const put = (what, x, more) => { const w = EVENING[what]; out.push(Object.assign({ x, z: wood(x) ? -6.5 : what === 'hogs' ? -4.7 : ZH, k: many[what] = (many[what] === undefined ? -1 : many[what]) + 1 }, w, more)); };      // in the wood behind the lanterns: the strip along the track belongs to the fox
             const g = c.gifts.find(q => q.x < a), low1 = spot(c, g ? g.x + 2.5 : 22, 10.4, taken); if (low1 !== null) put('gate', low1);      // the parcel hangs over the garden gate

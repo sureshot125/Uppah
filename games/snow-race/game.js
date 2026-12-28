@@ -1169,7 +1169,7 @@
     // What the places along the hill get to see and to draw with (places.js says what is in it).
     let kit = null;
     function lend(c) {
-        if (!kit) kit = PLACES.kit({ ctx, calm, rng: S.rng, note: aside(note, 1), whoosh: aside(whoosh, 4), bells: faint, since: type => G.lately[type] === undefined ? 99 : (G.race.tick - G.lately[type]) * DT,
+        if (!kit) kit = PLACES.kit({ ctx, calm, rng: S.rng, note: aside(note, 1), whoosh: aside(whoosh, 4), bells: faint, rider: (id, poses) => rig && rig.show(id, poses), since: type => G.lately[type] === undefined ? 99 : (G.race.tick - G.lately[type]) * DT,
             X: (x, z) => scrX(x, z), Y: (x, z, high) => scrY(bankTop(x) + 0.4 + (high || 0), z), on: (x, z, high) => ({ x: scrX(x, z), y: scrY(S.groundY(G.race.c, 'low', x) + (high || 0), z) }), far: v => Math.round((kit.px + G.lap) * v) });
         const p = G.race.player;
         return Object.assign(kit, { c, race: G.race, me: p, px: p.x, py: p.y, t: G.t, W, H, L: G.L || lightAt(0), u: (G.L || lightAt(0)).u, up: 99, n: 0, horizon: bg.horizon + Math.round((G.rise || 0) * 2.5), mode: G.mode });
@@ -1190,7 +1190,7 @@
         if (along.village !== false) for (const [x, z, s] of [[1, -6.4, 0.23], [7.5, -7.2, 0.46], [21, -6.6, 0.69]]) repeat({ x: end + x, z, cabin: s });
         if (G.scene.lamps) for (let x = 6, k = 0; x < c.length + 14; x += 13, k++) out.push({ x, z: -4.55, lamp: k, last: x + 13 >= c.length + 14 });
         // whoever isn't racing today cheers at the finish, and is still there each time round. The dogs sit at the flag instead (places_dogs.js)
-        if (six()) PEOPLE.filter(id => !G.race.ids.includes(id) && !DOGS.includes(id)).forEach((id, k) => {
+        if (six()) PEOPLE.filter(id => !G.race.ids.includes(id) && !DOGS.includes(id) && !(along.lodger && along.lodger(G.race.ids) === id)).forEach((id, k) => {
             const x = c.length + 4 + k * 3.1 - (id === 'stella' && !G.race.ids.includes('mario') ? 1 : 0), z = -4.9 - (k % 2) * 0.5;      // she stands right beside Mario, with nobody in between
             for (const o of out) if (o.size && o.z > z && Math.abs(((o.x - x) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2) < 1.8) o.z = z - 0.1;      // no fir in front of a face
             repeat({ x, z, fan: id, beat: k * 0.37 });

@@ -42,7 +42,7 @@
     // Who is at home. If one of them is OFF, somebody else takes the place; but those in the yards are always those who live there. Nobody from TOGETHER at a window, a door or a stall: there he would be without the others. The farmer and the hat seller: 1, 2, 3, 5, 7, 8, 9 or 11
     const HOME = { window: ['p25', 'p05', 'p12'], doors: ['p10', 'p01', 'p14'], yards: ['p26 p28', 'p27 p29 p21 p22'], farmer: 'p07', hatter: 'p09',
         // The houses on the last hill whose door flies open, and who comes out. Of racers it is the first who isn't racing today, and then he doesn't stand at the finish either
-        out: { house4: 'GIGI PAPA', house6: 'p15 p17', house8: 'p20', house9: 'p28 p26', house11: 'p27' } };
+        out: { house4: 'GIGI PAPA', house6: 'p15 p17', house8: 'p20', house10: 'p28 p26', house11: 'p27' } };
     // Who belongs together. They are never parted: either all of them are there, side by side and in this order, or none. They cheer for whom the first of them cheers for.
     // Three and more keep to themselves: they are a group of their own beside the track.
     const TOGETHER = ['p15 p17', 'p26 p28', 'p27 p29 p21 p22'];

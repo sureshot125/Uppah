@@ -417,7 +417,7 @@
         } },
     };
     // The front doors: left, top, width and height from the middle of the house, and the colour of the door. Who comes out stands in places_people.js. They come when the door is well in the picture, and stay until it is gone
-    const FRONT = { house4: [-45, -27, 15, 25, '#8a63dc'], house6: [-8, -40, 16, 28, '#fffbf0'], house8: [-38, -40, 15, 30, '#a4ded8'], house9: [20, -51, 8, 37, '#fffbf0'], house11: [-50, -32, 11, 25, '#f8dc86'] };
+    const FRONT = { house4: [-45, -27, 15, 25, '#8a63dc'], house6: [-8, -40, 16, 28, '#fffbf0'], house8: [-38, -40, 15, 30, '#a4ded8'], house10: [4, -39, 12, 26, '#d02228'], house11: [-50, -32, 11, 25, '#f8dc86'] };
     function flyOpen(s, name, o, X, x, y) {
         const who = P.outOf ? P.outOf(s, name, o.party) : []; if (!who.length) return;
         const d = FRONT[name], key = o.party ? Math.floor((o.x - s.c.length) / LAP) + eve.laps : name, cx = Math.round(x) + d[0] + (d[2] >> 1), left = Math.round(x) + d[0], top = Math.round(y) + d[1];
